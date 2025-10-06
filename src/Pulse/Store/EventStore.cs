@@ -1,0 +1,110 @@
+﻿using System.Runtime.CompilerServices;
+using EventSourcingDb;
+using EventSourcingDb.Types;
+using Microsoft.Extensions.Options;
+
+namespace Pulse.Store;
+
+/// <summary>
+///   A convenient wrapper for the EventSourcingDb client
+/// </summary>
+public class EventStore(
+  IClient client,
+  IEventConverter converter,
+  IOptions<PulseOptions> options
+) : IEventStore
+{
+  private readonly PulseOptions _options = options.Value;
+
+  public async Task Ping(CancellationToken cancellationToken = default)
+  {
+    await client.PingAsync(cancellationToken);
+  }
+
+  public async Task VerifyApiToken(CancellationToken cancellationToken = default)
+  {
+    await client.VerifyApiTokenAsync(cancellationToken);
+  }
+
+  public async Task<IReadOnlyCollection<Event>> StoreEvents(
+    IEnumerable<EventCandidate> eventCandidates,
+    IEnumerable<Precondition>? preconditions = null,
+    CancellationToken cancellationToken = default
+  )
+  {
+    var candidates = eventCandidates
+      .Select(c => new EventSourcingDb.Types.EventCandidate(
+          Subject: c.Subject.PrependPrefix(_options.SubjectPrefix),
+          Type: EventType.Of(c.Data),
+          Data: c.Data,
+          Source: _options.Source
+        )
+      );
+
+    var events = await client.WriteEventsAsync(candidates, preconditions, cancellationToken);
+
+    return events
+      .Select(e => converter.Convert(e, _options.SubjectPrefix is not null))
+      .ToList();
+  }
+
+  public async IAsyncEnumerable<Event> GetEvents(
+    Subject subject,
+    ReadEventsOptions? readEventsOptions = null,
+    [EnumeratorCancellation] CancellationToken cancellationToken = default
+  )
+  {
+    var events = client.ReadEventsAsync(
+      subject.PrependPrefix(_options.SubjectPrefix),
+      readEventsOptions ?? new ReadEventsOptions(true),
+      cancellationToken
+    );
+
+    await foreach (var evnt in events)
+    {
+      yield return converter.Convert(evnt, _options.SubjectPrefix is not null);
+    }
+  }
+
+  public async IAsyncEnumerable<Event> ObserveEvents(
+    Subject subject,
+    ObserveEventsOptions? observeEventsOptions = null,
+    [EnumeratorCancellation] CancellationToken cancellationToken = default
+  )
+  {
+    var events = client.ObserveEventsAsync(
+      subject.PrependPrefix(_options.SubjectPrefix),
+      observeEventsOptions ?? new ObserveEventsOptions(true),
+      cancellationToken
+    );
+
+    await foreach (var evnt in events)
+    {
+      yield return converter.Convert(evnt, _options.SubjectPrefix is not null);
+    }
+  }
+
+  public async IAsyncEnumerable<T?> RunEventQlQuery<T>(
+    string query,
+    [EnumeratorCancellation] CancellationToken cancellationToken = default
+  )
+  {
+    if (typeof(T) == typeof(Event))
+    {
+      await foreach (var evnt in client.RunEventQlQueryAsync<T>(query, cancellationToken))
+      {
+        yield return (T)(object)converter.Convert(
+          (EventSourcingDb.Types.Event)(object)evnt!,
+          _options.SubjectPrefix is not null
+        );
+      }
+    }
+    else
+    {
+      await foreach (var evnt in client.RunEventQlQueryAsync<T>(query, cancellationToken))
+      {
+        yield return evnt;
+      }
+    }
+  }
+}

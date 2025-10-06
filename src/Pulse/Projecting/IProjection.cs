@@ -1,0 +1,17 @@
+﻿namespace Pulse.Projecting;
+
+/// <summary>
+///   Marks projections that generate many uniquely identified instances.
+/// </summary>
+public interface IIdProjection<T, TId> : IId<TId>, IReplayable<T>
+{
+  /// <summary>
+  ///   This is used by the projector to determine which instance to load and update.
+  /// </summary>
+  static abstract TId GetId(Event evnt);
+}
+
+/// <summary>
+///   Marks projections that aggregate arbitrary event data into a single instance.
+/// </summary>
+public interface IInstanceProjection<T> : IReplayable<T>;

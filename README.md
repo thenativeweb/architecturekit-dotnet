@@ -1,0 +1,198 @@
+﻿# Welcome to Pulse
+
+## Overview
+
+Pulse is a lightweight event sourcing library for .NET applications, built on top of EventSourcingDb from the
+native web.
+It provides a simple and efficient way to implement event sourcing patterns in your Microsoft DI powered apps.
+
+### Assumptions Pulse is build on
+
+- You are using EventSourcingDb as your event store.
+- You are using Microsoft Dependency Injection (DI) for managing your app's dependencies.
+- Pulse does not impose any architectural patterns on your app like CQRS or DDD (although those are highly recommended).
+- Pulse does not provide a persistence mechanism for projections, you need to bring your own (e.g., SQL, NoSQL,
+  in-memory, cache-based, etc.).
+- Pulse does not provide an event publishing mechanism, you need to handle that yourself (e.g., via message brokers like
+  MediatR, RabbitMQ, Kafka, etc.).
+
+### Features
+
+- Central configuration of application-specific event properties (e.g. source)
+- Automatic event signature verification with public key (opt-in)
+- Automatic deserialization of event data based on your event annotations
+- Automatic projection mechanism
+- Replaying events
+
+
+## Getting started
+
+### 1. Install the EventSourcingDb and Pulse NuGet packages:
+
+```
+dotnet add package EventSourcingDb
+dotnet add package EventSourcingDb.Pulse
+```
+
+### 3. Write your own stuff
+
+#### 3.1 Domain events
+
+Annotate your event classes with the `EventType` attribute and mark them with the `IEventData` interface:
+
+```csharp
+[EventType("de.pulse.tests.book-registered.v1")]
+public record BookRegisteredEventV1(
+  uint BookId,
+  string Title,
+  string Author
+) : IEventData;
+
+[EventType("de.pulse.tests.book-checked-out.v1")]
+public record BookCheckedOutEventV1(
+  uint BookId,
+  Guid UserId
+) : IEventData;
+```
+
+#### 3.2 Models
+
+Models are used on the write side of the app, they are replayed by synchronously replaying events.
+Implement the `IReplayable<T>` interface:
+
+```csharp
+public record Book : IReplayable<Book>
+{
+  public uint Id { get; private init; }
+  public string Title { get; private init; } = null!;
+  public BookState State { get; private init; }
+  public Guid? UserId { get; private init; }
+
+  public Book Apply(IEventData evnt)
+  {
+    return evnt switch
+    {
+      BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
+      BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
+      _ => throw new InvalidOperationException($"Unknown event for {nameof(Book)}"),
+    };
+  }
+
+  private Book Apply(BookRegisteredEventV1 evnt) => this with
+  {
+    Id = evnt.BookId,
+    Title = evnt.Title,
+    Author = evnt.Author
+  };
+  
+  private Book Apply(BookCheckedOutEventV1 evnt) => this with
+  {
+    State = BookState.CheckedOut,
+    UserId = evnt.UserId
+  };
+}
+```
+
+#### 3.3 Projections
+
+Projections are used on the read side of the app, they are updated by continuously and asynchronously observing events.
+Implement the `IIdentifiedProjection<T, TId>` and `IInstanceProjection<T>` interfaces:
+
+```csharp
+public record UserBookHistory : IIdentifiedProjection<UserBookHistory, Guid>
+{
+  public record UserBookAction(
+    uint BookId,
+    DateTime TimeStamp,
+    UserAction Action
+  );
+  
+  public Guid Id { get; private init; }
+  public IList<UserBookAction> Actions { get; private init; } = [];
+
+  public int CheckedOutBooksCount => Actions
+    .OrderByDescending(a => a.TimeStamp)
+    .GroupBy(a => a.BookId)
+    .Select(a => a.First())
+    .Count(a => a.Action is UserAction.CheckedOut);
+
+  public UserBookHistory Apply(IEventData evnt)
+  {
+    return evnt switch
+    {
+      BookReservedEventV1 bookReservedEventV1 => Apply(bookReservedEventV1),
+      BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
+      BookReturnedEventV1 bookReturnedEventV1 => Apply(bookReturnedEventV1),
+      _ => throw new InvalidOperationException($"Unknown event for {nameof(UserBookHistory)}"),
+    };
+  }
+
+  private UserBookHistory Apply(BookReservedEventV1 evnt) => this with
+  {
+    Id = evnt.UserId,
+    Actions = [..Actions, new UserBookAction(evnt.BookId, DateTime.UtcNow, UserAction.Reserved)]
+  };
+
+  private UserBookHistory Apply(BookCheckedOutEventV1 evnt) => this with
+  {
+    Id = evnt.UserId,
+    Actions = [..Actions, new UserBookAction(evnt.BookId, DateTime.UtcNow, UserAction.CheckedOut)],
+  };
+
+  private UserBookHistory Apply(BookReturnedEventV1 evnt) => this with
+  {
+    Id = evnt.UserId,
+    Actions = [..Actions, new UserBookAction(evnt.BookId, DateTime.UtcNow, UserAction.Returned)]
+  };
+
+  public static Guid GetId(Event evnt)
+    => evnt.Data switch
+    {
+      BookReservedEventV1 bookReservedEventV1 => bookReservedEventV1.UserId,
+      BookCheckedOutEventV1 bookCheckedOutEventV1 => bookCheckedOutEventV1.UserId,
+      BookReturnedEventV1 bookReturnedEventV1 => bookReturnedEventV1.UserId,
+      _ => throw new InvalidOperationException($"Unknown event for {nameof(UserBookHistory)}")
+    };
+}
+```
+
+#### 3.4. Repositories to persist projections
+
+This is done by implementing and registering the `IIdProjectionRepository<T, TId>` and
+`IInstanceProjectionRepository<T>` interfaces.
+These repositories are used by Pulse to load and save projections.
+You can use `InMemoryIdProjectionRepository<T, TId>` to get started quickly.
+
+### 4. Register everything in your DI container
+
+You need three things:
+- EventSourcingDb
+- Pulse
+- Your projection repositories
+
+```csharp
+services.AddEventSourcingDb(configuration);
+
+services.AddPulse(configuration)
+  .AddIdentifiedProjection<UserBookHistory, Guid>();
+
+services
+  .AddSingleton<IIdProjectionRepository<UserBookHistory, Guid>,
+    InMemoryIdProjectionRepository<UserBookHistory, Guid>>();
+```
+
+### 5. Profit!
+
+Use the provided services in the following ways:
+- Inject the `IEventStore` to interact with the EventSourcingDb, e.g. write events.
+- Inject the `IReplayService<T>` to synchronously replay events/reconstruct models.
+- Inject your own projection repositories to get up-to-date projections.
+
+
+## Roadmap
+
+- Snapshots
+- Support resuming observing from a specific position
+- Event publishing abstraction
+
+

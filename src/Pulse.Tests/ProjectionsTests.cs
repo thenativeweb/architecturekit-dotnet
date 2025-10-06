@@ -2,6 +2,7 @@
 using FluentAssertions;
 using Pulse.Projecting;
 using Pulse.Store;
+using Pulse.Tests.Repositories;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.Projections;
 using Pulse.Tests.TestSetup;
@@ -19,8 +20,8 @@ public class ProjectionsTests(
   public async Task Projections()
   {
     var eventStore = fixture.Get<IEventStore>(testOutputHelper);
-    var userBookHistoryRepo = fixture.Get<IIdProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
-    var libraryStatsRepo = fixture.Get<IInstanceProjectionRepository<LibraryStats>>(testOutputHelper);
+    var userBookHistoryRepo = fixture.Get<InMemoryIdProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
+    var libraryStatsRepo = fixture.Get<InMemoryInstanceProjectionRepository<LibraryStats>>(testOutputHelper);
 
     await fixture.StartObserver(testOutputHelper);
 
@@ -62,7 +63,7 @@ public class ProjectionsTests(
     userBookHistory.State.CheckedOutBooksCount.Should().Be(1);
 
 
-    var libraryStats = await libraryStatsRepo.Get();
+    var libraryStats = await libraryStatsRepo.GetIfExisting();
     libraryStats!.State.TotalBooksAvailable.Should().Be(0);
     libraryStats.State.TotalBooksCheckedOut.Should().Be(1);
 
@@ -85,7 +86,7 @@ public class ProjectionsTests(
 
     userBookHistory.State.CheckedOutBooksCount.Should().Be(0);
 
-    libraryStats = await libraryStatsRepo.Get();
+    libraryStats = await libraryStatsRepo.GetIfExisting();
     libraryStats!.State.TotalBooksAvailable.Should().Be(1);
     libraryStats.State.TotalBooksCheckedOut.Should().Be(0);
   }

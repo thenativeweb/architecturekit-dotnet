@@ -1,10 +1,11 @@
 ﻿using System.Collections.Concurrent;
 using System.Linq.Expressions;
+using Pulse.Projecting;
 
-namespace Pulse.Projecting;
+namespace Pulse.Tests.Repositories;
 
 public class InMemoryIdProjectionRepository<T, TId>
-  : IIdProjectionRepository<T, TId> where T : IIdProjection<T, TId>, new() where TId : notnull
+  : IIdProjectionDataStore<T, TId> where T : IIdProjection<T, TId>, new() where TId : notnull
 {
   private readonly ConcurrentDictionary<TId, ProjectionChange<T>> _store = new();
 
@@ -13,7 +14,7 @@ public class InMemoryIdProjectionRepository<T, TId>
     return Task.FromResult(_store.Values.AsEnumerable());
   }
 
-  public Task<ProjectionChange<T>?> MaybeGetById(
+  public Task<ProjectionChange<T>?> GetByIdIfExisting(
     TId id,
     CancellationToken cancellationToken = default
   )

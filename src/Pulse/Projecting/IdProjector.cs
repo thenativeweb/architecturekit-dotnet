@@ -4,7 +4,7 @@
 ///   Projects events to identified projections, usually while observing the event store.
 /// </summary>
 public class IdProjector<T, TId>(
-  IIdProjectionRepository<T, TId> repository,
+  IIdProjectionDataStore<T, TId> dataStore,
   IEnumerable<Type> relevantEventTypes,
   IdSelector<TId> idSelector
 ) : IProjector where T : IIdProjection<T, TId>, new()
@@ -18,12 +18,12 @@ public class IdProjector<T, TId>(
 
     var id = idSelector(evnt);
 
-    var lastChange = await repository.MaybeGetById(id, cancellationToken);
+    var lastChange = await dataStore.GetByIdIfExisting(id, cancellationToken);
 
     var change = lastChange is not null
       ? lastChange.Apply(evnt)
       : new T().GetInitialProjectionChange(evnt);
 
-    await repository.Upsert(change, cancellationToken);
+    await dataStore.Upsert(change, cancellationToken);
   }
 }

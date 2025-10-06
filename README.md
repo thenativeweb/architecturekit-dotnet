@@ -96,10 +96,10 @@ public record Book : IReplayable<Book>
 #### 3.3 Projections
 
 Projections are used on the read side of the app, they are updated by continuously and asynchronously observing events.
-Implement the `IIdentifiedProjection<T, TId>` and `IInstanceProjection<T>` interfaces:
+Implement the `IIdProjection<T, TId>` and `IInstanceProjection<T>` interfaces:
 
 ```csharp
-public record UserBookHistory : IIdentifiedProjection<UserBookHistory, Guid>
+public record UserBookHistory : IIdProjection<UserBookHistory, Guid>
 {
   public record UserBookAction(
     uint BookId,
@@ -156,19 +156,20 @@ public record UserBookHistory : IIdentifiedProjection<UserBookHistory, Guid>
 }
 ```
 
-#### 3.4. Repositories to persist projections
+#### 3.4. Data stores to persist projections
 
-This is done by implementing and registering the `IIdProjectionRepository<T, TId>` and
-`IInstanceProjectionRepository<T>` interfaces.
-These repositories are used by Pulse to load and save projections.
-You can use `InMemoryIdProjectionRepository<T, TId>` to get started quickly.
+This is done by implementing and registering the `IIdProjectionDataStore<T, TId>` and
+`IInstanceProjectionDataStore<T>` interfaces, which are used by Pulse to load and save projections.
+Add your own methods (Filter, GetAll, etc.) to your implementations for your convenience.
+Use interface segregation if possible to ensure the upsert method is only used by Pulse and not your code.
+Check out `InMemoryIdProjectionRepository<T, TId>` in the test project to get started quickly.
 
 ### 4. Register everything in your DI container
 
 You need three things:
 - EventSourcingDb
 - Pulse
-- Your projection repositories
+- Your projection projection data stores/repositories
 
 ```csharp
 services.AddEventSourcingDb(configuration);
@@ -176,9 +177,14 @@ services.AddEventSourcingDb(configuration);
 services.AddPulse(configuration)
   .AddIdentifiedProjection<UserBookHistory, Guid>();
 
-services
-  .AddSingleton<IIdProjectionRepository<UserBookHistory, Guid>,
-    InMemoryIdProjectionRepository<UserBookHistory, Guid>>();
+// Register your projection repositories how you'd like to use.
+// In this case, we use a in-memory implementation so it needs to be singleton.
+services.AddSingleton<InMemoryIdProjectionRepository<UserBookHistory, Guid>>();
+
+// For Pulse to find your projection repository, register it as the interface type
+services.AddSingleton<IIdProjectionDataStore<UserBookHistory, Guid>>(sp =>
+  sp.GetRequiredService<InMemoryIdProjectionRepository<UserBookHistory, Guid>>()
+);
 ```
 
 ### 5. Profit!

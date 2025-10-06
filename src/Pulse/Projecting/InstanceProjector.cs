@@ -4,7 +4,7 @@
 ///   Projects events to identified projections, usually while observing the event store.
 /// </summary>
 public class InstanceProjector<T>(
-  IInstanceProjectionRepository<T> repository,
+  IInstanceProjectionDataStore<T> dataStore,
   IEnumerable<Type> relevantEventTypes
 ) : IProjector where T : IInstanceProjection<T>, new()
 {
@@ -15,12 +15,12 @@ public class InstanceProjector<T>(
       return;
     }
 
-    var lastChange = await repository.Get(cancellationToken);
+    var lastChange = await dataStore.GetIfExisting(cancellationToken);
 
     var change = lastChange is not null
       ? lastChange.Apply(evnt)
       : new T().GetInitialProjectionChange(evnt);
 
-    await repository.Upsert(change, cancellationToken);
+    await dataStore.Upsert(change, cancellationToken);
   }
 }

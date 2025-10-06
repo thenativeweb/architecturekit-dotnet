@@ -38,8 +38,8 @@ public static class ServiceCollectionExtensions
       IEnumerable<Type> eventTypes
     ) where T : IIdProjection<T, TId>, new()
     {
-      var genericType = typeof(IIdProjectionRepository<,>).MakeGenericType(typeof(T), typeof(TId));
-      var repo = (IIdProjectionRepository<T, TId>)serviceProvider.GetRequiredService(genericType);
+      var genericType = typeof(IIdProjectionDataStore<,>).MakeGenericType(typeof(T), typeof(TId));
+      var repo = (IIdProjectionDataStore<T, TId>)serviceProvider.GetRequiredService(genericType);
       
       var getIdMethod = typeof(T).GetMethod(nameof(T.GetId), BindingFlags.Public | BindingFlags.Static);
       
@@ -53,8 +53,8 @@ public static class ServiceCollectionExtensions
       IEnumerable<Type> eventTypes
     ) where T : IInstanceProjection<T>, new()
     {
-      var genericType = typeof(IInstanceProjectionRepository<>).MakeGenericType(typeof(T));
-      var repo = (IInstanceProjectionRepository<T>)serviceProvider.GetRequiredService(genericType);
+      var genericType = typeof(IInstanceProjectionDataStore<>).MakeGenericType(typeof(T));
+      var repo = (IInstanceProjectionDataStore<T>)serviceProvider.GetRequiredService(genericType);
     
       return new InstanceProjector<T>(repo, eventTypes);
     }

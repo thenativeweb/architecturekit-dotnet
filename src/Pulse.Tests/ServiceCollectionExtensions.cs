@@ -4,6 +4,7 @@ using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Projecting;
+using Pulse.Tests.Repositories;
 using Pulse.Tests.TestDomain.Projections;
 using Pulse.Tests.TestSetup;
 
@@ -36,14 +37,19 @@ public static class ServiceCollectionExtensions
       .AddIdentifiedProjection<UserBookHistory, Guid>()
       .AddInstanceProjection<LibraryStats>();
 
-    services
-      .AddSingleton<IIdProjectionRepository<Book, uint>,
-        InMemoryIdProjectionRepository<Book, uint>>();
-    services
-      .AddSingleton<IIdProjectionRepository<UserBookHistory, Guid>,
-        InMemoryIdProjectionRepository<UserBookHistory, Guid>>();
-    services
-      .AddSingleton<IInstanceProjectionRepository<LibraryStats>,
-        InMemoryInstanceProjectionRepository<LibraryStats>>();
+    services.AddSingleton<InMemoryIdProjectionRepository<Book, uint>>();
+    services.AddSingleton<IIdProjectionDataStore<Book, uint>>(sp =>
+      sp.GetRequiredService<InMemoryIdProjectionRepository<Book, uint>>()
+    );
+
+    services.AddSingleton<InMemoryIdProjectionRepository<UserBookHistory, Guid>>();
+    services.AddSingleton<IIdProjectionDataStore<UserBookHistory, Guid>>(sp =>
+      sp.GetRequiredService<InMemoryIdProjectionRepository<UserBookHistory, Guid>>()
+    );
+
+    services.AddSingleton<InMemoryInstanceProjectionRepository<LibraryStats>>();
+    services.AddSingleton<IInstanceProjectionDataStore<LibraryStats>>(sp =>
+      sp.GetRequiredService<InMemoryInstanceProjectionRepository<LibraryStats>>()
+    );
   }
 }

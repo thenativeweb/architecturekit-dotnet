@@ -6,7 +6,7 @@ namespace Pulse.Tests.TestDomain.Projections;
 /// <summary>
 ///   Projection that might be used in a book catalog for searching.
 /// </summary>
-public record Book : IIdProjection<Book, uint>
+public record Book : ICollectionProjection<Book, uint>
 {
   public uint Id { get; private init; }
   public string Title { get; private init; } = null!;

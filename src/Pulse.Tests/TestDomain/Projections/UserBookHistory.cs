@@ -6,7 +6,7 @@ namespace Pulse.Tests.TestDomain.Projections;
 /// <summary>
 ///   This projection might be used to show a user's book borrowing history.
 /// </summary>
-public record UserBookHistory : IIdProjection<UserBookHistory, Guid>
+public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
 {
   public record UserBookAction(
     uint BookId,

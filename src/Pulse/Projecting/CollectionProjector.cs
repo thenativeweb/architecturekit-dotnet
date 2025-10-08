@@ -1,13 +1,13 @@
 ﻿namespace Pulse.Projecting;
 
 /// <summary>
-///   Projects events to identified projections, usually while observing the event store.
+///   Projects events to collections of projections, usually while observing the event store.
 /// </summary>
-public class IdProjector<T, TId>(
-  IIdProjectionDataStore<T, TId> dataStore,
+public class CollectionProjector<T, TId>(
+  ICollectionProjectionDataStore<T, TId> dataStore,
   IEnumerable<Type> relevantEventTypes,
   IdSelector<TId> idSelector
-) : IProjector where T : IIdProjection<T, TId>, new()
+) : IProjector where T : ICollectionProjection<T, TId>, new()
 {
   public async Task Project(Event evnt, CancellationToken cancellationToken)
   {

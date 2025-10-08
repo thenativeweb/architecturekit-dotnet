@@ -4,8 +4,8 @@ using Pulse.Projecting;
 
 namespace Pulse.Tests.Repositories;
 
-public class InMemoryIdProjectionRepository<T, TId>
-  : IIdProjectionDataStore<T, TId> where T : IIdProjection<T, TId>, new() where TId : notnull
+public class InMemoryCollectionProjectionRepository<T, TId>
+  : ICollectionProjectionDataStore<T, TId> where T : ICollectionProjection<T, TId>, new() where TId : notnull
 {
   private readonly ConcurrentDictionary<TId, ProjectionChange<T>> _store = new();
 

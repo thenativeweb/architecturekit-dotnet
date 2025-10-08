@@ -3,7 +3,7 @@
 /// <summary>
 ///   Marks projections that generate many uniquely identified instances.
 /// </summary>
-public interface IIdProjection<T, TId> : IId<TId>, IReplayable<T>
+public interface ICollectionProjection<T, TId> : IId<TId>, IReplayable<T>
 {
   /// <summary>
   ///   This is used by the projector to determine which instance to load and update.

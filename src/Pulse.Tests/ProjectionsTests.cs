@@ -20,7 +20,7 @@ public class ProjectionsTests(
   public async Task Projections()
   {
     var eventStore = fixture.Get<IEventStore>(testOutputHelper);
-    var userBookHistoryRepo = fixture.Get<InMemoryIdProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
+    var userBookHistoryRepo = fixture.Get<InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
     var libraryStatsRepo = fixture.Get<InMemoryInstanceProjectionRepository<LibraryStats>>(testOutputHelper);
 
     await fixture.StartObserver(testOutputHelper);

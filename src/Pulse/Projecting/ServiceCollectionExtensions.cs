@@ -7,7 +7,7 @@ public static class ServiceCollectionExtensions
 {
   public static IServiceCollection AddIdentifiedProjection<T, TId>(
     this IServiceCollection services
-  ) where T : IIdProjection<T, TId>, new()
+  ) where T : ICollectionProjection<T, TId>, new()
   {
     var type = typeof(T);
     var idType = typeof(TId);
@@ -33,19 +33,19 @@ public static class ServiceCollectionExtensions
 
   private static class ProjectorFactory
   {
-    public static IdProjector<T, TId> GetIdentifiedProjector<T, TId>(
+    public static CollectionProjector<T, TId> GetIdentifiedProjector<T, TId>(
       IServiceProvider serviceProvider,
       IEnumerable<Type> eventTypes
-    ) where T : IIdProjection<T, TId>, new()
+    ) where T : ICollectionProjection<T, TId>, new()
     {
-      var genericType = typeof(IIdProjectionDataStore<,>).MakeGenericType(typeof(T), typeof(TId));
-      var repo = (IIdProjectionDataStore<T, TId>)serviceProvider.GetRequiredService(genericType);
+      var genericType = typeof(ICollectionProjectionDataStore<,>).MakeGenericType(typeof(T), typeof(TId));
+      var repo = (ICollectionProjectionDataStore<T, TId>)serviceProvider.GetRequiredService(genericType);
       
       var getIdMethod = typeof(T).GetMethod(nameof(T.GetId), BindingFlags.Public | BindingFlags.Static);
       
       var idSelector = (IdSelector<TId>)Delegate.CreateDelegate(typeof(IdSelector<TId>), getIdMethod!);
       
-      return new IdProjector<T, TId>(repo, eventTypes, idSelector);
+      return new CollectionProjector<T, TId>(repo, eventTypes, idSelector);
     }    
     
     public static InstanceProjector<T> GetInstanceProjector<T>(

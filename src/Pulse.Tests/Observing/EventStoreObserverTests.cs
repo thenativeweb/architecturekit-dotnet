@@ -47,19 +47,26 @@ public class EventStoreObserverTests
       serviceProvider
     );
 
-    await observer.Start(CancellationToken.None);
+    await observer.Start(TestContext.Current.CancellationToken);
 
     var observe = async () => await observer.Completion;
 
     await observe.Should().ThrowAsync<Exception>();
 
     var checkpointStore = serviceProvider.GetRequiredService<ICheckpointStore>();
-    var lastCheckpoint = await checkpointStore.GetLastCheckpoint(CancellationToken.None);
+    var lastCheckpoint = await checkpointStore.GetLastCheckpoint(TestContext.Current.CancellationToken);
     lastCheckpoint.EventId.Should().Be(1);
+
+    projectorMock.Verify(
+      p => p.Project(
+        It.Is<Event>(e => e.Id == 1),
+        It.IsAny<CancellationToken>()
+      ),
+      Times.Once
+    );
   }
 
-
-  public static async IAsyncEnumerable<Event> GenerateTestEvents(
+  private static async IAsyncEnumerable<Event> GenerateTestEvents(
     [EnumeratorCancellation] CancellationToken cancellationToken = default
   )
   {
@@ -79,8 +86,8 @@ public class EventStoreObserverTests
         Id = (uint)i,
         Time = DateTimeOffset.UtcNow,
         Source = "com.example",
-        Type = "com.example.event",
-        Subject = new Subject("/test"),
+        Type = EventType.Of<BookRegisteredEventV1>(),
+        Subject = new Subject($"/books/{i}"),
         Integrity = new EventIntegrity
         {
           Signature = null,

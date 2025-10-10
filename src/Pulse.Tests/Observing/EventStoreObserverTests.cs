@@ -1,10 +1,13 @@
-﻿using FluentAssertions;
+﻿using System.Runtime.CompilerServices;
+using EventSourcingDb.Types;
+using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Pulse.Observing;
 using Pulse.Projecting;
 using Pulse.Store;
+using Pulse.Tests.TestDomain.Events;
 using Xunit;
 
 namespace Pulse.Tests.Observing;
@@ -16,10 +19,19 @@ public class EventStoreObserverTests
   {
     var loggerMock = new Mock<ILogger<EventStoreObserver>>();
     var eventStoreMock = new Mock<IEventStore>();
+    eventStoreMock
+      .Setup(s => s.ObserveEvents(
+          It.IsAny<Subject>(),
+          It.IsAny<ObserveEventsOptions>(),
+          It.IsAny<CancellationToken>()
+        )
+      )
+      .Returns(GenerateTestEvents());
 
     var projectorMock = new Mock<IProjector>();
     projectorMock
-      .Setup(p => p.Project(It.IsAny<Event>(), It.IsAny<CancellationToken>()))
+      .SetupSequence(p => p.Project(It.IsAny<Event>(), It.IsAny<CancellationToken>()))
+      .Returns(Task.CompletedTask)
       .ThrowsAsync(new Exception("Projection failed"));
 
     var serviceCollection = new ServiceCollection();
@@ -40,5 +52,41 @@ public class EventStoreObserverTests
     var observe = async () => await observer.Completion;
 
     await observe.Should().ThrowAsync<Exception>();
+
+    var checkpointStore = serviceProvider.GetRequiredService<ICheckpointStore>();
+    var lastCheckpoint = await checkpointStore.GetLastCheckpoint(CancellationToken.None);
+    lastCheckpoint.EventId.Should().Be(1);
+  }
+
+
+  public static async IAsyncEnumerable<Event> GenerateTestEvents(
+    [EnumeratorCancellation] CancellationToken cancellationToken = default
+  )
+  {
+    const int eventCount = 10;
+
+    for (int i = 1; i <= eventCount; i++)
+    {
+      cancellationToken.ThrowIfCancellationRequested();
+
+      yield return new Event
+      {
+        Data = new BookRegisteredEventV1(
+          (uint)i,
+          $"Title {i}",
+          $"Author {i}"
+        ),
+        Id = (uint)i,
+        Time = DateTimeOffset.UtcNow,
+        Source = "com.example",
+        Type = "com.example.event",
+        Subject = new Subject("/test"),
+        Integrity = new EventIntegrity
+        {
+          Signature = null,
+          Hash = null
+        }
+      };
+    }
   }
 }

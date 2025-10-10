@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Hosting;
+using Pulse.Observing;
 using Pulse.Projecting;
 
 namespace Pulse;

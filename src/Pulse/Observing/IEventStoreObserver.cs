@@ -1,4 +1,4 @@
-﻿namespace Pulse.Projecting;
+﻿namespace Pulse.Observing;
 
 public interface IEventStoreObserver
 {

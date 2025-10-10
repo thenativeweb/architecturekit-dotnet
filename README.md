@@ -164,6 +164,12 @@ Add your own methods (Filter, GetAll, etc.) to your implementations for your con
 Use interface segregation if possible to ensure the upsert method is only used by Pulse and not your code.
 Check out `InMemoryIdProjectionRepository<T, TId>` in the test project to get started quickly.
 
+#### 3.5 Data store to persist checkpoint
+
+If you wish to resume event observation and projecting after server restarts, you need to implement and register
+the `ICheckpointDataStore` interface, which is used by Pulse to load and save the last processed event position.
+
+
 ### 4. Register everything in your DI container
 
 You need three things:
@@ -198,7 +204,6 @@ Use the provided services in the following ways:
 ## Roadmap
 
 - Snapshots
-- Support resuming observing from a specific position
 - Event publishing abstraction
 
 

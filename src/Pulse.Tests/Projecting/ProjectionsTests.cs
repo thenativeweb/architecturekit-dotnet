@@ -1,6 +1,5 @@
 ﻿using EventSourcingDb.Types;
 using FluentAssertions;
-using Pulse.Projecting;
 using Pulse.Store;
 using Pulse.Tests.Repositories;
 using Pulse.Tests.TestDomain.Events;
@@ -9,7 +8,7 @@ using Pulse.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
 
-namespace Pulse.Tests;
+namespace Pulse.Tests.Projecting;
 
 public class ProjectionsTests(
   ITestOutputHelper testOutputHelper,
@@ -89,5 +88,6 @@ public class ProjectionsTests(
     libraryStats = await libraryStatsRepo.GetIfExisting();
     libraryStats!.State.TotalBooksAvailable.Should().Be(1);
     libraryStats.State.TotalBooksCheckedOut.Should().Be(0);
+    libraryStats.EventMetadata.Id.Should().Be(2);
   }
 }

@@ -9,7 +9,7 @@ using Pulse.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
 
-namespace Pulse.Tests;
+namespace Pulse.Tests.Replaying;
 
 public class StoreAndReplayEventsTests(
   ITestOutputHelper testOutputHelper,

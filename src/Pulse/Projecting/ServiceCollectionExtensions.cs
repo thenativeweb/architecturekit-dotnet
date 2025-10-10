@@ -5,7 +5,7 @@ namespace Pulse.Projecting;
 
 public static class ServiceCollectionExtensions
 {
-  public static IServiceCollection AddIdentifiedProjection<T, TId>(
+  public static IServiceCollection AddCollectionProjection<T, TId>(
     this IServiceCollection services
   ) where T : ICollectionProjection<T, TId>, new()
   {
@@ -20,7 +20,7 @@ public static class ServiceCollectionExtensions
       .Distinct();
 
     var projectorFactoryMethod = typeof(ProjectorFactory)
-      .GetMethod(nameof(ProjectorFactory.GetIdentifiedProjector))!
+      .GetMethod(nameof(ProjectorFactory.GetCollectionProjector))!
       .MakeGenericMethod(type, idType);
 
     var projectorFactory =
@@ -33,7 +33,7 @@ public static class ServiceCollectionExtensions
 
   private static class ProjectorFactory
   {
-    public static CollectionProjector<T, TId> GetIdentifiedProjector<T, TId>(
+    public static CollectionProjector<T, TId> GetCollectionProjector<T, TId>(
       IServiceProvider serviceProvider,
       IEnumerable<Type> eventTypes
     ) where T : ICollectionProjection<T, TId>, new()

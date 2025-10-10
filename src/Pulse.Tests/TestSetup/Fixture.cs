@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Pulse.Observing;
 using Pulse.Projecting;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection;

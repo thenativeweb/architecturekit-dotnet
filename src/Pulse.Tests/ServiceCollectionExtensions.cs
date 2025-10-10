@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Pulse.Observing;
 using Pulse.Projecting;
 using Pulse.Tests.Repositories;
 using Pulse.Tests.TestDomain.Projections;
@@ -33,8 +34,9 @@ public static class ServiceCollectionExtensions
         configuration,
         options => options.SubjectPrefix = testId
       )
-      .AddIdentifiedProjection<Book, uint>()
-      .AddIdentifiedProjection<UserBookHistory, Guid>()
+      .WithDefaultCheckpointStore()
+      .AddCollectionProjection<Book, uint>()
+      .AddCollectionProjection<UserBookHistory, Guid>()
       .AddInstanceProjection<LibraryStats>();
 
     services.AddSingleton<InMemoryCollectionProjectionRepository<Book, uint>>();

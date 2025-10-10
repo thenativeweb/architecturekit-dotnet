@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Pulse.Projecting;
+using Pulse.Observing;
 using Pulse.Replaying;
 using Pulse.Store;
 

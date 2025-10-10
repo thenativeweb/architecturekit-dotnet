@@ -7,23 +7,32 @@ using Pulse.Store;
 
 namespace Pulse.Observing;
 
-internal class EventStoreObserver(
+public class EventStoreObserver(
   ILogger<EventStoreObserver> logger,
-  IEventStore eventStore,
-  IServiceProvider serviceProvider,
-  IEnumerable<IProjector> projectors
+  IServiceProvider serviceProvider
 ) : IEventStoreObserver
 {
+  private readonly TaskCompletionSource<Exception?> _taskCompletionSource =
+    new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+  public Task Completion => _taskCompletionSource.Task;
+
   public async Task Start(CancellationToken cancellationToken)
   {
     logger.LogDebug("Starting event observation");
 
-    var lastCheckpoint = await GetLastCheckpoint(cancellationToken);
+    using var scope = serviceProvider.CreateScope();
 
-    ObserveEventStore(lastCheckpoint, cancellationToken);
+    var checkpointStore = scope.ServiceProvider.GetRequiredService<ICheckpointStore>();
+    var checkpoint = await checkpointStore.GetLastCheckpoint(cancellationToken);
+
+    var eventStore = scope.ServiceProvider.GetRequiredService<IEventStore>();
+
+    ObserveEventStore(eventStore, checkpoint, cancellationToken);
   }
 
   private void ObserveEventStore(
+    IEventStore eventStore,
     Checkpoint lastCheckpoint,
     CancellationToken cancellationToken
   )
@@ -43,44 +52,44 @@ internal class EventStoreObserver(
           );
           await foreach (var evnt in events)
           {
-            using var scope = serviceProvider.CreateScope();
+            await ProcessEvent(evnt, cancellationToken);
+          }
 
-            try
-            {
-              foreach (var projector in projectors)
-              {
-                await projector.Project(evnt, cancellationToken);
-              }
-
-              var checkpoint = new Checkpoint(evnt.Id);
-              var checkpointStore = scope.ServiceProvider.GetRequiredService<ICheckpointStore>();
-
-              await checkpointStore.StoreCheckpoint(checkpoint, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-              logger.LogError("Error while projecting: {Message}", ex.Message);
-
-              throw;
-            }
+          if (cancellationToken.IsCancellationRequested)
+          {
+            _taskCompletionSource.TrySetCanceled(cancellationToken);
+          }
+          else
+          {
+            _taskCompletionSource.TrySetResult(null);
           }
         }
         catch (Exception ex)
         {
           logger.LogError("Error while processing events: {Message}", ex.Message);
-
-          throw;
+          _taskCompletionSource.TrySetException(ex);
         }
       },
       cancellationToken
     );
   }
 
-  private async Task<Checkpoint> GetLastCheckpoint(CancellationToken cancellationToken)
+  private async Task ProcessEvent(
+    Event evnt,
+    CancellationToken cancellationToken
+  )
   {
     using var scope = serviceProvider.CreateScope();
+    var projectors = serviceProvider.GetServices<IProjector>();
     var checkpointStore = scope.ServiceProvider.GetRequiredService<ICheckpointStore>();
 
-    return await checkpointStore.GetLastCheckpoint(cancellationToken);
+    foreach (var projector in projectors)
+    {
+      await projector.Project(evnt, cancellationToken);
+    }
+
+    var checkpoint = new Checkpoint(evnt.Id);
+
+    await checkpointStore.StoreCheckpoint(checkpoint, cancellationToken);
   }
 }

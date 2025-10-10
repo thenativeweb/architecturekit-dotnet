@@ -36,7 +36,7 @@ public static class ServiceCollectionExtensions
       }
     );
 
-    services.AddTransient<IEventStore, EventStore>();
+    services.AddSingleton<IEventStore, EventStore>();
     services.AddSingleton<IEventConverter, EventConverter>();
     services.AddTransient(typeof(IReplayService<>), typeof(ReplayService<>));
 

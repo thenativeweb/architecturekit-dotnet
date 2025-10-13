@@ -26,13 +26,14 @@ public class EventStoreObserverTests
           It.IsAny<CancellationToken>()
         )
       )
-      .Returns(GenerateTestEvents());
+      .Returns(GenerateTestEvents(TestContext.Current.CancellationToken));
 
     var projectorMock = new Mock<IProjector>();
+    var exception = new Exception("Projection failed");
     projectorMock
       .SetupSequence(p => p.Project(It.IsAny<Event>(), It.IsAny<CancellationToken>()))
-      .Returns(Task.CompletedTask)
-      .ThrowsAsync(new Exception("Projection failed"));
+      .Returns(Task.Delay(2000))
+      .ThrowsAsync(exception);
 
     var serviceCollection = new ServiceCollection();
     serviceCollection.AddSingleton(eventStoreMock.Object);
@@ -47,7 +48,11 @@ public class EventStoreObserverTests
       serviceProvider
     );
 
+    observer.State.Should().BeOfType<NotStartedYetState>();
     await observer.Start(TestContext.Current.CancellationToken);
+
+    await Task.Delay(1000);
+    observer.State.Should().BeOfType<ObservingState>();
 
     var observe = async () => await observer.Completion;
 
@@ -56,6 +61,9 @@ public class EventStoreObserverTests
     var checkpointStore = serviceProvider.GetRequiredService<ICheckpointStore>();
     var lastCheckpoint = await checkpointStore.GetLastCheckpoint(TestContext.Current.CancellationToken);
     lastCheckpoint.EventId.Should().Be(1);
+
+    observer.State.Should().BeOfType<FailedState>();
+    observer.State.As<FailedState>().Exception.Should().Be(exception);
 
     projectorMock.Verify(
       p => p.Project(

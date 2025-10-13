@@ -12,6 +12,8 @@ public class EventStoreObserver(
   IServiceProvider serviceProvider
 ) : IEventStoreObserver
 {
+  public ObserverState State { get; private set; } = new NotStartedYetState();
+
   private readonly TaskCompletionSource<Exception?> _taskCompletionSource =
     new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -19,14 +21,21 @@ public class EventStoreObserver(
 
   public async Task Start(CancellationToken cancellationToken)
   {
-    logger.LogDebug("Starting event observation");
+    if (State is ObservingState)
+    {
+      return;
+    }
 
+    logger.LogDebug("Starting event observation");
+    
     using var scope = serviceProvider.CreateScope();
 
     var checkpointStore = scope.ServiceProvider.GetRequiredService<ICheckpointStore>();
     var checkpoint = await checkpointStore.GetLastCheckpoint(cancellationToken);
 
     var eventStore = scope.ServiceProvider.GetRequiredService<IEventStore>();
+
+    State = new ObservingState();
 
     ObserveEventStore(eventStore, checkpoint, cancellationToken);
   }
@@ -58,16 +67,19 @@ public class EventStoreObserver(
           if (cancellationToken.IsCancellationRequested)
           {
             _taskCompletionSource.TrySetCanceled(cancellationToken);
+            State = new CancelledState();
           }
           else
           {
             _taskCompletionSource.TrySetResult(null);
+            State = new CompletedState();
           }
         }
         catch (Exception ex)
         {
           logger.LogError("Error while processing events: {Message}", ex.Message);
           _taskCompletionSource.TrySetException(ex);
+          State = new FailedState(ex);
         }
       },
       cancellationToken

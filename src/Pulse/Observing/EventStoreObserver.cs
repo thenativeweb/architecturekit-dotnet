@@ -27,15 +27,13 @@ public class EventStoreObserver(
     }
 
     logger.LogDebug("Starting event observation");
-    
+
     using var scope = serviceProvider.CreateScope();
 
     var checkpointStore = scope.ServiceProvider.GetRequiredService<ICheckpointStore>();
     var checkpoint = await checkpointStore.GetLastCheckpoint(cancellationToken);
 
     var eventStore = scope.ServiceProvider.GetRequiredService<IEventStore>();
-
-    State = new ObservingState();
 
     ObserveEventStore(eventStore, checkpoint, cancellationToken);
   }
@@ -46,6 +44,8 @@ public class EventStoreObserver(
     CancellationToken cancellationToken
   )
   {
+    State = new ObservingState();
+
     Task.Run(
       async () =>
       {

@@ -33,7 +33,8 @@ public class EventStoreObserverTests
     projectorMock
       .SetupSequence(p => p.Project(It.IsAny<Event>(), It.IsAny<CancellationToken>()))
       .Returns(Task.Delay(2000))
-      .ThrowsAsync(exception);
+      .ThrowsAsync(exception)
+      .Returns(Task.CompletedTask);
 
     var serviceCollection = new ServiceCollection();
     serviceCollection.AddSingleton(eventStoreMock.Object);

@@ -2,7 +2,7 @@
 
 public abstract record ObserverState
 {
-  public DateTimeOffset Since { get; } = DateTimeOffset.UtcNow;
+  public DateTimeOffset SinceUtc { get; } = DateTimeOffset.UtcNow;
 }
 
 public record NotStartedYetState : ObserverState;

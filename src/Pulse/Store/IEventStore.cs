@@ -30,4 +30,10 @@ public interface IEventStore
     string query,
     CancellationToken cancellationToken = default
   );
+
+  Task RegisterEventSchema(
+    string eventType,
+    Dictionary<string, object> schema,
+    CancellationToken token = default(CancellationToken)
+  );
 }

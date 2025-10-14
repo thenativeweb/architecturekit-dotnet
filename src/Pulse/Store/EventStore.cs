@@ -107,4 +107,13 @@ public class EventStore(
       }
     }
   }
+
+  public async Task RegisterEventSchema(
+    string eventType,
+    Dictionary<string, object> schema,
+    CancellationToken token = default
+  )
+  {
+    await client.RegisterEventSchemaAsync(eventType, schema, token);
+  }
 }

@@ -12,16 +12,17 @@ public class EventStoreObserver(
   IServiceProvider serviceProvider
 ) : IEventStoreObserver
 {
-  public ObserverState State { get; private set; } = new NotStartedYetState();
+  private readonly List<ObserverState> _states = [new NotStartedYetState()];
 
-  private readonly TaskCompletionSource<Exception?> _taskCompletionSource =
-    new(TaskCreationOptions.RunContinuationsAsynchronously);
+  public IReadOnlyCollection<ObserverState> States => _states.AsReadOnly();
 
-  public Task Completion => _taskCompletionSource.Task;
+  private TaskCompletionSource<Exception?>? _taskCompletionSource;
+
+  public Task Completion => _taskCompletionSource?.Task ?? throw new InvalidOperationException();
 
   public async Task Start(CancellationToken cancellationToken)
   {
-    if (State is ObservingState)
+    if (_states.Last() is ObservingState)
     {
       return;
     }
@@ -44,8 +45,9 @@ public class EventStoreObserver(
     CancellationToken cancellationToken
   )
   {
-    State = new ObservingState();
-
+    _states.Add(new ObservingState());
+    _taskCompletionSource = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+    
     Task.Run(
       async () =>
       {
@@ -61,25 +63,26 @@ public class EventStoreObserver(
           );
           await foreach (var evnt in events)
           {
+            logger.LogTrace("Processing event {EventId}", evnt.Id);
             await ProcessEvent(evnt, cancellationToken);
           }
 
           if (cancellationToken.IsCancellationRequested)
           {
             _taskCompletionSource.TrySetCanceled(cancellationToken);
-            State = new CancelledState();
+            _states.Add(new CancelledState());
           }
           else
           {
             _taskCompletionSource.TrySetResult(null);
-            State = new CompletedState();
+            _states.Add(new CompletedState());
           }
         }
         catch (Exception ex)
         {
           logger.LogError("Error while processing events: {Message}", ex.Message);
           _taskCompletionSource.TrySetException(ex);
-          State = new FailedState(ex);
+          _states.Add(new FailedState(ex));
         }
       },
       cancellationToken

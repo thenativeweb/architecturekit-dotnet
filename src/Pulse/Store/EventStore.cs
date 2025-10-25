@@ -11,6 +11,7 @@ namespace Pulse.Store;
 public class EventStore(
   IClient client,
   IEventConverter converter,
+  IEventDiscovery eventDiscovery,
   IOptions<PulseOptions> options
 ) : IEventStore
 {
@@ -117,7 +118,7 @@ public class EventStore(
     await client.RegisterEventSchemaAsync(eventType, schema, token);
   }
 
-  public async IAsyncEnumerable<Subject> GetSubjectsAsync(
+  public async IAsyncEnumerable<Subject> GetSubjects(
     Subject baseSubject,
     [EnumeratorCancellation] CancellationToken token = default
   )
@@ -132,10 +133,19 @@ public class EventStore(
     }
   }
 
-  public IAsyncEnumerable<EventType> GetEventTypesAsync(
-    CancellationToken token = default
+  public async IAsyncEnumerable<EventType> GetEventTypes(
+    [EnumeratorCancellation] CancellationToken token = default
   )
   {
-    throw new NotImplementedException();
+    var eventTypes = client.ReadEventTypesAsync(token);
+    await foreach (var eventType in eventTypes)
+    {
+      yield return new EventType(
+        Type: eventType.Type,
+        EventDataType: eventDiscovery.EventTypes.GetValueOrDefault(eventType.Type),
+        IsPhantom: eventType.IsPhantom,
+        Schema: eventType.Schema
+      );
+    }
   }
 }

@@ -37,7 +37,7 @@ public class GetSubjectsTests(
     );
 
     var subjects = await eventStore
-      .GetSubjectsAsync(new Subject("/"), TestContext.Current.CancellationToken)
+      .GetSubjects(new Subject("/"), TestContext.Current.CancellationToken)
       .ToListAsync(TestContext.Current.CancellationToken);
 
     subjects.Should().ContainSingle(s => s.ToString() == "/books");

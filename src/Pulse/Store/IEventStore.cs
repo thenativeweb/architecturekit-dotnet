@@ -37,12 +37,12 @@ public interface IEventStore
     CancellationToken token = default
   );
 
-  IAsyncEnumerable<Subject> GetSubjectsAsync(
+  IAsyncEnumerable<Subject> GetSubjects(
     Subject baseSubject,
     CancellationToken token = default
   );
 
-  IAsyncEnumerable<EventType> GetEventTypesAsync(
+  IAsyncEnumerable<EventType> GetEventTypes(
     CancellationToken token = default
   );
 }

@@ -4,7 +4,10 @@ using Pulse.Projecting;
 
 namespace Pulse.Tests.Repositories;
 
-public class InMemoryCollectionProjectionRepository<T, TId>
+/// <summary>
+///   In memory example implementation of an collection projection repository
+/// </summary>
+public class InMemCollectionProjectionRepo<T, TId>
   : ICollectionProjectionDataStore<T, TId> where T : ICollectionProjection<T, TId>, new() where TId : notnull
 {
   private readonly ConcurrentDictionary<TId, ProjectionChange<T>> _store = new();

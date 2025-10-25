@@ -99,7 +99,7 @@ Projections are used on the read side of the app, they are updated by continuous
 Implement the `IIdProjection<T, TId>` and `IInstanceProjection<T>` interfaces:
 
 ```csharp
-public record UserBookHistory : IIdProjection<UserBookHistory, Guid>
+public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
 {
   public record UserBookAction(
     uint BookId,
@@ -175,22 +175,14 @@ the `ICheckpointDataStore` interface, which is used by Pulse to load and save th
 You need three things:
 - EventSourcingDb
 - Pulse
-- Your projection projection data stores/repositories
+- Your projections and data stores/repositories
 
 ```csharp
 services.AddEventSourcingDb(configuration);
 
 services.AddPulse(configuration)
-  .AddIdentifiedProjection<UserBookHistory, Guid>();
+  .AddCollectionProjection<UserBookHistory, Guid, InMemoryIdProjectionRepository<UserBookHistory, Guid>>(ServiceLifetime.Singleton);
 
-// Register your projection repositories how you'd like to use.
-// In this case, we use a in-memory implementation so it needs to be singleton.
-services.AddSingleton<InMemoryIdProjectionRepository<UserBookHistory, Guid>>();
-
-// For Pulse to find your projection repository, register it as the interface type
-services.AddSingleton<IIdProjectionDataStore<UserBookHistory, Guid>>(sp =>
-  sp.GetRequiredService<InMemoryIdProjectionRepository<UserBookHistory, Guid>>()
-);
 ```
 
 ### 5. Profit!

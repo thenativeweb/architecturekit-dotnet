@@ -2,7 +2,7 @@
 
 namespace Pulse.Tests.Repositories;
 
-public class InMemoryInstanceProjectionRepository<T>
+public class InMemInstanceProjectionRepo<T>
   : IInstanceProjectionDataStore<T> where T : IInstanceProjection<T>, new()
 {
   private ProjectionChange<T>? _store;

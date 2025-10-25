@@ -35,23 +35,8 @@ public static class ServiceCollectionExtensions
         options => options.SubjectPrefix = testId
       )
       .WithDefaultCheckpointStore()
-      .AddCollectionProjection<Book, uint>()
-      .AddCollectionProjection<UserBookHistory, Guid>()
-      .AddInstanceProjection<LibraryStats>();
-
-    services.AddSingleton<InMemoryCollectionProjectionRepository<Book, uint>>();
-    services.AddSingleton<ICollectionProjectionDataStore<Book, uint>>(sp =>
-      sp.GetRequiredService<InMemoryCollectionProjectionRepository<Book, uint>>()
-    );
-
-    services.AddSingleton<InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>();
-    services.AddSingleton<ICollectionProjectionDataStore<UserBookHistory, Guid>>(sp =>
-      sp.GetRequiredService<InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>()
-    );
-
-    services.AddSingleton<InMemoryInstanceProjectionRepository<LibraryStats>>();
-    services.AddSingleton<IInstanceProjectionDataStore<LibraryStats>>(sp =>
-      sp.GetRequiredService<InMemoryInstanceProjectionRepository<LibraryStats>>()
-    );
+      .AddCollectionProjection<Book, uint, InMemCollectionProjectionRepo<Book, uint>>(ServiceLifetime.Singleton)
+      .AddCollectionProjection<UserBookHistory, Guid, InMemCollectionProjectionRepo<UserBookHistory, Guid>>(ServiceLifetime.Singleton)
+      .AddInstanceProjection<LibraryStats, InMemInstanceProjectionRepo<LibraryStats>>(ServiceLifetime.Singleton);
   }
 }

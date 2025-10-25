@@ -14,12 +14,7 @@ public static class ServiceCollectionExtensions
     var type = typeof(T);
     var idType = typeof(TId);
 
-    var eventTypes = type
-      .GetMethods(BindingFlags.NonPublic | BindingFlags.Instance)
-      .Where(m => m.Name == nameof(IReplayable<T>.Apply))
-      .SelectMany(m => m.GetParameters())
-      .Select(p => p.ParameterType)
-      .Distinct();
+    var eventTypes = GetRelevantEventTypes<T>(type);
 
     var projectorFactoryMethod = typeof(ProjectorFactory)
       .GetMethod(nameof(ProjectorFactory.GetCollectionProjector))!
@@ -34,9 +29,7 @@ public static class ServiceCollectionExtensions
     {
       case ServiceLifetime.Singleton:
         services.AddSingleton<TDataStore>();
-        services.AddSingleton<ICollectionProjectionDataStore<T, TId>>(sp =>
-          sp.GetRequiredService<TDataStore>()
-        );
+        services.AddSingleton<ICollectionProjectionDataStore<T, TId>>(sp => sp.GetRequiredService<TDataStore>());
         break;
       case ServiceLifetime.Scoped:
         services.AddScoped<TDataStore>();
@@ -87,13 +80,7 @@ public static class ServiceCollectionExtensions
   {
     var type = typeof(T);
 
-    var eventTypes = type
-      .GetMethods(BindingFlags.NonPublic | BindingFlags.Instance)
-      .Where(m => m.Name == nameof(IReplayable<T>.Apply))
-      .SelectMany(m => m.GetParameters())
-      .Select(p => p.ParameterType)
-      .Distinct()
-      .ToList();
+    var eventTypes = GetRelevantEventTypes<T>(type);
 
     var projectorFactoryMethod = typeof(ProjectorFactory)
       .GetMethod(nameof(ProjectorFactory.GetInstanceProjector))!
@@ -108,9 +95,7 @@ public static class ServiceCollectionExtensions
     {
       case ServiceLifetime.Singleton:
         services.AddSingleton<TDataStore>();
-        services.AddSingleton<IInstanceProjectionDataStore<T>>(sp =>
-          sp.GetRequiredService<TDataStore>()
-        );
+        services.AddSingleton<IInstanceProjectionDataStore<T>>(sp => sp.GetRequiredService<TDataStore>());
         break;
       case ServiceLifetime.Scoped:
         services.AddScoped<TDataStore>();
@@ -123,5 +108,16 @@ public static class ServiceCollectionExtensions
     }
 
     return services;
+  }
+
+  private static List<Type> GetRelevantEventTypes<T>(Type type)
+  {
+    return type
+      .GetMethods(BindingFlags.NonPublic | BindingFlags.Instance)
+      .SelectMany(m => m.GetParameters())
+      .Where(p => typeof(IEventData).IsAssignableFrom(p.ParameterType))
+      .Select(p => p.ParameterType)
+      .Distinct()
+      .ToList();
   }
 }

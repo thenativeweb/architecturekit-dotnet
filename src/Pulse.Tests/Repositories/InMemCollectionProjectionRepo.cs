@@ -4,9 +4,6 @@ using Pulse.Projecting;
 
 namespace Pulse.Tests.Repositories;
 
-/// <summary>
-///   In memory example implementation of an collection projection repository
-/// </summary>
 public class InMemCollectionProjectionRepo<T, TId>
   : ICollectionProjectionDataStore<T, TId> where T : ICollectionProjection<T, TId>, new() where TId : notnull
 {

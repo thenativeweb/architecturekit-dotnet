@@ -34,11 +34,11 @@ dotnet add package EventSourcingDb
 dotnet add package EventSourcingDb.Pulse
 ```
 
-### 3. Write your own stuff
+### 2. Write your own stuff
 
-#### 3.1 Domain events
+#### 2.1 Domain events
 
-Annotate your event classes with the `EventType` attribute and mark them with the `IEventData` interface:
+Annotate your event types with the `EventType` attribute and mark them with the `IEventData` interface:
 
 ```csharp
 [EventType("de.pulse.tests.book-registered.v1")]
@@ -55,7 +55,7 @@ public record BookCheckedOutEventV1(
 ) : IEventData;
 ```
 
-#### 3.2 Models
+#### 2.2 Models
 
 Models are used on the write side of the app, they are replayed by synchronously replaying events.
 Implement the `IReplayable<T>` interface:
@@ -93,10 +93,10 @@ public record Book : IReplayable<Book>
 }
 ```
 
-#### 3.3 Projections
+#### 2.3 Projections
 
 Projections are used on the read side of the app, they are updated by continuously and asynchronously observing events.
-Implement the `IIdProjection<T, TId>` and `IInstanceProjection<T>` interfaces:
+Implement the `ICollectionProjection<T, TId>` and `IInstanceProjection<T>` interfaces:
 
 ```csharp
 public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
@@ -156,21 +156,23 @@ public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
 }
 ```
 
-#### 3.4. Data stores to persist projections
+#### 2.4. Data stores to persist projections
 
-This is done by implementing and registering the `IIdProjectionDataStore<T, TId>` and
+This is done by implementing and registering the `ICollectionProjectionDataStore<T, TId>` and
 `IInstanceProjectionDataStore<T>` interfaces, which are used by Pulse to load and save projections.
-Add your own methods (Filter, GetAll, etc.) to your implementations for your convenience.
+Add your own methods (Filter, GetAll, etc.) as you like.
 Use interface segregation if possible to ensure the upsert method is only used by Pulse and not your code.
 Check out `InMemIdProjectionRepo<T, TId>` in the test project to get started quickly.
 
-#### 3.5 Data store to persist checkpoint
+#### 2.5 Data store to persist checkpoint
 
-If you wish to resume event observation and projecting after server restarts, you need to implement and register
-the `ICheckpointDataStore` interface, which is used by Pulse to load and save the last processed event position.
+If you wish to resume event observation and projecting after disconnects (e.g. transient errors or container restarts), you need to implement and register
+the `ICheckpointStore` interface, which is used by Pulse to load and save the last processed event id.
+
+You can use the provided in-memory `DefaultCheckpointStore` for testing and prototyping.
 
 
-### 4. Register everything in your DI container
+### 3. Register everything in your DI container
 
 You need two things:
 - EventSourcingDb
@@ -180,6 +182,7 @@ You need two things:
 services.AddEventSourcingDb(configuration);
 
 services.AddPulse(configuration)
+  .WithDefaultCheckpointStore()
   .AddCollectionProjection<UserBookHistory, Guid, InMemIdProjectionRepo<UserBookHistory, Guid>>(ServiceLifetime.Singleton);
 ```
 
@@ -187,7 +190,7 @@ Note that an in memory projection repository is registered here for demonstratio
 In order not to lose it's state, it must be registered as a singleton.
 Your implementations making use of persistent storage should use scoped or transient lifetimes.
 
-### 5. Profit!
+### 4. Profit!
 
 Use the provided services in the following ways:
 - Inject the `IEventStore` to interact with the EventSourcingDb, e.g. write events.

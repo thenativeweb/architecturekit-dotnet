@@ -1,4 +1,6 @@
-﻿namespace Pulse.Replaying;
+﻿using Pulse.Annotations;
+
+namespace Pulse.Replaying;
 
 /// <summary>
 ///   Contains a state together with the event that led to this state.

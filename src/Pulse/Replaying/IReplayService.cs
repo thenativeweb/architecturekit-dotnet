@@ -1,4 +1,6 @@
-﻿namespace Pulse.Replaying;
+﻿using Pulse.Annotations;
+
+namespace Pulse.Replaying;
 
 public interface IReplayService<T> where T : IReplayable<T>, new()
 {

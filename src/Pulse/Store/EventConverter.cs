@@ -1,12 +1,12 @@
 ﻿using System.Globalization;
+using Pulse.Annotations;
 
 namespace Pulse.Store;
 
-public class EventConverter(
+internal class EventConverter(
   IEventVerificationOptionsProvider eventVerificationOptionsProvider,
   IEventDiscovery eventDiscovery
-)
-  : IEventConverter
+) : IEventConverter
 {
   public Event Convert(
     EventSourcingDb.Types.Event evnt,

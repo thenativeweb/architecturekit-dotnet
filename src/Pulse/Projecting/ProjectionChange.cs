@@ -1,4 +1,6 @@
-﻿namespace Pulse.Projecting;
+﻿using Pulse.Annotations;
+
+namespace Pulse.Projecting;
 
 /// <summary>
 ///   Contains a state together with the event that led to this state.

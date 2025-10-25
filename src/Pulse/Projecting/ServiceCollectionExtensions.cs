@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
+using Pulse.Annotations;
 
 namespace Pulse.Projecting;
 

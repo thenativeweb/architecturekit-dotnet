@@ -1,7 +1,7 @@
-﻿namespace Pulse;
+﻿namespace Pulse.Annotations;
 
 /// <summary>
-///   Annotates the event type
+///   Specifies the type of the event which data is the class being decorated
 /// </summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class EventTypeAttribute(

@@ -10,8 +10,8 @@ namespace Pulse.Store;
 /// </summary>
 public class EventStore(
   IClient client,
-  IEventConverter converter,
-  IEventDiscovery eventDiscovery,
+  IEventConverter eventConverter,
+  IEventTypeConverter eventTypeConverter,
   IOptions<PulseOptions> options
 ) : IEventStore
 {
@@ -45,7 +45,7 @@ public class EventStore(
     var events = await client.WriteEventsAsync(candidates, preconditions, cancellationToken);
 
     return events
-      .Select(e => converter.Convert(e, _options.SubjectPrefix is not null))
+      .Select(e => eventConverter.Convert(e, _options.SubjectPrefix is not null))
       .ToList();
   }
 
@@ -63,7 +63,7 @@ public class EventStore(
 
     await foreach (var evnt in events)
     {
-      yield return converter.Convert(evnt, _options.SubjectPrefix is not null);
+      yield return eventConverter.Convert(evnt, _options.SubjectPrefix is not null);
     }
   }
 
@@ -81,7 +81,7 @@ public class EventStore(
 
     await foreach (var evnt in events)
     {
-      yield return converter.Convert(evnt, _options.SubjectPrefix is not null);
+      yield return eventConverter.Convert(evnt, _options.SubjectPrefix is not null);
     }
   }
 
@@ -94,7 +94,7 @@ public class EventStore(
     {
       await foreach (var evnt in client.RunEventQlQueryAsync<T>(query, cancellationToken))
       {
-        yield return (T)(object)converter.Convert(
+        yield return (T)(object)eventConverter.Convert(
           (EventSourcingDb.Types.Event)(object)evnt!,
           _options.SubjectPrefix is not null
         );
@@ -140,12 +140,17 @@ public class EventStore(
     var eventTypes = client.ReadEventTypesAsync(token);
     await foreach (var eventType in eventTypes)
     {
-      yield return new EventType(
-        Type: eventType.Type,
-        EventDataType: eventDiscovery.EventTypes.GetValueOrDefault(eventType.Type),
-        IsPhantom: eventType.IsPhantom,
-        Schema: eventType.Schema
-      );
+      yield return eventTypeConverter.Convert(eventType);
     }
+  }
+
+  public async Task<EventType> GetEventType(
+    string type,
+    CancellationToken token = default
+  )
+  {
+    var eventType = await client.ReadEventTypeAsync(type, token);
+
+    return eventTypeConverter.Convert(eventType);
   }
 }

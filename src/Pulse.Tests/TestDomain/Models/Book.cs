@@ -1,4 +1,5 @@
-﻿using Pulse.Tests.TestDomain.Events;
+﻿using Pulse.Annotations;
+using Pulse.Tests.TestDomain.Events;
 
 namespace Pulse.Tests.TestDomain.Models;
 

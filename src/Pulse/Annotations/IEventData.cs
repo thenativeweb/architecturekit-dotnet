@@ -1,4 +1,4 @@
-﻿namespace Pulse;
+﻿namespace Pulse.Annotations;
 
 /// <summary>
 ///   Marker interface for event data

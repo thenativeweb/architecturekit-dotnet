@@ -1,4 +1,6 @@
-﻿namespace Pulse;
+﻿using Pulse.Annotations;
+
+namespace Pulse;
 
 public record Event : EventMetadata
 {

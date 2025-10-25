@@ -1,4 +1,6 @@
-﻿namespace Pulse.Replaying;
+﻿using Pulse.Annotations;
+
+namespace Pulse.Replaying;
 
 internal class Replay<T> where T : IReplayable<T>, new()
 {

@@ -1,4 +1,6 @@
-﻿namespace Pulse.Projecting;
+﻿using Pulse.Annotations;
+
+namespace Pulse.Projecting;
 
 /// <summary>
 ///   Marks projections that generate many uniquely identified instances.

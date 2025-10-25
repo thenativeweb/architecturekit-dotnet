@@ -1,4 +1,5 @@
 ﻿using EventSourcingDb.Types;
+using Pulse.Annotations;
 using Pulse.Store;
 
 namespace Pulse.Replaying;

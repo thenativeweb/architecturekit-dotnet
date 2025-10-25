@@ -1,4 +1,6 @@
-﻿namespace Pulse.Projecting;
+﻿using Pulse.Annotations;
+
+namespace Pulse.Projecting;
 
 public static class ReplayableExtensions
 {

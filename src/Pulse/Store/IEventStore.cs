@@ -45,4 +45,8 @@ public interface IEventStore
   IAsyncEnumerable<EventType> GetEventTypes(
     CancellationToken token = default
   );
+  Task<EventType> GetEventType(
+    string type,
+    CancellationToken token = default
+  );
 }

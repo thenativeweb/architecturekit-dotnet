@@ -1,4 +1,6 @@
-﻿namespace Pulse.Store;
+﻿using Pulse.Annotations;
+
+namespace Pulse.Store;
 
 public class EventDiscovery : IEventDiscovery
 {

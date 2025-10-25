@@ -30,13 +30,16 @@ public static class ServiceCollectionExtensions
       testContainer.ConfigureOptions,
       serializerOptions
     );
+    
+    const ServiceLifetime lifetime = ServiceLifetime.Singleton;
+    
     services.AddPulse(
         configuration,
         options => options.SubjectPrefix = testId
       )
       .WithDefaultCheckpointStore()
-      .AddCollectionProjection<Book, uint, InMemCollectionProjectionRepo<Book, uint>>(ServiceLifetime.Singleton)
-      .AddCollectionProjection<UserBookHistory, Guid, InMemCollectionProjectionRepo<UserBookHistory, Guid>>(ServiceLifetime.Singleton)
-      .AddInstanceProjection<LibraryStats, InMemInstanceProjectionRepo<LibraryStats>>(ServiceLifetime.Singleton);
+      .AddCollectionProjection<Book, uint, InMemCollectionProjectionRepo<Book, uint>>(lifetime)
+      .AddCollectionProjection<UserBookHistory, Guid, InMemCollectionProjectionRepo<UserBookHistory, Guid>>(lifetime)
+      .AddInstanceProjection<LibraryStats, InMemInstanceProjectionRepo<LibraryStats>>(lifetime);
   }
 }

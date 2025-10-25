@@ -21,8 +21,8 @@ It provides a simple and efficient way to implement event sourcing patterns in y
 - Central configuration of application-specific event properties (e.g. source)
 - Automatic event signature verification with public key (opt-in)
 - Automatic deserialization of event data based on your event annotations
-- Automatic projection mechanism
 - Replaying events
+- Automatic projection mechanism
 
 
 ## Getting started
@@ -162,7 +162,7 @@ This is done by implementing and registering the `IIdProjectionDataStore<T, TId>
 `IInstanceProjectionDataStore<T>` interfaces, which are used by Pulse to load and save projections.
 Add your own methods (Filter, GetAll, etc.) to your implementations for your convenience.
 Use interface segregation if possible to ensure the upsert method is only used by Pulse and not your code.
-Check out `InMemoryIdProjectionRepository<T, TId>` in the test project to get started quickly.
+Check out `InMemIdProjectionRepo<T, TId>` in the test project to get started quickly.
 
 #### 3.5 Data store to persist checkpoint
 
@@ -172,25 +172,27 @@ the `ICheckpointDataStore` interface, which is used by Pulse to load and save th
 
 ### 4. Register everything in your DI container
 
-You need three things:
+You need two things:
 - EventSourcingDb
-- Pulse
-- Your projections and data stores/repositories
+- Pulse, together with your projections and data stores/repositories
 
 ```csharp
 services.AddEventSourcingDb(configuration);
 
 services.AddPulse(configuration)
-  .AddCollectionProjection<UserBookHistory, Guid, InMemoryIdProjectionRepository<UserBookHistory, Guid>>(ServiceLifetime.Singleton);
-
+  .AddCollectionProjection<UserBookHistory, Guid, InMemIdProjectionRepo<UserBookHistory, Guid>>(ServiceLifetime.Singleton);
 ```
+
+Note that an in memory projection repository is registered here for demonstration purposes.
+In order not to lose it's state, it must be registered as a singleton.
+Your implementations making use of persistent storage should use scoped or transient lifetimes.
 
 ### 5. Profit!
 
 Use the provided services in the following ways:
 - Inject the `IEventStore` to interact with the EventSourcingDb, e.g. write events.
-- Inject the `IReplayService<T>` to synchronously replay events/reconstruct models.
-- Inject your own projection repositories to get up-to-date projections.
+- Inject the `IReplayService<T>` to synchronously replay events/reconstruct models (think CQRS write side).
+- Inject your own projection repositories to get up-to-date projections (think CQRS read side).
 
 
 ## Roadmap

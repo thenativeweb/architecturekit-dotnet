@@ -2,5 +2,5 @@
 
 public interface IEventDiscovery
 {
-  IReadOnlyDictionary<string, Type> EventTypes { get; }
+  IReadOnlyDictionary<string, DiscoveredEvent> EventTypes { get; }
 }

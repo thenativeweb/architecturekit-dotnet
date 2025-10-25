@@ -15,14 +15,24 @@ public sealed class PulseOptions
   ///   A common prefix prepended to all subjects
   /// </summary>
   public required string? SubjectPrefix { get; set; }
-  
+
   /// <summary>
   ///   Path to the public key file to be used for event signature verification
   /// </summary>
   public required string? PublicKeyFilePath { get; set; }
-  
+
   /// <summary>
   ///   How to verify event integrity
   /// </summary>
   public required EventVerificationPolicy EventVerificationPolicy { get; set; }
+
+  /// <summary>
+  ///   Whether to fail when no schema is discovered for any event type
+  /// </summary>
+  public required bool RequireSchemasForAllEvents { get; set; }
+
+  /// <summary>
+  ///   If true, schemas will be automatically registered for any events that are missing schemas in the event store
+  /// </summary>
+  public required bool AutoRegisterEventSchemas { get; set; }
 }

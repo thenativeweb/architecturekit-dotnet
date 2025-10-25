@@ -1,6 +1,5 @@
-﻿namespace Pulse.Store;
+﻿namespace Pulse;
 
-[Flags]
 public enum EventVerificationPolicy
 {
   None,

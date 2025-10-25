@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Pulse.Observing;
 using Pulse.Projecting;
 using Pulse.Tests.Repositories;
+using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.Projections;
 using Pulse.Tests.TestSetup;
 
@@ -30,11 +31,12 @@ public static class ServiceCollectionExtensions
       testContainer.ConfigureOptions,
       serializerOptions
     );
-    
+
     const ServiceLifetime lifetime = ServiceLifetime.Singleton;
-    
+
     services.AddPulse(
         configuration,
+        [typeof(BookCheckedOutEventV1).Assembly],
         options => options.SubjectPrefix = testId
       )
       .WithDefaultCheckpointStore()

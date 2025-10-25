@@ -181,7 +181,7 @@ You need two things:
 ```csharp
 services.AddEventSourcingDb(configuration);
 
-services.AddPulse(configuration)
+services.AddPulse(configuration, [typeof(BookCheckedOutEventV1).Assembly])
   .WithDefaultCheckpointStore()
   .AddCollectionProjection<UserBookHistory, Guid, InMemIdProjectionRepo<UserBookHistory, Guid>>(ServiceLifetime.Singleton);
 ```

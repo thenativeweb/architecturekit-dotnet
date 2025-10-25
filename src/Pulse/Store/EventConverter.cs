@@ -18,7 +18,7 @@ internal class EventConverter(
       ?? throw new Exception($"Event data type '{evnt.Type}' not found");
 
     var eventData =
-      evnt.GetData(type) as IEventData
+      evnt.GetData(type.Type) as IEventData
       ?? throw new Exception($"Failed to deserialize event data of type '{evnt.Type}'");
 
     // EventSourcingDb guarantees Id is a valid uint

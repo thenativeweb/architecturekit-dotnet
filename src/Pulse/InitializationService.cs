@@ -1,14 +1,17 @@
 ﻿using Microsoft.Extensions.Hosting;
 using Pulse.Observing;
+using Pulse.Store;
 
 namespace Pulse;
 
 public class InitializationService(
-  IEventStoreObserver eventStoreObserver
+  IEventStoreObserver eventStoreObserver,
+  IEventSchemaRegistrar eventSchemaRegistrar
 ) : BackgroundService
 {
-  protected override Task ExecuteAsync(CancellationToken cancellationToken)
+  protected override async Task ExecuteAsync(CancellationToken cancellationToken)
   {
-    return eventStoreObserver.Start(cancellationToken);
+    await eventStoreObserver.Start(cancellationToken);
+    await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken);
   }
 }

@@ -35,7 +35,7 @@ public class EventStore(
     var candidates = eventCandidates
       .Select(c => new EventSourcingDb.Types.EventCandidate(
           Subject: c.Subject.PrependPrefix(_options.SubjectPrefix),
-          Type: EventType.Of(c.Data),
+          Type: EventTypeHelper.GetTypeFor(c.Data),
           Data: c.Data,
           Source: _options.Source
         )
@@ -115,5 +115,27 @@ public class EventStore(
   )
   {
     await client.RegisterEventSchemaAsync(eventType, schema, token);
+  }
+
+  public async IAsyncEnumerable<Subject> GetSubjectsAsync(
+    Subject baseSubject,
+    [EnumeratorCancellation] CancellationToken token = default
+  )
+  {
+    var subjects = client.ReadSubjectsAsync(
+      baseSubject.PrependPrefix(_options.SubjectPrefix),
+      token
+    );
+    await foreach (var subject in subjects)
+    {
+      yield return Subject.Parse(subject, _options.SubjectPrefix is not null);
+    }
+  }
+
+  public IAsyncEnumerable<EventType> GetEventTypesAsync(
+    CancellationToken token = default
+  )
+  {
+    throw new NotImplementedException();
   }
 }

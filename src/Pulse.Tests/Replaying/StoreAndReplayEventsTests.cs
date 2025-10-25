@@ -38,7 +38,7 @@ public class StoreAndReplayEventsTests(
     );
 
     events.First().Id.Should().Be(0);
-    events.First().Type.Should().Be(EventType.Of<BookRegisteredEventV1>());
+    events.First().Type.Should().Be(EventTypeHelper.GetTypeFor<BookRegisteredEventV1>());
     events.First().Data.Should().Be(bookRegistered);
     events.First().Integrity.SignatureVerified.Should().Be(true);
 

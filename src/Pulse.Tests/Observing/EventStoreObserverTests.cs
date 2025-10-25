@@ -114,7 +114,7 @@ public class EventStoreObserverTests(ITestOutputHelper testOutputHelper)
         Id = (uint)i,
         Time = DateTimeOffset.UtcNow,
         Source = "com.example",
-        Type = EventType.Of<BookRegisteredEventV1>(),
+        Type = EventTypeHelper.GetTypeFor<BookRegisteredEventV1>(),
         Subject = new Subject($"/books/{i}"),
         Integrity = new EventIntegrity
         {

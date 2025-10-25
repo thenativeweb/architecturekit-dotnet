@@ -36,4 +36,13 @@ public interface IEventStore
     Dictionary<string, object> schema,
     CancellationToken token = default
   );
+
+  IAsyncEnumerable<Subject> GetSubjectsAsync(
+    Subject baseSubject,
+    CancellationToken token = default
+  );
+
+  IAsyncEnumerable<EventType> GetEventTypesAsync(
+    CancellationToken token = default
+  );
 }

@@ -12,6 +12,6 @@ public class EventDiscovery : IEventDiscovery
       .GetAssemblies()
       .SelectMany(a => a.GetTypes())
       .Where(t => EventDataType.IsAssignableFrom(t) && t != EventDataType && t is { IsClass: true, IsAbstract: false })
-      .ToDictionary(EventType.Of, t => t);
+      .ToDictionary(EventTypeHelper.GetTypeFor, t => t);
   }
 }

@@ -1,4 +1,5 @@
-﻿using EventSourcingDb.Types;
+﻿using System.Text.Json;
+using EventSourcingDb.Types;
 
 namespace Pulse.Store;
 
@@ -33,7 +34,7 @@ public interface IEventStore
 
   Task RegisterEventSchema(
     string eventType,
-    Dictionary<string, object> schema,
+    JsonElement schema,
     CancellationToken token = default
   );
 

@@ -47,10 +47,10 @@ internal class EventDiscovery : IEventDiscovery
 
         using var reader = new StreamReader(stream);
         string json = reader.ReadToEnd();
-        using var doc = JsonDocument.Parse(json);
+        var doc = JsonDocument.Parse(json);
         JsonElement element = doc.RootElement;
 
-        string eventTypeName = schema.Split('.')[^2];
+        string eventTypeName = schema.Split('.')[^3];
 
         schemas.Add(eventTypeName, element);
       }

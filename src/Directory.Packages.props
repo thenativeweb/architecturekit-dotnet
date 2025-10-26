@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="FluentAssertions" Version="6.7.0" />
-    <PackageVersion Include="EventSourcingDb" Version="1.2.0" />
+    <PackageVersion Include="EventSourcingDb" Version="1.3.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Http" Version="2.3.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="9.0.10" />
     <PackageVersion Include="Microsoft.AspNetCore.Http.Abstractions" Version="9.0.10" />

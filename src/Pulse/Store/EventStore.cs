@@ -1,4 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
+using System.Text.Json;
 using EventSourcingDb;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.Options;
@@ -111,7 +112,7 @@ public class EventStore(
 
   public async Task RegisterEventSchema(
     string eventType,
-    Dictionary<string, object> schema,
+    JsonElement schema,
     CancellationToken token = default
   )
   {

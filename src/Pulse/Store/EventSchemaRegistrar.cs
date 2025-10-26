@@ -50,11 +50,9 @@ internal class EventSchemaRegistrar(
     
     foreach (var eventType in typesWithSchema)
     {
-      if (!eventTypeLookup.ContainsKey(eventType.Key))
+      if (!eventTypeLookup.ContainsKey(eventType.Key) && eventType.Value.Schema is not null)
       {
-        throw new NotImplementedException();
-
-        // await eventStore.RegisterEventSchema(eventType.Key, eventType.Value.Schema, cancellationToken);
+        await eventStore.RegisterEventSchema(eventType.Key, eventType.Value.Schema.Value, cancellationToken);
       }
     }
   }

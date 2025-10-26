@@ -33,9 +33,21 @@ internal class EventSchemaRegistrar(
 
     var eventTypes = await eventStore.GetEventTypes(cancellationToken).ToListAsync(cancellationToken);
 
-    if (eventTypes.Any(t => t.EventDataType is null))
+    var unknownEventTypes = eventTypes
+      .Where(t => t.EventDataType is null)
+      .Select(t => t.Type)
+      .ToList();
+    if (unknownEventTypes.Any())
     {
-      logger.LogWarning("The event store has events that do not originate from this application.");
+      if (_options.RequireEvents)
+      {
+        throw new Exception(
+          $"The event store has events not annotated in the code: {string.Join(", ", unknownEventTypes)} " +
+          $"According to {nameof(PulseOptions.RequireEvents)} setting, all events must be annotated in the code."
+        );
+      }
+
+      logger.LogInformation("The event store has events that do not originate from this application.");
     }
 
     if (!_options.AutoRegisterEventSchemas)
@@ -47,7 +59,7 @@ internal class EventSchemaRegistrar(
 
     var typesWithSchema = eventDiscovery.EventTypes
       .Where(t => t.Value.Schema is not null);
-    
+
     foreach (var eventType in typesWithSchema)
     {
       if (!eventTypeLookup.ContainsKey(eventType.Key) && eventType.Value.Schema is not null)

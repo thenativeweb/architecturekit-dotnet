@@ -27,7 +27,12 @@ public sealed class PulseOptions
   public required EventVerificationPolicy EventVerificationPolicy { get; set; }
 
   /// <summary>
-  ///   Whether to fail when no schema is discovered for any event type
+  ///   Whether to throw an exception at startup if there are events in the event store which are not discovered in code
+  /// </summary>
+  public required bool RequireEvents { get; set; }
+
+  /// <summary>
+  ///   Whether to throw an exception at startup if event types do not have schemas
   /// </summary>
   public required bool RequireSchemasForAllEvents { get; set; }
 

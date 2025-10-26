@@ -18,11 +18,12 @@ It provides a simple and efficient way to implement event sourcing patterns in y
 
 ### Features
 
+- Simple annotations for event types, enabling automatic discovery and event data deserialization
+- Convention-based event schema registration (opt-in)
+- Replay mechanism
+- Automatic projection mechanism, supporting resuming from last checkpoint on disconnects
 - Central configuration of application-specific event properties (e.g. source)
 - Automatic event signature verification with public key (opt-in)
-- Automatic deserialization of event data based on your event annotations
-- Replaying events
-- Automatic projection mechanism
 
 
 ## Getting started
@@ -193,9 +194,40 @@ Your implementations making use of persistent storage should use scoped or trans
 ### 4. Profit!
 
 Use the provided services in the following ways:
-- Inject the `IEventStore` to interact with the EventSourcingDb, e.g. write events.
 - Inject the `IReplayService<T>` to synchronously replay events/reconstruct models (think CQRS write side).
-- Inject your own projection repositories to get up-to-date projections (think CQRS read side).
+- Inject the `IEventStore` to interact with the EventSourcingDb, e.g. write events.
+- Inject your own projection data stores/repositories to get up-to-date projections (think CQRS read side).
+
+
+## Optional features
+
+### Require events
+
+By setting the `RequireEvents` to `true`, Pulse will throw an exception if there are event types in the event store
+that are not registered in the application.
+This is useful to prevent situations where events are deleted from the codebase accidentally, leading to data loss during replays and projections.
+
+### Schema discovery and registration
+
+You can register JSON schemas for your event types by embedding the files into your assembly (via `.csproj`):
+
+```xml
+  <ItemGroup>
+    <EmbeddedResource Include="TestDomain\EventSchemas\BookCheckedOutEventV1.schema.json"/>
+  </ItemGroup>
+```
+For the schemas to be discovered correctly, the file name must start with the name of the C# type and end with `.schema.json`. 
+However, it can be located in any folder.
+
+Opt in to schema registration by setting `AutoRegisterEventSchemas` to `true` in the configuration.
+
+By setting `RequireSchemasForAllEvents` to `true`, Pulse will throw an exception if there are event types without corresponding schemas.
+This is useful to ensure that all event types are properly documented and validated, and that there are no typos in the schema file names.
+
+### Event verification
+
+The EventSourcingDb has strong support for event signing and verification.
+Pulse can automatically verify event signatures if you provide public key file path and configure the `EventVerificationPolicy` option accordingly.
 
 
 ## Roadmap

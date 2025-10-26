@@ -2,7 +2,6 @@
 using EventSourcingDb.Types;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Moq;
 using Pulse.Observing;
 using Pulse.Projecting;

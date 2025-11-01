@@ -40,7 +40,7 @@ public static class ServiceCollectionExtensions
         options => options.SubjectPrefix = testId
       )
       .WithDefaultCheckpointStore()
-      .AddCollectionProjection<Book, uint, InMemCollectionProjectionRepo<Book, uint>>(lifetime)
+      .AddCollectionProjection<Book, Guid, InMemCollectionProjectionRepo<Book, Guid>>(lifetime)
       .AddCollectionProjection<UserBookHistory, Guid, InMemCollectionProjectionRepo<UserBookHistory, Guid>>(lifetime)
       .AddInstanceProjection<LibraryStats, InMemInstanceProjectionRepo<LibraryStats>>(lifetime);
   }

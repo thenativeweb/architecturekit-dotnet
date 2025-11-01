@@ -23,4 +23,16 @@ public class ReplayService<T>(
 
     return replay.GetAuditTrail();
   }
+
+  public Task<T> GetCurrentState(
+    Subject subject,
+    CancellationToken cancellationToken
+  )
+  {
+    return GetAuditTrail(subject, cancellationToken)
+      .ContinueWith(
+        auditTrail => auditTrail.Result.CurrentState,
+        cancellationToken
+      );
+  }
 }

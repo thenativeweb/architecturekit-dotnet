@@ -21,7 +21,7 @@ public class StoreAndReplayEventsTests(
   {
     var eventStore = fixture.Get<IEventStore>(testOutputHelper);
 
-    const int bookId = 1;
+    var bookId = Guid.CreateVersion7();
     var bookRegistered = new BookRegisteredEventV1(
       bookId,
       "The Great Book",
@@ -64,10 +64,17 @@ public class StoreAndReplayEventsTests(
     );
 
     auditTrail.Count.Should().Be(2);
-    auditTrail.CurrentState.Id.Should().Be(1);
+    auditTrail.CurrentState.Id.Should().Be(bookId);
     auditTrail.CurrentState.State.Should().Be(BookState.Reserved);
     auditTrail.CurrentState.UserId.Should().Be(bookReserved.UserId);
     auditTrail.CurrentState.Author.Should().Be(bookRegistered.Author);
     auditTrail.CurrentState.Title.Should().Be(bookRegistered.Title);
+    
+    var book = await replayService.GetCurrentState(
+      new Subject($"/books/{bookId}"),
+      TestContext.Current.CancellationToken
+    );
+
+    book.Should().Be(auditTrail.CurrentState);
   }
 }

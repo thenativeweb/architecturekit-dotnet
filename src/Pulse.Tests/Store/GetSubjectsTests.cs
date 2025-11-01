@@ -19,7 +19,7 @@ public class GetSubjectsTests(
     var eventStore = fixture.Get<IEventStore>(testOutputHelper);
 
     var bookRegistered = new BookRegisteredEventV1(
-      1,
+      Guid.CreateVersion7(), 
       "The Great Book",
       "John Doe"
     );

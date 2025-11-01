@@ -7,9 +7,9 @@ namespace Pulse.LibraryDomain.Projections;
 /// <summary>
 ///   Projection that might be used in a book catalog for searching.
 /// </summary>
-public record Book : ICollectionProjection<Book, uint>
+public record Book : ICollectionProjection<Book, Guid>
 {
-  public uint Id { get; private init; }
+  public Guid Id { get; private init; }
   public string Title { get; private init; } = null!;
   public string Author { get; private init; } = null!;
 
@@ -29,5 +29,5 @@ public record Book : ICollectionProjection<Book, uint>
     Author = evnt.Author
   };
   
-  public static uint GetId(Event evnt) => evnt.Subject.UintFromLevel(1);
+  public static Guid GetId(Event evnt) => evnt.Subject.GuidFromLevel(1);
 }

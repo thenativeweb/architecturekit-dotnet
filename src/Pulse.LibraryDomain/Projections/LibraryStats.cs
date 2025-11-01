@@ -9,7 +9,7 @@ namespace Pulse.LibraryDomain.Projections;
 /// </summary>
 public record LibraryStats : IInstanceProjection<LibraryStats>
 {
-  private Dictionary<uint, BookState> _states = [];
+  private Dictionary<Guid, BookState> _states = [];
 
   public int TotalBooksRegistered => _states.Count;
   public int TotalBooksAvailable => _states.Count(b => b.Value is BookState.Available);
@@ -30,21 +30,21 @@ public record LibraryStats : IInstanceProjection<LibraryStats>
 
   private LibraryStats Apply(BookRegisteredEventV1 evnt) => this with
   {
-    _states = new Dictionary<uint, BookState>(_states) { [evnt.BookId] = BookState.Available }
+    _states = new Dictionary<Guid, BookState>(_states) { [evnt.BookId] = BookState.Available }
   };
 
   private LibraryStats Apply(BookReservedEventV1 evnt) => this with
   {
-    _states = new Dictionary<uint, BookState>(_states) { [evnt.BookId] = BookState.Reserved }
+    _states = new Dictionary<Guid, BookState>(_states) { [evnt.BookId] = BookState.Reserved }
   };
 
   private LibraryStats Apply(BookCheckedOutEventV1 evnt) => this with
   {
-    _states = new Dictionary<uint, BookState>(_states) { [evnt.BookId] = BookState.CheckedOut }
+    _states = new Dictionary<Guid, BookState>(_states) { [evnt.BookId] = BookState.CheckedOut }
   };
 
   private LibraryStats Apply(BookReturnedEventV1 evnt) => this with
   {
-    _states = new Dictionary<uint, BookState>(_states) { [evnt.BookId] = BookState.Available }
+    _states = new Dictionary<Guid, BookState>(_states) { [evnt.BookId] = BookState.Available }
   };
 }

@@ -4,6 +4,6 @@ namespace Pulse.LibraryDomain.Events;
 
 [EventType("de.pulse.tests.book-reserved.v1")]
 public record BookReservedEventV1(
-  uint BookId,
+  Guid BookId,
   Guid UserId
 ) : IEventData;

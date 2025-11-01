@@ -10,7 +10,7 @@ namespace Pulse.LibraryDomain.Projections;
 public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
 {
   public record UserBookAction(
-    uint BookId,
+    Guid BookId,
     DateTime TimeStamp,
     UserAction Action
   );

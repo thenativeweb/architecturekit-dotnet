@@ -7,11 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="EventSchemas\BookCheckedOutEventV1.schema.json"/>
+    <ProjectReference Include="..\Pulse\Pulse.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Pulse\Pulse.csproj"/>
+    <EmbeddedResource Include="Events\BookCheckedOutEventV1.schema.json" />
   </ItemGroup>
 
 </Project>

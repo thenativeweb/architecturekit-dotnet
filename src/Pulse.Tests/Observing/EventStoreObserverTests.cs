@@ -12,7 +12,9 @@ using Xunit;
 
 namespace Pulse.Tests.Observing;
 
-public class EventStoreObserverTests(ITestOutputHelper testOutputHelper)
+public class EventStoreObserverTests(
+  ITestOutputHelper testOutputHelper
+)
 {
   [Fact]
   public async Task ObserverSetsException()
@@ -74,16 +76,16 @@ public class EventStoreObserverTests(ITestOutputHelper testOutputHelper)
       ),
       Times.Once
     );
-    
+
     await observer.Start(TestContext.Current.CancellationToken);
 
     var observeSecondCompletion = async () => await observer.Completion;
     await observeSecondCompletion.Should().NotThrowAsync();
-    
+
     observer.States.Last().Should().BeOfType<CompletedState>();
     lastCheckpoint = await checkpointStore.GetLastCheckpoint(TestContext.Current.CancellationToken);
     lastCheckpoint.EventId.Should().Be(3);
-    
+
     projectorMock.Verify(
       p => p.Project(
         It.IsAny<Event>(),
@@ -102,11 +104,11 @@ public class EventStoreObserverTests(ITestOutputHelper testOutputHelper)
     for (int i = lowerBound; i <= eventsCount; i++)
     {
       cancellationToken.ThrowIfCancellationRequested();
-
+      
       yield return new Event
       {
         Data = new BookRegisteredEventV1(
-          (uint)i,
+          Guid.CreateVersion7(),
           $"Title {i}",
           $"Author {i}"
         ),

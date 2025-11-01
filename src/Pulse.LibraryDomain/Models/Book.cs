@@ -8,7 +8,7 @@ namespace Pulse.LibraryDomain.Models;
 /// </summary>
 public record Book : IReplayable<Book>
 {
-  public uint Id { get; private init; }
+  public Guid Id { get; private init; }
   public string Title { get; private init; } = null!;
   public string Author { get; private init; } = null!;
   public Guid? UserId { get; private init; }

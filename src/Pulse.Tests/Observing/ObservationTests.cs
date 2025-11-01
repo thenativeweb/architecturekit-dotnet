@@ -21,7 +21,7 @@ public class ObservationTests(
 
     await fixture.StartObserver(testOutputHelper);
 
-    const int bookId = 1;
+    var bookId = Guid.CreateVersion7();
     var bookRegistered = new BookRegisteredEventV1(
       bookId,
       "The Great Book",

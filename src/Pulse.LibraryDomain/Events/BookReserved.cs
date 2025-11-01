@@ -1,6 +1,6 @@
 ﻿using Pulse.Annotations;
 
-namespace Pulse.Tests.TestDomain.Events;
+namespace Pulse.LibraryDomain.Events;
 
 [EventType("de.pulse.tests.book-reserved.v1")]
 public record BookReservedEventV1(

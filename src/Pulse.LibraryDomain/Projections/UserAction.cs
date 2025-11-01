@@ -1,4 +1,4 @@
-﻿namespace Pulse.Tests.TestDomain.Projections;
+﻿namespace Pulse.LibraryDomain.Projections;
 
 public enum UserAction
 {

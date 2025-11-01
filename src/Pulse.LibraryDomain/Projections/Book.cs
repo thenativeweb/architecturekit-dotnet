@@ -1,8 +1,8 @@
 ﻿using Pulse.Annotations;
+using Pulse.LibraryDomain.Events;
 using Pulse.Projecting;
-using Pulse.Tests.TestDomain.Events;
 
-namespace Pulse.Tests.TestDomain.Projections;
+namespace Pulse.LibraryDomain.Projections;
 
 /// <summary>
 ///   Projection that might be used in a book catalog for searching.

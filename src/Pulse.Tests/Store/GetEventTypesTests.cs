@@ -1,7 +1,7 @@
 ﻿using EventSourcingDb.Types;
 using FluentAssertions;
+using Pulse.LibraryDomain.Events;
 using Pulse.Store;
-using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;

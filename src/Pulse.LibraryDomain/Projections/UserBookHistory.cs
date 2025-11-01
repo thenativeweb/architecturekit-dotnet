@@ -1,8 +1,8 @@
 ﻿using Pulse.Annotations;
+using Pulse.LibraryDomain.Events;
 using Pulse.Projecting;
-using Pulse.Tests.TestDomain.Events;
 
-namespace Pulse.Tests.TestDomain.Projections;
+namespace Pulse.LibraryDomain.Projections;
 
 /// <summary>
 ///   This projection might be used to show a user's book borrowing history.

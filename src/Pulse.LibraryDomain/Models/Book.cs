@@ -1,7 +1,7 @@
 ﻿using Pulse.Annotations;
-using Pulse.Tests.TestDomain.Events;
+using Pulse.LibraryDomain.Events;
 
-namespace Pulse.Tests.TestDomain.Models;
+namespace Pulse.LibraryDomain.Models;
 
 /// <summary>
 ///   This model could be used on the writing (or command) side to protect invariants.

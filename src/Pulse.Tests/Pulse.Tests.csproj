@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Pulse.LibraryDomain\Pulse.LibraryDomain.csproj"/>
     <ProjectReference Include="..\Pulse\Pulse.csproj"/>
   </ItemGroup>
 
@@ -40,8 +41,4 @@
     </Content>
   </ItemGroup>
 
-  <ItemGroup>
-    <EmbeddedResource Include="TestDomain\EventSchemas\BookCheckedOutEventV1.schema.json"/>
-  </ItemGroup>
-  
 </Project>

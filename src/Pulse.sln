@@ -4,6 +4,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse", "Pulse\Pulse.csproj
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.Tests", "Pulse.Tests\Pulse.Tests.csproj", "{D29EC8F6-46B8-4676-891A-A2FE3D6C4973}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.LibraryDomain", "Pulse.LibraryDomain\Pulse.LibraryDomain.csproj", "{1AEFF61C-3EB2-42FA-8F2A-4E214730926E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -18,5 +20,9 @@ Global
 		{D29EC8F6-46B8-4676-891A-A2FE3D6C4973}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D29EC8F6-46B8-4676-891A-A2FE3D6C4973}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D29EC8F6-46B8-4676-891A-A2FE3D6C4973}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1AEFF61C-3EB2-42FA-8F2A-4E214730926E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1AEFF61C-3EB2-42FA-8F2A-4E214730926E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1AEFF61C-3EB2-42FA-8F2A-4E214730926E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1AEFF61C-3EB2-42FA-8F2A-4E214730926E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

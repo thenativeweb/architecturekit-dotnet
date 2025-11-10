@@ -15,16 +15,16 @@ public static class StateChangeExtensions
 {
   public static StateChange<T> Apply<T>(
     this StateChange<T> stateChange,
-    Event evnt
+    Event @event
   ) where T : IReplayable<T>, new()
   {
-    if (evnt.Id <= stateChange.Event.Id)
+    if (@event.Id <= stateChange.Event.Id)
     {
       return stateChange;
     }
 
-    var newState = stateChange.State.Apply(evnt.Data);
+    var newState = stateChange.State.Apply(@event.Data);
 
-    return new StateChange<T>(evnt, newState);
+    return new StateChange<T>(@event, newState);
   }
 }

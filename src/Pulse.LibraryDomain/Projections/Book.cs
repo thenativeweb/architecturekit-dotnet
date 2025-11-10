@@ -13,21 +13,21 @@ public record Book : ICollectionProjection<Book, Guid>
   public string Title { get; private init; } = null!;
   public string Author { get; private init; } = null!;
 
-  public Book Apply(IEventData evnt)
+  public Book Apply(IEventData @event)
   {
-    return evnt switch
+    return @event switch
     {
       BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
-      _ => throw new InvalidOperationException($"Unknown event for {nameof(Book)}"),
+      _ => throw new InvalidOperationException($"Unknown event for {nameof(Book)}."),
     };
   }
 
-  private Book Apply(BookRegisteredEventV1 evnt) => this with
+  private Book Apply(BookRegisteredEventV1 @event) => this with
   {
-    Id = evnt.BookId,
-    Title = evnt.Title,
-    Author = evnt.Author
+    Id = @event.BookId,
+    Title = @event.Title,
+    Author = @event.Author
   };
-  
-  public static Guid GetId(Event evnt) => evnt.Subject.GuidFromLevel(1);
+
+  public static Guid GetId(Event @event) => @event.Subject.GuidFromLevel(1);
 }

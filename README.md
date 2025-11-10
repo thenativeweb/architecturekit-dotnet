@@ -69,9 +69,9 @@ public record Book : IReplayable<Book>
   public BookState State { get; private init; }
   public Guid? UserId { get; private init; }
 
-  public Book Apply(IEventData evnt)
+  public Book Apply(IEventData @event)
   {
-    return evnt switch
+    return @event switch
     {
       BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
       BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
@@ -79,17 +79,17 @@ public record Book : IReplayable<Book>
     };
   }
 
-  private Book Apply(BookRegisteredEventV1 evnt) => this with
+  private Book Apply(BookRegisteredEventV1 @event) => this with
   {
-    Id = evnt.BookId,
-    Title = evnt.Title,
-    Author = evnt.Author
+    Id = @event.BookId,
+    Title = @event.Title,
+    Author = @event.Author
   };
   
-  private Book Apply(BookCheckedOutEventV1 evnt) => this with
+  private Book Apply(BookCheckedOutEventV1 @event) => this with
   {
     State = BookState.CheckedOut,
-    UserId = evnt.UserId
+    UserId = @event.UserId
   };
 }
 ```
@@ -117,9 +117,9 @@ public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
     .Select(a => a.First())
     .Count(a => a.Action is UserAction.CheckedOut);
 
-  public UserBookHistory Apply(IEventData evnt)
+  public UserBookHistory Apply(IEventData @event)
   {
-    return evnt switch
+    return @event switch
     {
       BookReservedEventV1 bookReservedEventV1 => Apply(bookReservedEventV1),
       BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
@@ -128,26 +128,26 @@ public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
     };
   }
 
-  private UserBookHistory Apply(BookReservedEventV1 evnt) => this with
+  private UserBookHistory Apply(BookReservedEventV1 @event) => this with
   {
-    Id = evnt.UserId,
-    Actions = [..Actions, new UserBookAction(evnt.BookId, DateTime.UtcNow, UserAction.Reserved)]
+    Id = @event.UserId,
+    Actions = [..Actions, new UserBookAction(@event.BookId, DateTime.UtcNow, UserAction.Reserved)]
   };
 
-  private UserBookHistory Apply(BookCheckedOutEventV1 evnt) => this with
+  private UserBookHistory Apply(BookCheckedOutEventV1 @event) => this with
   {
-    Id = evnt.UserId,
-    Actions = [..Actions, new UserBookAction(evnt.BookId, DateTime.UtcNow, UserAction.CheckedOut)],
+    Id = @event.UserId,
+    Actions = [..Actions, new UserBookAction(@event.BookId, DateTime.UtcNow, UserAction.CheckedOut)],
   };
 
-  private UserBookHistory Apply(BookReturnedEventV1 evnt) => this with
+  private UserBookHistory Apply(BookReturnedEventV1 @event) => this with
   {
-    Id = evnt.UserId,
-    Actions = [..Actions, new UserBookAction(evnt.BookId, DateTime.UtcNow, UserAction.Returned)]
+    Id = @event.UserId,
+    Actions = [..Actions, new UserBookAction(@event.BookId, DateTime.UtcNow, UserAction.Returned)]
   };
 
-  public static Guid GetId(Event evnt)
-    => evnt.Data switch
+  public static Guid GetId(Event @event)
+    => @event.Data switch
     {
       BookReservedEventV1 bookReservedEventV1 => bookReservedEventV1.UserId,
       BookCheckedOutEventV1 bookCheckedOutEventV1 => bookCheckedOutEventV1.UserId,
@@ -163,7 +163,7 @@ This is done by implementing and registering the `ICollectionProjectionDataStore
 `IInstanceProjectionDataStore<T>` interfaces, which are used by Pulse to load and save projections.
 Add your own methods (Filter, GetAll, etc.) as you like.
 Use interface segregation if possible to ensure the upsert method is only used by Pulse and not your code.
-Check out `InMemIdProjectionRepo<T, TId>` in the test project to get started quickly.
+Check out `InMemoryCollectionProjectionRepository<T, TId>` in the test project to get started quickly.
 
 #### 2.5 Data store to persist checkpoint
 
@@ -184,7 +184,7 @@ services.AddEventSourcingDb(configuration);
 
 services.AddPulse(configuration, [typeof(BookCheckedOutEventV1).Assembly])
   .WithDefaultCheckpointStore()
-  .AddCollectionProjection<UserBookHistory, Guid, InMemIdProjectionRepo<UserBookHistory, Guid>>(ServiceLifetime.Singleton);
+  .AddCollectionProjection<UserBookHistory, Guid, InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>(ServiceLifetime.Singleton);
 ```
 
 Note that an in memory projection repository is registered here for demonstration purposes.

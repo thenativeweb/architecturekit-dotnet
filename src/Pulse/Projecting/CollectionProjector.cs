@@ -9,20 +9,20 @@ public class CollectionProjector<T, TId>(
   IdSelector<TId> idSelector
 ) : IProjector where T : ICollectionProjection<T, TId>, new()
 {
-  public async Task Project(Event evnt, CancellationToken cancellationToken)
+  public async Task Project(Event @event, CancellationToken cancellationToken)
   {
-    if (!relevantEventTypes.Contains(evnt.Data.GetType()))
+    if (!relevantEventTypes.Contains(@event.Data.GetType()))
     {
       return;
     }
 
-    var id = idSelector(evnt);
+    var id = idSelector(@event);
 
     var lastChange = await dataStore.GetByIdIfExisting(id, cancellationToken);
 
     var change = lastChange is not null
-      ? lastChange.Apply(evnt)
-      : new T().GetInitialProjectionChange(evnt);
+      ? lastChange.Apply(@event)
+      : new T().GetInitialProjectionChange(@event);
 
     await dataStore.Upsert(change, cancellationToken);
   }

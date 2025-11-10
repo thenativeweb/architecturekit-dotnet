@@ -5,5 +5,5 @@
 /// </summary>
 public interface IReplayable<T>
 {
-  T Apply(IEventData evnt);
+  public T Apply(IEventData @event);
 }

@@ -69,7 +69,7 @@ public class StoreAndReplayEventsTests(
     auditTrail.CurrentState.UserId.Should().Be(bookReserved.UserId);
     auditTrail.CurrentState.Author.Should().Be(bookRegistered.Author);
     auditTrail.CurrentState.Title.Should().Be(bookRegistered.Title);
-    
+
     var book = await replayService.GetCurrentState(
       new Subject($"/books/{bookId}"),
       TestContext.Current.CancellationToken

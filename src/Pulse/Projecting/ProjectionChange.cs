@@ -15,16 +15,16 @@ public static class ProjectionChangeExtensions
 {
   public static ProjectionChange<T> Apply<T>(
     this ProjectionChange<T> stateChange,
-    Event evnt
+    Event @event
   ) where T : IReplayable<T>, new()
   {
-    if (evnt.Id <= stateChange.EventMetadata.Id)
+    if (@event.Id <= stateChange.EventMetadata.Id)
     {
       return stateChange;
     }
 
-    var newState = stateChange.State.Apply(evnt.Data);
+    var newState = stateChange.State.Apply(@event.Data);
 
-    return new ProjectionChange<T>(evnt, newState);
+    return new ProjectionChange<T>(@event, newState);
   }
 }

@@ -2,7 +2,7 @@
 
 public interface IEventTypeConverter
 {
-  EventType Convert(
+  public EventType Convert(
     EventSourcingDb.Types.EventType eventType
   );
 }

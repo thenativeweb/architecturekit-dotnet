@@ -19,10 +19,10 @@ public class ReturnBookCommandHandler(
   {
     var subject = new Subject($"/books/{command.BookId}");
     var book = await replayService.GetCurrentState(subject, cancellationToken);
-    
+
     if (book.State is BookState.Available or BookState.Reserved)
     {
-      throw new InvalidOperationException("This book should be in the library, pleas check the book id.");
+      throw new InvalidOperationException("This book should be in the library, please check the book id.");
     }
 
     var bookReturnedEvent = new BookReturnedEventV1(

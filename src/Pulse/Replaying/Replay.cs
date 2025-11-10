@@ -12,17 +12,17 @@ internal class Replay<T> where T : IReplayable<T>, new()
 
   public static Replay<T> FromSnapshot(T snapshot)
   {
-    // ToDo: Implement logic to create an AuditTrail from a snapshot
+    // ToDo: Implement logic to create an AuditTrailCollection from a snapshot
     throw new NotImplementedException();
   }
 
   public async Task<Replay<T>> ApplyEventStream(IAsyncEnumerable<Event> events)
   {
-    await foreach (var evnt in events)
+    await foreach (var @event in events)
     {
       var newState = _auditTrail.LastOrDefault() is StateChange<T> lastChange
-        ? lastChange.Apply(evnt)
-        : new T().GetInitialChange(evnt);
+        ? lastChange.Apply(@event)
+        : new T().GetInitialChange(@event);
 
       _auditTrail.Add(newState);
     }
@@ -30,5 +30,5 @@ internal class Replay<T> where T : IReplayable<T>, new()
     return this;
   }
 
-  public AuditTrail<T> GetAuditTrail() => new(_auditTrail);
+  public AuditTrailCollection<T> GetAuditTrail() => new(_auditTrail);
 }

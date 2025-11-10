@@ -31,7 +31,7 @@ public class Fixture : TestBedFixture, IAsyncLifetime
   public Task WaitForProjections() => Task.Delay(20);
 
   public T Get<T>(ITestOutputHelper testOutputHelper)
-    => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}");
+    => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}.");
 
   protected override void AddServices(
     IServiceCollection services,
@@ -40,7 +40,7 @@ public class Fixture : TestBedFixture, IAsyncLifetime
   {
     if (configuration is null)
     {
-      throw new Exception("Configuration is null");
+      throw new Exception("Configuration is null.");
     }
 
     services.AddServices(configuration, _testContainer, _testId);

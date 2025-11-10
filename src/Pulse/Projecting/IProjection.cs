@@ -10,7 +10,7 @@ public interface ICollectionProjection<T, TId> : IId<TId>, IReplayable<T>
   /// <summary>
   ///   This is used by the projector to determine which instance to load and update.
   /// </summary>
-  static abstract TId GetId(Event evnt);
+  public static abstract TId GetId(Event @event);
 }
 
 /// <summary>

@@ -8,9 +8,9 @@ public class InstanceProjector<T>(
   IEnumerable<Type> relevantEventTypes
 ) : IProjector where T : IInstanceProjection<T>, new()
 {
-  public async Task Project(Event evnt, CancellationToken cancellationToken)
+  public async Task Project(Event @event, CancellationToken cancellationToken)
   {
-    if (!relevantEventTypes.Contains(evnt.Data.GetType()))
+    if (!relevantEventTypes.Contains(@event.Data.GetType()))
     {
       return;
     }
@@ -18,8 +18,8 @@ public class InstanceProjector<T>(
     var lastChange = await dataStore.GetIfExisting(cancellationToken);
 
     var change = lastChange is not null
-      ? lastChange.Apply(evnt)
-      : new T().GetInitialProjectionChange(evnt);
+      ? lastChange.Apply(@event)
+      : new T().GetInitialProjectionChange(@event);
 
     await dataStore.Upsert(change, cancellationToken);
   }

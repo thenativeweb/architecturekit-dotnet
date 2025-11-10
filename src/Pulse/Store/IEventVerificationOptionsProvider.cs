@@ -2,6 +2,6 @@
 
 public interface IEventVerificationOptionsProvider
 {
-  byte[] Key { get; }
-  EventVerificationPolicy Policy { get; }
+  public byte[] Key { get; }
+  public EventVerificationPolicy Policy { get; }
 }

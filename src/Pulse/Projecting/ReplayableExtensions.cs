@@ -6,7 +6,7 @@ public static class ReplayableExtensions
 {
   public static ProjectionChange<T> GetInitialProjectionChange<T>(
     this IReplayable<T> replayable,
-    Event evnt
+    Event @event
   ) where T : IReplayable<T>, new()
-    => new(evnt, replayable.Apply(evnt.Data));
+    => new(@event, replayable.Apply(@event.Data));
 }

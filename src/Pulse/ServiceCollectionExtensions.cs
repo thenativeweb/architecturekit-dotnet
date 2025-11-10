@@ -44,7 +44,7 @@ public static class ServiceCollectionExtensions
       {
         var logger = sp.GetRequiredService<ILogger<EventDiscovery>>();
 
-        return new EventDiscovery(logger, assemblies.ToList());
+        return new EventDiscovery(logger, [.. assemblies]);
       }
     );
     services.AddSingleton<IEventSchemaRegistrar, EventSchemaRegistrar>();

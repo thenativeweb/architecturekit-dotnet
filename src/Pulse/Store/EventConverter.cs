@@ -9,37 +9,37 @@ internal class EventConverter(
 ) : IEventConverter
 {
   public Event Convert(
-    EventSourcingDb.Types.Event evnt,
+    EventSourcingDb.Types.Event @event,
     bool removeSubjectPrefix
   )
   {
     var type =
-      eventDiscovery.EventTypes.GetValueOrDefault(evnt.Type)
-      ?? throw new Exception($"Event data type '{evnt.Type}' not found");
+      eventDiscovery.EventTypes.GetValueOrDefault(@event.Type)
+      ?? throw new Exception($"Event data type '{@event.Type}' not found.");
 
     var eventData =
-      evnt.GetData(type.Type) as IEventData
-      ?? throw new Exception($"Failed to deserialize event data of type '{evnt.Type}'");
+      @event.GetData(type.Type) as IEventData
+      ?? throw new Exception($"Failed to deserialize event data of type '{@event.Type}'.");
 
     // EventSourcingDb guarantees Id is a valid uint
-    var id = System.Convert.ToUInt32(evnt.Id, CultureInfo.InvariantCulture);
+    var id = System.Convert.ToUInt32(@event.Id, CultureInfo.InvariantCulture);
 
-    var subject = Subject.Parse(evnt.Subject, removeSubjectPrefix);
+    var subject = Subject.Parse(@event.Subject, removeSubjectPrefix);
 
     var eventIntegrity = new EventIntegrity
     {
-      Hash = evnt.Hash,
-      Signature = evnt.Signature
+      Hash = @event.Hash,
+      Signature = @event.Signature
     };
 
     switch (eventVerificationOptionsProvider.Policy)
     {
       case EventVerificationPolicy.VerifyHashOnly:
-        evnt.VerifyHash();
+        @event.VerifyHash();
         eventIntegrity = eventIntegrity with { HashVerified = true };
         break;
       case EventVerificationPolicy.VerifySignature:
-        evnt.VerifySignature(eventVerificationOptionsProvider.Key);
+        @event.VerifySignature(eventVerificationOptionsProvider.Key);
         eventIntegrity = eventIntegrity with
         {
           HashVerified = true,
@@ -54,10 +54,10 @@ internal class EventConverter(
     {
       Data = eventData,
       Id = id,
-      Time = evnt.Time,
-      Source = evnt.Source,
+      Time = @event.Time,
+      Source = @event.Source,
       Integrity = eventIntegrity,
-      Type = evnt.Type,
+      Type = @event.Type,
       Subject = subject
     };
   }

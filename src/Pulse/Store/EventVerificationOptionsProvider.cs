@@ -17,7 +17,7 @@ public class EventVerificationOptionsProvider : IEventVerificationOptionsProvide
 
     if (!File.Exists(keyFilePath))
     {
-      throw new FileNotFoundException("Public key file not found", keyFilePath);
+      throw new FileNotFoundException("Public key file not found.", keyFilePath);
     }
 
     var publicKey = PublicKey.Import(

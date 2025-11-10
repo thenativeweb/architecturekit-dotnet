@@ -2,5 +2,5 @@
 
 public interface IProjector
 {
-  Task Project(Event evnt, CancellationToken cancellationToken);
+  public Task Project(Event @event, CancellationToken cancellationToken);
 }

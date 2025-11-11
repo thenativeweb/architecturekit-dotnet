@@ -14,7 +14,7 @@ public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
     DateTime TimeStamp,
     UserAction Action
   );
-  
+
   public Guid Id { get; private init; }
   public IList<UserBookAction> Actions { get; private init; } = [];
 
@@ -24,41 +24,41 @@ public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
     .Select(a => a.First())
     .Count(a => a.Action is UserAction.CheckedOut);
 
-  public UserBookHistory Apply(IEventData evnt)
+  public UserBookHistory Apply(IEventData @event)
   {
-    return evnt switch
+    return @event switch
     {
       BookReservedEventV1 bookReservedEventV1 => Apply(bookReservedEventV1),
       BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
       BookReturnedEventV1 bookReturnedEventV1 => Apply(bookReturnedEventV1),
-      _ => throw new InvalidOperationException($"Unknown event for {nameof(UserBookHistory)}"),
+      _ => throw new InvalidOperationException($"Unknown event for {nameof(UserBookHistory)}."),
     };
   }
 
-  private UserBookHistory Apply(BookReservedEventV1 evnt) => this with
+  private UserBookHistory Apply(BookReservedEventV1 @event) => this with
   {
-    Id = evnt.UserId,
-    Actions = [..Actions, new UserBookAction(evnt.BookId, DateTime.UtcNow, UserAction.Reserved)]
+    Id = @event.UserId,
+    Actions = [.. Actions, new UserBookAction(@event.BookId, DateTime.UtcNow, UserAction.Reserved)]
   };
 
-  private UserBookHistory Apply(BookCheckedOutEventV1 evnt) => this with
+  private UserBookHistory Apply(BookCheckedOutEventV1 @event) => this with
   {
-    Id = evnt.UserId,
-    Actions = [..Actions, new UserBookAction(evnt.BookId, DateTime.UtcNow, UserAction.CheckedOut)],
+    Id = @event.UserId,
+    Actions = [.. Actions, new UserBookAction(@event.BookId, DateTime.UtcNow, UserAction.CheckedOut)],
   };
 
-  private UserBookHistory Apply(BookReturnedEventV1 evnt) => this with
+  private UserBookHistory Apply(BookReturnedEventV1 @event) => this with
   {
-    Id = evnt.UserId,
-    Actions = [..Actions, new UserBookAction(evnt.BookId, DateTime.UtcNow, UserAction.Returned)]
+    Id = @event.UserId,
+    Actions = [.. Actions, new UserBookAction(@event.BookId, DateTime.UtcNow, UserAction.Returned)]
   };
 
-  public static Guid GetId(Event evnt)
-    => evnt.Data switch
+  public static Guid GetId(Event @event)
+    => @event.Data switch
     {
       BookReservedEventV1 bookReservedEventV1 => bookReservedEventV1.UserId,
       BookCheckedOutEventV1 bookCheckedOutEventV1 => bookCheckedOutEventV1.UserId,
       BookReturnedEventV1 bookReturnedEventV1 => bookReturnedEventV1.UserId,
-      _ => throw new InvalidOperationException($"Unknown event for {nameof(UserBookHistory)}")
+      _ => throw new InvalidOperationException($"Unknown event for {nameof(UserBookHistory)}.")
     };
 }

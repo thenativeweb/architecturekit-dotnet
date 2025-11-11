@@ -45,9 +45,7 @@ public class EventStore(
 
     var events = await client.WriteEventsAsync(candidates, preconditions, cancellationToken);
 
-    return events
-      .Select(e => eventConverter.Convert(e, _options.SubjectPrefix is not null))
-      .ToList();
+    return [.. events.Select(e => eventConverter.Convert(e, _options.SubjectPrefix is not null))];
   }
 
   public async IAsyncEnumerable<Event> GetEvents(
@@ -62,9 +60,9 @@ public class EventStore(
       cancellationToken
     );
 
-    await foreach (var evnt in events)
+    await foreach (var @event in events)
     {
-      yield return eventConverter.Convert(evnt, _options.SubjectPrefix is not null);
+      yield return eventConverter.Convert(@event, _options.SubjectPrefix is not null);
     }
   }
 
@@ -80,9 +78,9 @@ public class EventStore(
       cancellationToken
     );
 
-    await foreach (var evnt in events)
+    await foreach (var @event in events)
     {
-      yield return eventConverter.Convert(evnt, _options.SubjectPrefix is not null);
+      yield return eventConverter.Convert(@event, _options.SubjectPrefix is not null);
     }
   }
 
@@ -93,19 +91,19 @@ public class EventStore(
   {
     if (typeof(T) == typeof(Event))
     {
-      await foreach (var evnt in client.RunEventQlQueryAsync<T>(query, cancellationToken))
+      await foreach (var @event in client.RunEventQlQueryAsync<T>(query, cancellationToken))
       {
         yield return (T)(object)eventConverter.Convert(
-          (EventSourcingDb.Types.Event)(object)evnt!,
+          (EventSourcingDb.Types.Event)(object)@event!,
           _options.SubjectPrefix is not null
         );
       }
     }
     else
     {
-      await foreach (var evnt in client.RunEventQlQueryAsync<T>(query, cancellationToken))
+      await foreach (var @event in client.RunEventQlQueryAsync<T>(query, cancellationToken))
       {
-        yield return evnt;
+        yield return @event;
       }
     }
   }

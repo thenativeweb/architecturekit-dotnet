@@ -24,7 +24,7 @@ public class EventSchemaRegistrationTests(
       EventTypeHelper.GetTypeFor<BookCheckedOutEventV1>(),
       TestContext.Current.CancellationToken
     );
-    
+
     eventType.Schema.Should().NotBeNull();
   }
 }

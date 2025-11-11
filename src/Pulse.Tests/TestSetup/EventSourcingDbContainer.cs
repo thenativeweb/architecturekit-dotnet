@@ -9,14 +9,14 @@ public class EventSourcingDbContainer
 {
   private readonly string _apiToken;
   private readonly IContainer _container;
-  private readonly int _port;
+  private readonly ushort _port;
 
   private EventSourcingDbContainer(
     EventSourcingDbOptions options
   )
   {
     _apiToken = options.ApiToken;
-    _port = options.BaseUrl.Port;
+    _port = (ushort)options.BaseUrl.Port;
 
     _container = new ContainerBuilder()
       .WithImage("thenativeweb/eventsourcingdb:latest")
@@ -32,6 +32,11 @@ public class EventSourcingDbContainer
         "--with-ui",
         "--signing-key-file=/private-key.pem"
       )
+      .WithWaitStrategy(Wait.ForUnixContainer()
+        .UntilHttpRequestIsSucceeded(request =>
+          request.ForPort(_port)
+                 .ForPath("/api/v1/ping")))
+      .WithCleanUp(true)
       .Build();
   }
 

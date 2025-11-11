@@ -6,11 +6,11 @@
 /// </summary>
 public interface IInstanceProjectionDataStore<T> where T : IInstanceProjection<T>, new()
 {
-  Task<ProjectionChange<T>?> GetIfExisting(
+  public Task<ProjectionChange<T>?> GetIfExisting(
     CancellationToken cancellationToken = default
   );
 
-  Task Upsert(
+  public Task Upsert(
     ProjectionChange<T> change,
     CancellationToken cancellationToken = default
   );

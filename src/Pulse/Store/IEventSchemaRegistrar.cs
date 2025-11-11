@@ -2,5 +2,5 @@
 
 public interface IEventSchemaRegistrar
 {
-  Task RegisterEventSchemasIfApplicable(CancellationToken cancellationToken = default);
+  public Task RegisterEventSchemasIfApplicable(CancellationToken cancellationToken = default);
 }

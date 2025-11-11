@@ -52,13 +52,13 @@ public static class ServiceCollectionExtensions
     ) where T : ICollectionProjection<T, TId>, new()
     {
       var genericType = typeof(ICollectionProjectionDataStore<,>).MakeGenericType(typeof(T), typeof(TId));
-      var repo = (ICollectionProjectionDataStore<T, TId>)serviceProvider.GetRequiredService(genericType);
+      var repository = (ICollectionProjectionDataStore<T, TId>)serviceProvider.GetRequiredService(genericType);
 
       var getIdMethod = typeof(T).GetMethod(nameof(T.GetId), BindingFlags.Public | BindingFlags.Static);
 
       var idSelector = (IdSelector<TId>)Delegate.CreateDelegate(typeof(IdSelector<TId>), getIdMethod!);
 
-      return new CollectionProjector<T, TId>(repo, eventTypes, idSelector);
+      return new CollectionProjector<T, TId>(repository, eventTypes, idSelector);
     }
 
     public static InstanceProjector<T> GetInstanceProjector<T>(
@@ -67,9 +67,9 @@ public static class ServiceCollectionExtensions
     ) where T : IInstanceProjection<T>, new()
     {
       var genericType = typeof(IInstanceProjectionDataStore<>).MakeGenericType(typeof(T));
-      var repo = (IInstanceProjectionDataStore<T>)serviceProvider.GetRequiredService(genericType);
+      var repository = (IInstanceProjectionDataStore<T>)serviceProvider.GetRequiredService(genericType);
 
-      return new InstanceProjector<T>(repo, eventTypes);
+      return new InstanceProjector<T>(repository, eventTypes);
     }
   }
 
@@ -112,12 +112,11 @@ public static class ServiceCollectionExtensions
 
   private static List<Type> GetRelevantEventTypes<T>(Type type)
   {
-    return type
+    return [.. type
       .GetMethods(BindingFlags.NonPublic | BindingFlags.Instance)
       .SelectMany(m => m.GetParameters())
       .Where(p => typeof(IEventData).IsAssignableFrom(p.ParameterType))
       .Select(p => p.ParameterType)
-      .Distinct()
-      .ToList();
+      .Distinct()];
   }
 }

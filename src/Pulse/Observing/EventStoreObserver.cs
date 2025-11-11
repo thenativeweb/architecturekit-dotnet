@@ -18,7 +18,7 @@ public class EventStoreObserver(
 
   private TaskCompletionSource<Exception?>? _taskCompletionSource;
 
-  public Task Completion => _taskCompletionSource?.Task ?? throw new InvalidOperationException();
+  public Task Completion => _taskCompletionSource?.Task ?? throw new InvalidOperationException("Observer has not been started yet.");
 
   public async Task Start(CancellationToken cancellationToken)
   {
@@ -47,7 +47,7 @@ public class EventStoreObserver(
   {
     _states.Add(new ObservingState());
     _taskCompletionSource = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
-    
+
     Task.Run(
       async () =>
       {
@@ -61,10 +61,10 @@ public class EventStoreObserver(
             new ObserveEventsOptions(true, bound),
             cancellationToken
           );
-          await foreach (var evnt in events)
+          await foreach (var @event in events)
           {
-            logger.LogTrace("Processing event {EventId}", evnt.Id);
-            await ProcessEvent(evnt, cancellationToken);
+            logger.LogTrace("Processing event {EventId}", @event.Id);
+            await ProcessEvent(@event, cancellationToken);
           }
 
           if (cancellationToken.IsCancellationRequested)
@@ -90,7 +90,7 @@ public class EventStoreObserver(
   }
 
   private async Task ProcessEvent(
-    Event evnt,
+    Event @event,
     CancellationToken cancellationToken
   )
   {
@@ -100,10 +100,10 @@ public class EventStoreObserver(
 
     foreach (var projector in projectors)
     {
-      await projector.Project(evnt, cancellationToken);
+      await projector.Project(@event, cancellationToken);
     }
 
-    var checkpoint = new Checkpoint(evnt.Id);
+    var checkpoint = new Checkpoint(@event.Id);
 
     await checkpointStore.StoreCheckpoint(checkpoint, cancellationToken);
   }

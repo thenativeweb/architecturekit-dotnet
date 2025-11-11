@@ -44,7 +44,7 @@ public class EventStoreObserverTests(
     var serviceCollection = new ServiceCollection();
     serviceCollection.AddSingleton(eventStoreMock.Object);
     serviceCollection.AddSingleton<ICheckpointStore, InMemoryCheckpointStore>();
-    serviceCollection.AddScoped<IProjector>(_ => projectorMock.Object);
+    serviceCollection.AddScoped(_ => projectorMock.Object);
 
     var serviceProvider = serviceCollection.BuildServiceProvider();
 
@@ -101,10 +101,10 @@ public class EventStoreObserverTests(
     [EnumeratorCancellation] CancellationToken cancellationToken = default
   )
   {
-    for (int i = lowerBound; i <= eventsCount; i++)
+    for (var i = lowerBound; i <= eventsCount; i++)
     {
       cancellationToken.ThrowIfCancellationRequested();
-      
+
       yield return new Event
       {
         Data = new BookRegisteredEventV1(

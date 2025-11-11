@@ -8,7 +8,7 @@ public class ReplayService<T>(
   IEventStore eventStore
 ) : IReplayService<T> where T : IReplayable<T>, new()
 {
-  public async Task<AuditTrail<T>> GetAuditTrail(
+  public async Task<AuditTrailCollection<T>> GetAuditTrail(
     Subject subject,
     CancellationToken cancellationToken
   )

@@ -2,10 +2,10 @@
 
 public interface ICheckpointStore
 {
-  Task StoreCheckpoint(
+  public Task StoreCheckpoint(
     Checkpoint checkpoint,
     CancellationToken cancellationToken
   );
 
-  Task<Checkpoint> GetLastCheckpoint(CancellationToken cancellationToken);
+  public Task<Checkpoint> GetLastCheckpoint(CancellationToken cancellationToken);
 }

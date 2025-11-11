@@ -1,9 +1,7 @@
-﻿using Xunit;
+﻿using Microsoft.Extensions.Logging;
+using Xunit;
 
 namespace Pulse.Tests.TestSetup;
-
-using Microsoft.Extensions.Logging;
-
 public class TestOutputLogger<T>(
   ITestOutputHelper testOutputHelper
 ) : ILogger<T>

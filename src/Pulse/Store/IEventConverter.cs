@@ -2,8 +2,8 @@
 
 public interface IEventConverter
 {
-  Event Convert(
-    EventSourcingDb.Types.Event evnt,
+  public Event Convert(
+    EventSourcingDb.Types.Event @event,
     bool removeSubjectPrefix
   );
 }

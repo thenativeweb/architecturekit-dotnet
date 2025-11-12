@@ -14,16 +14,28 @@ public class BookController(
 ) : ControllerBase
 {
   [HttpGet("{id}")]
-  public async Task<Book> GetBook(Guid id)
+  public async Task<Book> GetBook(
+    Guid id,
+    CancellationToken cancellationToken
+  )
   {
-    return await bookRepository.GetById(id);
+    return await bookRepository.GetById(id, cancellationToken);
+  }
+
+  [HttpGet]
+  public async Task<IEnumerable<Book>> GetBooks(
+    CancellationToken cancellationToken
+  )
+  {
+    return await bookRepository.GetAll(cancellationToken);
   }
 
   [HttpPost("register")]
   public async Task<Guid> RegisterBook(
-    [FromBody] RegisterBookCommand registerBookCommand
+    [FromBody] RegisterBookCommand registerBookCommand,
+    CancellationToken cancellationToken
   )
   {
-    return await mediator.Send(registerBookCommand);
+    return await mediator.Send(registerBookCommand, cancellationToken);
   }
 }

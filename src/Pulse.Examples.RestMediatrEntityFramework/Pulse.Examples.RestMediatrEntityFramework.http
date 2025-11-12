@@ -8,3 +8,8 @@ Content-Type: application/json
   "title": "Sample Book",
   "author": "John Doe"
 }
+
+###
+
+GET {{baseUrl}}/books
+Accept: application/json

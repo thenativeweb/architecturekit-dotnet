@@ -15,6 +15,11 @@ public class EventVerificationOptionsProvider : IEventVerificationOptionsProvide
   {
     Policy = policy;
 
+    if (policy is not EventVerificationPolicy.VerifySignature)
+    {
+      return;
+    }
+
     if (!File.Exists(keyFilePath))
     {
       throw new FileNotFoundException("Public key file not found.", keyFilePath);

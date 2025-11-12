@@ -25,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Pulse.LibraryDomain\Pulse.LibraryDomain.csproj"/>
+    <ProjectReference Include="..\Pulse.Utils\Pulse.Utils.csproj" />
     <ProjectReference Include="..\Pulse\Pulse.csproj"/>
   </ItemGroup>
 
@@ -33,12 +33,10 @@
     <Content Include="appsettings.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
-    <Content Include="private-key.pem">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="public-key.pem">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="TestDomain\Events\BookCheckedOutEventV1.schema.json" />
   </ItemGroup>
 
 </Project>

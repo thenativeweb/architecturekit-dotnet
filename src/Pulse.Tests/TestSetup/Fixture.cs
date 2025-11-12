@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Observing;
+using Pulse.Utils;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
@@ -17,7 +18,7 @@ public class Fixture : TestBedFixture, IAsyncLifetime
 
   public Fixture(IMessageSink _)
   {
-    _testContainer = EventSourcingDbContainer.FromConfiguration(Configuration!);
+    _testContainer = EventSourcingDbContainer.FromConfiguration(Configuration!, true);
   }
 
   public async ValueTask InitializeAsync() => await _testContainer.Start();

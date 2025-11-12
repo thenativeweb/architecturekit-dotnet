@@ -1,10 +1,10 @@
 ﻿using EventSourcingDb.Types;
 using FluentAssertions;
-using Pulse.LibraryDomain;
-using Pulse.LibraryDomain.Events;
-using Pulse.LibraryDomain.Models;
 using Pulse.Replaying;
 using Pulse.Store;
+using Pulse.Tests.TestDomain;
+using Pulse.Tests.TestDomain.Events;
+using Pulse.Tests.TestDomain.Models;
 using Pulse.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;

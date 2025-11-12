@@ -39,7 +39,7 @@ public static class ServiceCollectionExtensions
       }
     );
 
-    services.AddSingleton<IEventStore, EventStore>();
+    services.AddScoped<IEventStore, EventStore>();
     services.AddSingleton<IEventDiscovery>(sp =>
       {
         var logger = sp.GetRequiredService<ILogger<EventDiscovery>>();
@@ -47,9 +47,9 @@ public static class ServiceCollectionExtensions
         return new EventDiscovery(logger, [.. assemblies]);
       }
     );
-    services.AddSingleton<IEventSchemaRegistrar, EventSchemaRegistrar>();
-    services.AddSingleton<IEventConverter, EventConverter>();
-    services.AddSingleton<IEventTypeConverter, EventTypeConverter>();
+    services.AddScoped<IEventSchemaRegistrar, EventSchemaRegistrar>();
+    services.AddScoped<IEventConverter, EventConverter>();
+    services.AddScoped<IEventTypeConverter, EventTypeConverter>();
     services.AddTransient(typeof(IReplayService<>), typeof(ReplayService<>));
 
     services.AddSingleton<IEventStoreObserver, EventStoreObserver>();

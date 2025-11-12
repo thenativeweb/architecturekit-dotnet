@@ -24,6 +24,12 @@ builder.Services.AddDbContext<ExampleDbContext>(options =>
   options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"))
 );
 
+builder.Services.AddMediatR(c =>
+  {
+    c.RegisterServicesFromAssembly(typeof(Program).Assembly);
+  }
+);
+
 if (builder.Environment.IsDevelopment())
 {
   builder.Services.AddHostedService<TestContainerService>();

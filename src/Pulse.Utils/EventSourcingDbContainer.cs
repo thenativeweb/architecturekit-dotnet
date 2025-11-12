@@ -22,7 +22,7 @@ public class EventSourcingDbContainer
     _container = new ContainerBuilder()
       .WithImage("thenativeweb/eventsourcingdb:latest")
       .WithPortBinding(_port, randomizeHostPort)
-      .WithResourceMapping("private-key.pem", "/")
+      // .WithResourceMapping("private-key.pem", "/")
       .WithCommand(
         "run",
         $"--api-token={_apiToken}",
@@ -30,8 +30,8 @@ public class EventSourcingDbContainer
         "--data-directory-temporary",
         "--http-enabled",
         "--https-enabled=false",
-        "--with-ui",
-        "--signing-key-file=/private-key.pem"
+        "--with-ui"
+        // "--signing-key-file=/private-key.pem"
       )
       .WithWaitStrategy(
         Wait.ForUnixContainer()

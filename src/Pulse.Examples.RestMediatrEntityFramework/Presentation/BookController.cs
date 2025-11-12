@@ -19,7 +19,7 @@ public class BookController(
     return await bookRepository.GetById(id);
   }
 
-  [HttpPost]
+  [HttpPost("register")]
   public async Task<Guid> RegisterBook(
     [FromBody] RegisterBookCommand registerBookCommand
   )

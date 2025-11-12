@@ -1,6 +1,10 @@
-@Pulse.Examples.RestMediatrPostgres_HostAddress = http://localhost:5298
+@baseUrl = http://localhost:5298
 
-GET {{Pulse.Examples.RestMediatrPostgres_HostAddress}}/weatherforecast/
+POST {{baseUrl}}/books/register
 Accept: application/json
+Content-Type: application/json
 
-###
+{
+  "title": "Sample Book",
+  "author": "John Doe"
+}

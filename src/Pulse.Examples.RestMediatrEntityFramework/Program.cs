@@ -41,7 +41,12 @@ var app = builder.Build();
 
 app.MapControllers();
 
+using var scope = app.Services.CreateScope();
+var db = scope.ServiceProvider.GetRequiredService<ExampleDbContext>();
+db.Database.EnsureCreated();
+
 app.Run();
+
 
 // Needed for integration tests
 public partial class Program;

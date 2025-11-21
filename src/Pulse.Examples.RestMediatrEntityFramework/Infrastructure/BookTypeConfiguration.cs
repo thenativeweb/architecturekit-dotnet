@@ -13,7 +13,12 @@ public class BookTypeConfiguration : IEntityTypeConfiguration<Book>
     builder.Property(b => b.Id).HasColumnName("id").ValueGeneratedNever().IsRequired();
     builder.HasKey(b => b.Id);
 
-    builder.Property(b => b.EventMetadata).HasColumnType("jsonb");
+    // builder.Property(b => b.EventMetadata).HasColumnType("jsonb");
+    builder.Ignore(b => b.EventMetadata);
+    // builder.OwnsOne(
+    //   b => b.EventMetadata,
+    //   b => b.ToJson()
+    // );
 
     builder.Property(b => b.Title).HasColumnName("title").IsRequired().HasMaxLength(200);
     builder.Property(b => b.Author).HasColumnName("author").IsRequired().HasMaxLength(100);

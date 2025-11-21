@@ -3,17 +3,17 @@
 namespace Pulse.Tests.Repositories;
 
 public class InMemoryInstanceProjectionRepository<T>
-  : IInstanceProjectionDataStore<T> where T : IInstanceProjection<T>, new()
+  : IInstanceProjectionDataStore<T> where T : InstanceProjection<T>, new()
 {
-  private ProjectionChange<T>? _store;
+  private T? _store;
 
-  public Task<ProjectionChange<T>?> GetIfExisting(
+  public Task<T?> GetIfExisting(
     CancellationToken cancellationToken = default
   ) => Task.FromResult(_store);
 
-  public Task Upsert(ProjectionChange<T> change, CancellationToken cancellationToken = default)
+  public Task Upsert(T projection, CancellationToken cancellationToken = default)
   {
-    _store = change;
+    _store = projection;
 
     return Task.CompletedTask;
   }

@@ -7,15 +7,13 @@ namespace Pulse.Tests.TestDomain.Projections;
 /// <summary>
 ///   This projection might be used to show a user's book borrowing history.
 /// </summary>
-public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
+public record UserBookHistory : CollectionProjection<UserBookHistory, Guid>
 {
   public record UserBookAction(
     Guid BookId,
     DateTime TimeStamp,
     UserAction Action
   );
-
-  public Guid Id { get; private init; }
   public IList<UserBookAction> Actions { get; private init; } = [];
 
   public int CheckedOutBooksCount => Actions
@@ -24,7 +22,7 @@ public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
     .Select(a => a.First())
     .Count(a => a.Action is UserAction.CheckedOut);
 
-  public UserBookHistory Apply(IEventData @event)
+  protected override UserBookHistory Apply(IEventData @event)
   {
     return @event switch
     {
@@ -53,7 +51,7 @@ public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
     Actions = [.. Actions, new UserBookAction(@event.BookId, DateTime.UtcNow, UserAction.Returned)]
   };
 
-  public static Guid GetId(Event @event)
+  public override Guid GetId(Event @event)
     => @event.Data switch
     {
       BookReservedEventV1 bookReservedEventV1 => bookReservedEventV1.UserId,

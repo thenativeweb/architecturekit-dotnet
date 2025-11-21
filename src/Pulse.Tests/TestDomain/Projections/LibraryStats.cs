@@ -7,7 +7,7 @@ namespace Pulse.Tests.TestDomain.Projections;
 /// <summary>
 ///   This projection might be used for library statistics.
 /// </summary>
-public record LibraryStats : IInstanceProjection<LibraryStats>
+public record LibraryStats : InstanceProjection<LibraryStats>
 {
   private Dictionary<Guid, BookState> _states = [];
 
@@ -16,7 +16,7 @@ public record LibraryStats : IInstanceProjection<LibraryStats>
   public int TotalBooksReserved => _states.Count(b => b.Value is BookState.Reserved);
   public int TotalBooksCheckedOut => _states.Count(b => b.Value is BookState.CheckedOut);
 
-  public LibraryStats Apply(IEventData @event)
+  protected override LibraryStats Apply(IEventData @event)
   {
     return @event switch
     {

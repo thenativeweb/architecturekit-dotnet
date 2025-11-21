@@ -6,15 +6,17 @@ namespace Pulse.Projecting;
 
 public static class ServiceCollectionExtensions
 {
-  public static IServiceCollection AddCollectionProjection<T, TId, TDataStore>(
+  public static IServiceCollection AddCollectionProjection<T, TId, TDataStore, TInterface>(
     this IServiceCollection services,
     ServiceLifetime lifetime = ServiceLifetime.Scoped
-  ) where T : ICollectionProjection<T, TId>, new() where TDataStore : class, ICollectionProjectionDataStore<T, TId>
+  ) where T : CollectionProjection<T, TId>, new()
+    where TDataStore : class, ICollectionProjectionDataStore<T, TId>, TInterface
+    where TInterface : class
   {
     var type = typeof(T);
     var idType = typeof(TId);
 
-    var eventTypes = GetRelevantEventTypes<T>(type);
+    var eventTypes = GetRelevantEventTypes(type);
 
     var projectorFactoryMethod = typeof(ProjectorFactory)
       .GetMethod(nameof(ProjectorFactory.GetCollectionProjector))!
@@ -29,14 +31,17 @@ public static class ServiceCollectionExtensions
     {
       case ServiceLifetime.Singleton:
         services.AddSingleton<TDataStore>();
+        services.AddSingleton<TInterface>(sp => sp.GetRequiredService<TDataStore>());
         services.AddSingleton<ICollectionProjectionDataStore<T, TId>>(sp => sp.GetRequiredService<TDataStore>());
         break;
       case ServiceLifetime.Scoped:
         services.AddScoped<TDataStore>();
+        services.AddScoped<TInterface, TDataStore>();
         services.AddScoped<ICollectionProjectionDataStore<T, TId>, TDataStore>();
         break;
       case ServiceLifetime.Transient:
         services.AddTransient<TDataStore>();
+        services.AddScoped<TInterface, TDataStore>();
         services.AddTransient<ICollectionProjectionDataStore<T, TId>, TDataStore>();
         break;
     }
@@ -49,14 +54,13 @@ public static class ServiceCollectionExtensions
     public static CollectionProjector<T, TId> GetCollectionProjector<T, TId>(
       IServiceProvider serviceProvider,
       IEnumerable<Type> eventTypes
-    ) where T : ICollectionProjection<T, TId>, new()
+    ) where T : CollectionProjection<T, TId>, new()
     {
       var genericType = typeof(ICollectionProjectionDataStore<,>).MakeGenericType(typeof(T), typeof(TId));
       var repository = (ICollectionProjectionDataStore<T, TId>)serviceProvider.GetRequiredService(genericType);
 
-      var getIdMethod = typeof(T).GetMethod(nameof(T.GetId), BindingFlags.Public | BindingFlags.Static);
-
-      var idSelector = (IdSelector<TId>)Delegate.CreateDelegate(typeof(IdSelector<TId>), getIdMethod!);
+      // ToDo: It would be better to avoid creating a new instance here.
+      var idSelector = (IdSelector<TId>)(@event => new T().GetId(@event));
 
       return new CollectionProjector<T, TId>(repository, eventTypes, idSelector);
     }
@@ -64,7 +68,7 @@ public static class ServiceCollectionExtensions
     public static InstanceProjector<T> GetInstanceProjector<T>(
       IServiceProvider serviceProvider,
       IEnumerable<Type> eventTypes
-    ) where T : IInstanceProjection<T>, new()
+    ) where T : InstanceProjection<T>, new()
     {
       var genericType = typeof(IInstanceProjectionDataStore<>).MakeGenericType(typeof(T));
       var repository = (IInstanceProjectionDataStore<T>)serviceProvider.GetRequiredService(genericType);
@@ -76,11 +80,11 @@ public static class ServiceCollectionExtensions
   public static IServiceCollection AddInstanceProjection<T, TDataStore>(
     this IServiceCollection services,
     ServiceLifetime lifetime = ServiceLifetime.Scoped
-  ) where T : IInstanceProjection<T>, new() where TDataStore : class, IInstanceProjectionDataStore<T>
+  ) where T : InstanceProjection<T>, new() where TDataStore : class, IInstanceProjectionDataStore<T>
   {
     var type = typeof(T);
 
-    var eventTypes = GetRelevantEventTypes<T>(type);
+    var eventTypes = GetRelevantEventTypes(type);
 
     var projectorFactoryMethod = typeof(ProjectorFactory)
       .GetMethod(nameof(ProjectorFactory.GetInstanceProjector))!
@@ -110,13 +114,16 @@ public static class ServiceCollectionExtensions
     return services;
   }
 
-  private static List<Type> GetRelevantEventTypes<T>(Type type)
+  private static List<Type> GetRelevantEventTypes(Type type)
   {
-    return [.. type
-      .GetMethods(BindingFlags.NonPublic | BindingFlags.Instance)
-      .SelectMany(m => m.GetParameters())
-      .Where(p => typeof(IEventData).IsAssignableFrom(p.ParameterType))
-      .Select(p => p.ParameterType)
-      .Distinct()];
+    return
+    [
+      .. type
+        .GetMethods(BindingFlags.NonPublic | BindingFlags.Instance)
+        .SelectMany(m => m.GetParameters())
+        .Where(p => typeof(IEventData).IsAssignableFrom(p.ParameterType))
+        .Select(p => p.ParameterType)
+        .Distinct()
+    ];
   }
 }

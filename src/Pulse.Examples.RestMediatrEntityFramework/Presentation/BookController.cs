@@ -10,7 +10,7 @@ namespace Pulse.Examples.RestMediatrEntityFramework.Presentation;
 [Route("/books")]
 public class BookController(
   IMediator mediator,
-  BookRepository bookRepository
+  ICollectionRepository<Book, Guid> collectionRepository
 ) : ControllerBase
 {
   [HttpGet("{id}")]
@@ -19,7 +19,7 @@ public class BookController(
     CancellationToken cancellationToken
   )
   {
-    return await bookRepository.GetById(id, cancellationToken);
+    return await collectionRepository.GetById(id, cancellationToken);
   }
 
   [HttpGet]
@@ -27,7 +27,7 @@ public class BookController(
     CancellationToken cancellationToken
   )
   {
-    return await bookRepository.GetAll(cancellationToken);
+    return await collectionRepository.GetAll(cancellationToken);
   }
 
   [HttpPost("register")]

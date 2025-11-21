@@ -8,7 +8,6 @@ using Pulse.Projecting;
 using Pulse.Tests.Repositories;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.Projections;
-using Pulse.Tests.TestSetup;
 using Pulse.Utils;
 
 namespace Pulse.Tests;
@@ -41,8 +40,8 @@ public static class ServiceCollectionExtensions
         options => options.SubjectPrefix = testId
       )
       .WithDefaultCheckpointStore()
-      .AddCollectionProjection<Book, Guid, InMemoryCollectionProjectionRepository<Book, Guid>>(lifetime)
-      .AddCollectionProjection<UserBookHistory, Guid, InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>(lifetime)
+      .AddCollectionProjection<Book, Guid, InMemoryCollectionProjectionProjectionRepository<Book, Guid>, ICollectionProjectionRepository<Book, Guid>>(lifetime)
+      .AddCollectionProjection<UserBookHistory, Guid, InMemoryCollectionProjectionProjectionRepository<UserBookHistory, Guid>, ICollectionProjectionRepository<UserBookHistory, Guid>>(lifetime)
       .AddInstanceProjection<LibraryStats, InMemoryInstanceProjectionRepository<LibraryStats>>(lifetime);
   }
 }

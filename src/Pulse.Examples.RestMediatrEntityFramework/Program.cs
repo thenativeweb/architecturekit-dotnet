@@ -13,12 +13,14 @@ builder.Services.AddControllers();
 
 builder.Services.AddEventSourcingDb(builder.Configuration);
 
+var assembly = typeof(Program).Assembly;
+
 builder.Services.AddPulse(
     builder.Configuration,
-    [typeof(Program).Assembly]
+    [assembly]
   )
   .WithDefaultCheckpointStore()
-  .AddCollectionProjection<Book, Guid, BookRepository>();
+  .AddCollectionProjection<Book, Guid, CollectionRepository<Book, Guid>, ICollectionRepository<Book, Guid>>();
 
 builder.Services.AddDbContext<ExampleDbContext>(options =>
   options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"))
@@ -26,7 +28,7 @@ builder.Services.AddDbContext<ExampleDbContext>(options =>
 
 builder.Services.AddMediatR(c =>
   {
-    c.RegisterServicesFromAssembly(typeof(Program).Assembly);
+    c.RegisterServicesFromAssembly(assembly);
   }
 );
 
@@ -40,3 +42,6 @@ var app = builder.Build();
 app.MapControllers();
 
 app.Run();
+
+// Needed for integration tests
+public partial class Program;

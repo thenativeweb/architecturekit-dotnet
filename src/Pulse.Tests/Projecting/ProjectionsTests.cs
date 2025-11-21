@@ -19,7 +19,7 @@ public class ProjectionsTests(
   public async Task Projections()
   {
     var eventStore = fixture.Get<IEventStore>(testOutputHelper);
-    var userBookHistoryRepo = fixture.Get<InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
+    var userBookHistoryRepo = fixture.Get<ICollectionProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
     var libraryStatsRepo = fixture.Get<InMemoryInstanceProjectionRepository<LibraryStats>>(testOutputHelper);
 
     await fixture.StartObserver(testOutputHelper);
@@ -54,17 +54,16 @@ public class ProjectionsTests(
       cancellationToken: TestContext.Current.CancellationToken
     );
 
-    await fixture.WaitForProjections();
+    await Fixture.WaitForProjections();
 
-    var userBookHistory = await userBookHistoryRepo.GetById(userId);
+    var userBookHistory = await userBookHistoryRepo.GetById(userId, TestContext.Current.CancellationToken);
     userBookHistory.Should().NotBeNull();
-    userBookHistory.State.Id.Should().Be(userId);
-    userBookHistory.State.CheckedOutBooksCount.Should().Be(1);
-
+    userBookHistory.Id.Should().Be(userId);
+    userBookHistory.CheckedOutBooksCount.Should().Be(1);
 
     var libraryStats = await libraryStatsRepo.GetIfExisting();
-    libraryStats!.State.TotalBooksAvailable.Should().Be(0);
-    libraryStats.State.TotalBooksCheckedOut.Should().Be(1);
+    libraryStats!.TotalBooksAvailable.Should().Be(0);
+    libraryStats.TotalBooksCheckedOut.Should().Be(1);
 
     var bookReturned = new BookReturnedEventV1(
       bookId,
@@ -79,15 +78,15 @@ public class ProjectionsTests(
       cancellationToken: TestContext.Current.CancellationToken
     );
 
-    await fixture.WaitForProjections();
+    await Fixture.WaitForProjections();
 
-    userBookHistory = await userBookHistoryRepo.GetById(userId);
+    userBookHistory = await userBookHistoryRepo.GetById(userId, TestContext.Current.CancellationToken);
 
-    userBookHistory.State.CheckedOutBooksCount.Should().Be(0);
+    userBookHistory.CheckedOutBooksCount.Should().Be(0);
 
     libraryStats = await libraryStatsRepo.GetIfExisting();
-    libraryStats!.State.TotalBooksAvailable.Should().Be(1);
-    libraryStats.State.TotalBooksCheckedOut.Should().Be(0);
+    libraryStats!.TotalBooksAvailable.Should().Be(1);
+    libraryStats.TotalBooksCheckedOut.Should().Be(0);
     libraryStats.EventMetadata.Id.Should().Be(2);
   }
 }

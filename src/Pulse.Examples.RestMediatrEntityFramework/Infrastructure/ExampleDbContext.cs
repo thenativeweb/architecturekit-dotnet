@@ -6,10 +6,17 @@ namespace Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
 
 public class ExampleDbContext : DbContext
 {
-  public DbSet<ProjectionChange<Book>> Books { get; set; }
+  public DbSet<Book> Books { get; set; }
 
   public ExampleDbContext(DbContextOptions<ExampleDbContext> options)
     : base(options)
   {
+  }
+
+  protected override void OnModelCreating(ModelBuilder builder)
+  {
+    base.OnModelCreating(builder);
+
+    new BookTypeConfiguration().Configure(builder.Entity<Book>());
   }
 }

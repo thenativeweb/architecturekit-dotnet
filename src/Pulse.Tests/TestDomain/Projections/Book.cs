@@ -7,13 +7,12 @@ namespace Pulse.Tests.TestDomain.Projections;
 /// <summary>
 ///   Projection that might be used in a book catalog for searching.
 /// </summary>
-public record Book : ICollectionProjection<Book, Guid>
+public record Book : CollectionProjection<Book, Guid>
 {
-  public Guid Id { get; private init; }
   public string Title { get; private init; } = null!;
   public string Author { get; private init; } = null!;
 
-  public Book Apply(IEventData @event)
+  protected override Book Apply(IEventData @event)
   {
     return @event switch
     {
@@ -29,5 +28,5 @@ public record Book : ICollectionProjection<Book, Guid>
     Author = @event.Author
   };
 
-  public static Guid GetId(Event @event) => @event.Subject.GuidFromLevel(1);
+  public override Guid GetId(Event @event) => @event.Subject.GuidFromLevel(1);
 }

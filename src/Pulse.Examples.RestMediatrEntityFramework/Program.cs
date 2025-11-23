@@ -1,6 +1,8 @@
 using EventSourcingDb.DependencyInjection;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pulse;
+using Pulse.Examples.RestMediatrEntityFramework;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Projections;
 using Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
 using Pulse.Observing;
@@ -31,6 +33,7 @@ builder.Services.AddMediatR(c =>
     c.RegisterServicesFromAssembly(assembly);
   }
 );
+builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
 
 if (builder.Environment.IsDevelopment())
 {

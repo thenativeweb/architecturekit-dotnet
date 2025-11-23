@@ -8,6 +8,7 @@ using Pulse.Projecting;
 using Pulse.Store;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestSetup;
+using Pulse.Utils;
 using Xunit;
 
 namespace Pulse.Tests.Observing;
@@ -105,24 +106,17 @@ public class EventStoreObserverTests(
     {
       cancellationToken.ThrowIfCancellationRequested();
 
-      yield return new Event
-      {
-        Data = new BookRegisteredEventV1(
-          Guid.CreateVersion7(),
-          $"Title {i}",
-          $"Author {i}"
-        ),
-        Id = (uint)i,
-        Time = DateTimeOffset.UtcNow,
-        Source = "com.example",
-        Type = EventTypeHelper.GetTypeFor<BookRegisteredEventV1>(),
-        Subject = new Subject($"/books/{i}"),
-        Integrity = new EventIntegrity
-        {
-          Signature = null,
-          Hash = null
-        }
-      };
+      var bookRegisteredEvent = new BookRegisteredEventV1(
+        Guid.NewGuid(),
+        $"Test Book {i}",
+        $"Test Author {i}"
+      );
+
+      yield return new EventDataBuilder()
+        .WithData(bookRegisteredEvent)
+        .WithId((uint)i)
+        .WithSubject(new Subject($"/books/{i}"))
+        .Build();
     }
   }
 }

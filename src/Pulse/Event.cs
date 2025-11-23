@@ -14,11 +14,6 @@ public record EventMetadata
   public required string Source { get; init; }
   public required string Type { get; init; }
   public required Subject Subject { get; init; }
-  public required EventIntegrity Integrity { get; init; }
-}
-
-public record EventIntegrity
-{
   public required string? Signature { get; init; }
   public required string? Hash { get; init; }
   public bool SignatureVerified { get; init; }

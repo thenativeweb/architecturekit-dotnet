@@ -1,6 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Projections;
-using Pulse.Projecting;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
 

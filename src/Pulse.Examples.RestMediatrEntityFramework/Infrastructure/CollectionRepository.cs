@@ -5,7 +5,8 @@ namespace Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
 
 public class CollectionRepository<T, TId>(
   ExampleDbContext dbContext
-) : ICollectionProjectionDataStore<T, TId>, ICollectionRepository<T, TId> where T : CollectionProjection<T, TId>, new()
+) : ICollectionProjectionDataStore<T, TId>, ICollectionRepository<T, TId>
+  where T : CollectionProjection<T, TId>, new()
 {
   public async Task<T> GetById(
     TId id,
@@ -34,7 +35,6 @@ public class CollectionRepository<T, TId>(
   )
   {
     return await dbContext.Set<T>()
-      .AsNoTracking()
       .SingleOrDefaultAsync(b => b.Id!.Equals(id), cancellationToken);
   }
 
@@ -43,7 +43,15 @@ public class CollectionRepository<T, TId>(
     CancellationToken cancellationToken
   )
   {
-    dbContext.Set<T>().Update(projection);
+    var existing = await GetByIdIfExisting(projection.Id, cancellationToken);
+    if (existing is null)
+    {
+      dbContext.Set<T>().Add(projection);
+    }
+    else
+    {
+      dbContext.Set<T>().Update(projection);
+    }
 
     await dbContext.SaveChangesAsync(cancellationToken);
   }

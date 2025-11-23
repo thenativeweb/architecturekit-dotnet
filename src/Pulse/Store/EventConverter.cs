@@ -26,21 +26,27 @@ internal class EventConverter(
 
     var subject = Subject.Parse(@event.Subject, removeSubjectPrefix);
 
-    var eventIntegrity = new EventIntegrity
+    var convertedEvent = new Event
     {
+      Data = eventData,
+      Id = id,
+      Time = @event.Time,
+      Source = @event.Source,
+      Signature = @event.Signature,
       Hash = @event.Hash,
-      Signature = @event.Signature
+      Type = @event.Type,
+      Subject = subject
     };
 
     switch (eventVerificationOptionsProvider.Policy)
     {
       case EventVerificationPolicy.VerifyHashOnly:
         @event.VerifyHash();
-        eventIntegrity = eventIntegrity with { HashVerified = true };
+        convertedEvent = convertedEvent with { HashVerified = true };
         break;
       case EventVerificationPolicy.VerifySignature:
         @event.VerifySignature(eventVerificationOptionsProvider.Key);
-        eventIntegrity = eventIntegrity with
+        convertedEvent = convertedEvent with
         {
           HashVerified = true,
           SignatureVerified = true
@@ -50,15 +56,6 @@ internal class EventConverter(
         break;
     }
 
-    return new Event
-    {
-      Data = eventData,
-      Id = id,
-      Time = @event.Time,
-      Source = @event.Source,
-      Integrity = eventIntegrity,
-      Type = @event.Type,
-      Subject = subject
-    };
+    return convertedEvent;
   }
 }

@@ -8,15 +8,24 @@ using Xunit.Abstractions;
 
 namespace Pulse.Tests.Store;
 
-public class GetSubjectsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : IClassFixture<Fixture>(testOutputHelper, fixture)
+public class GetSubjectsTests : IClassFixture<Fixture>
+{
+    private readonly ITestOutputHelper _testOutputHelper;
+    private readonly Fixture _fixture;
+
+    public GetSubjectsTests(
+        ITestOutputHelper _testOutputHelper,
+        Fixture fixture
+    )
+    {
+        _testOutputHelper = _testOutputHelper;
+        _fixture = fixture;
+    }
 {
     [Fact]
     public async Task GetSubjects()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = _fixture.Get<IEventStore>(_testOutputHelper);
 
         var bookRegistered = new BookRegisteredEventV1(
             Guid.CreateVersion7(),

@@ -13,14 +13,21 @@ using Xunit.Abstractions;
 
 namespace Pulse.Tests.Observing;
 
-public class EventStoreObserverTests(
-    ITestOutputHelper testOutputHelper
-)
+public class EventStoreObserverTests
 {
+    private readonly ITestOutputHelper _testOutputHelper;
+
+    public EventStoreObserverTests(
+        ITestOutputHelper testOutputHelper
+    )
+    {
+        _testOutputHelper = testOutputHelper;
+    }
+
     [Fact]
     public async Task ObserverSetsException()
     {
-        var logger = new TestOutputLogger<EventStoreObserver>(testOutputHelper);
+        var logger = new TestOutputLogger<EventStoreObserver>(_testOutputHelper);
 
         var eventStoreMock = new Mock<IEventStore>();
         eventStoreMock

@@ -9,17 +9,26 @@ using Xunit.Abstractions;
 
 namespace Pulse.Tests.Observing;
 
-public class ObservationTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : IClassFixture<Fixture>(testOutputHelper, fixture)
+public class ObservationTests : IClassFixture<Fixture>
+{
+    private readonly ITestOutputHelper _testOutputHelper;
+    private readonly Fixture _fixture;
+
+    public ObservationTests(
+        ITestOutputHelper _testOutputHelper,
+        Fixture fixture
+    )
+    {
+        _testOutputHelper = _testOutputHelper;
+        _fixture = fixture;
+    }
 {
     [Fact]
     public async Task ObserveEvents()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = _fixture.Get<IEventStore>(_testOutputHelper);
 
-        await fixture.StartObserver(testOutputHelper);
+        await _fixture.StartObserver(_testOutputHelper);
 
         var bookId = Guid.CreateVersion7();
         var bookRegistered = new BookRegisteredEventV1(
@@ -51,8 +60,8 @@ public class ObservationTests(
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        await fixture.WaitForProjections();
-        var checkpointStore = fixture.Get<ICheckpointStore>(testOutputHelper);
+        await _fixture.WaitForProjections();
+        var checkpointStore = _fixture.Get<ICheckpointStore>(_testOutputHelper);
 
         var checkpoint = await checkpointStore.GetLastCheckpoint(TestContext.Current.CancellationToken);
         checkpoint.EventId.Should().Be(1);

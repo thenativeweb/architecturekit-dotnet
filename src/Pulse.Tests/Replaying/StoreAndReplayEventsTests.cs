@@ -11,15 +11,24 @@ using Xunit.Abstractions;
 
 namespace Pulse.Tests.Replaying;
 
-public class StoreAndReplayEventsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : IClassFixture<Fixture>(testOutputHelper, fixture)
+public class StoreAndReplayEventsTests : IClassFixture<Fixture>
+{
+    private readonly ITestOutputHelper _testOutputHelper;
+    private readonly Fixture _fixture;
+
+    public StoreAndReplayEventsTests(
+        ITestOutputHelper _testOutputHelper,
+        Fixture fixture
+    )
+    {
+        _testOutputHelper = _testOutputHelper;
+        _fixture = fixture;
+    }
 {
     [Fact]
     public async Task StoreAndReplayEvents()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = _fixture.Get<IEventStore>(_testOutputHelper);
 
         var bookId = Guid.CreateVersion7();
         var bookRegistered = new BookRegisteredEventV1(
@@ -56,7 +65,7 @@ public class StoreAndReplayEventsTests(
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        var replayService = fixture.Get<IReplayService<Book>>(testOutputHelper);
+        var replayService = _fixture.Get<IReplayService<Book>>(_testOutputHelper);
 
         var auditTrail = await replayService.GetAuditTrail(
             new Subject($"/books/{bookId}"),

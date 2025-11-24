@@ -7,18 +7,27 @@ using Xunit.Abstractions;
 
 namespace Pulse.Tests.Store;
 
-public class EventSchemaRegistrationTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : IClassFixture<Fixture>(testOutputHelper, fixture)
+public class EventSchemaRegistrationTests : IClassFixture<Fixture>
+{
+    private readonly ITestOutputHelper _testOutputHelper;
+    private readonly Fixture _fixture;
+
+    public EventSchemaRegistrationTests(
+        ITestOutputHelper _testOutputHelper,
+        Fixture fixture
+    )
+    {
+        _testOutputHelper = _testOutputHelper;
+        _fixture = fixture;
+    }
 {
     [Fact]
     public async Task RegistersEventSchemas()
     {
-        var eventSchemaRegistrar = fixture.Get<IEventSchemaRegistrar>(testOutputHelper);
+        var eventSchemaRegistrar = _fixture.Get<IEventSchemaRegistrar>(_testOutputHelper);
         await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(TestContext.Current.CancellationToken);
 
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = _fixture.Get<IEventStore>(_testOutputHelper);
 
         var eventType = await eventStore.GetEventType(
             EventTypeHelper.GetTypeFor<BookCheckedOutEventV1>(),

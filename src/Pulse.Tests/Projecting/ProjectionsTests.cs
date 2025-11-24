@@ -10,19 +10,28 @@ using Xunit.Abstractions;
 
 namespace Pulse.Tests.Projecting;
 
-public class ProjectionsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : IClassFixture<Fixture>
+public class ProjectionsTests : IClassFixture<Fixture>
 {
+    private readonly ITestOutputHelper _testOutputHelper;
+    private readonly Fixture _fixture;
+
+    public ProjectionsTests(
+        ITestOutputHelper testOutputHelper,
+        Fixture fixture
+    )
+    {
+        _testOutputHelper = testOutputHelper;
+        _fixture = fixture;
+    }
+
     [Fact]
     public async Task Projections()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
-        var userBookHistoryRepo = fixture.Get<InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
-        var libraryStatsRepo = fixture.Get<InMemoryInstanceProjectionRepository<LibraryStats>>(testOutputHelper);
+        var eventStore = _fixture.Get<IEventStore>(_testOutputHelper);
+        var userBookHistoryRepo = _fixture.Get<InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>(_testOutputHelper);
+        var libraryStatsRepo = _fixture.Get<InMemoryInstanceProjectionRepository<LibraryStats>>(_testOutputHelper);
 
-        await fixture.StartObserver(testOutputHelper);
+        await _fixture.StartObserver(_testOutputHelper);
 
         var bookId = Guid.CreateVersion7();
         var bookRegistered = new BookRegisteredEventV1(
@@ -54,7 +63,7 @@ public class ProjectionsTests(
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        await fixture.WaitForProjections();
+        await _fixture.WaitForProjections();
 
         var userBookHistory = await userBookHistoryRepo.GetById(userId);
         userBookHistory.Should().NotBeNull();
@@ -79,7 +88,7 @@ public class ProjectionsTests(
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        await fixture.WaitForProjections();
+        await _fixture.WaitForProjections();
 
         userBookHistory = await userBookHistoryRepo.GetById(userId);
 

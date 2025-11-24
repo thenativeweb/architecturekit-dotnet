@@ -1,10 +1,10 @@
+using EventSourcingDb.Types;
+using Pulse.Annotations;
+using Pulse.Store;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using EventSourcingDb.Types;
-using Pulse.Annotations;
-using Pulse.Store;
 
 namespace Pulse.Replaying;
 

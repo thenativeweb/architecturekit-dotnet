@@ -1,9 +1,9 @@
+using Pulse.Annotations;
+using Pulse.LibraryDomain.Events;
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Pulse.Annotations;
-using Pulse.LibraryDomain.Events;
 
 namespace Pulse.LibraryDomain.Models;
 

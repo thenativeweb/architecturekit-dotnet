@@ -1,11 +1,11 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using EventSourcingDb.Types;
 using Pulse.LibraryDomain.Commands;
 using Pulse.LibraryDomain.Events;
 using Pulse.Store;
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Pulse.LibraryDomain.CommandHandlers;
 

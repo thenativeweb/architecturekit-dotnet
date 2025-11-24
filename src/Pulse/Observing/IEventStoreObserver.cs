@@ -2,5 +2,5 @@
 
 public interface IEventStoreObserver
 {
-  public Task Start(CancellationToken cancellationToken);
+        public Task Start(CancellationToken cancellationToken);
 }

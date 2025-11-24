@@ -14,34 +14,34 @@ namespace Pulse.Tests;
 
 public static class ServiceCollectionExtensions
 {
-  public static void AddServices(
-    this IServiceCollection services,
-    IConfiguration configuration,
-    EventSourcingDbContainer testContainer,
-    string testId
-  )
-  {
-    var serializerOptions = new JsonSerializerOptions(JsonSerializerOptions.Web)
-    {
-      Converters = { new JsonStringEnumConverter() }
-    };
+        public static void AddServices(
+            this IServiceCollection services,
+            IConfiguration configuration,
+            EventSourcingDbContainer testContainer,
+            string testId
+        )
+        {
+            var serializerOptions = new JsonSerializerOptions(JsonSerializerOptions.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
 
-    services.AddEventSourcingDb(
-      configuration,
-      testContainer.ConfigureOptions,
-      serializerOptions
-    );
+            services.AddEventSourcingDb(
+                configuration,
+                testContainer.ConfigureOptions,
+                serializerOptions
+            );
 
-    const ServiceLifetime lifetime = ServiceLifetime.Singleton;
+            const ServiceLifetime lifetime = ServiceLifetime.Singleton;
 
-    services.AddPulse(
-        configuration,
-        [typeof(BookCheckedOutEventV1).Assembly],
-        options => options.SubjectPrefix = testId
-      )
-      .WithDefaultCheckpointStore()
-      .AddCollectionProjection<Book, Guid, InMemoryCollectionProjectionRepository<Book, Guid>>(lifetime)
-      .AddCollectionProjection<UserBookHistory, Guid, InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>(lifetime)
-      .AddInstanceProjection<LibraryStats, InMemoryInstanceProjectionRepository<LibraryStats>>(lifetime);
-  }
+            services.AddPulse(
+                    configuration,
+                    [typeof(BookCheckedOutEventV1).Assembly],
+                    options => options.SubjectPrefix = testId
+                )
+                .WithDefaultCheckpointStore()
+                .AddCollectionProjection<Book, Guid, InMemoryCollectionProjectionRepository<Book, Guid>>(lifetime)
+                .AddCollectionProjection<UserBookHistory, Guid, InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>(lifetime)
+                .AddInstanceProjection<LibraryStats, InMemoryInstanceProjectionRepository<LibraryStats>>(lifetime);
+        }
 }

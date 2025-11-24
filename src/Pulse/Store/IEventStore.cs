@@ -5,50 +5,50 @@ namespace Pulse.Store;
 
 public interface IEventStore
 {
-  public Task Ping(CancellationToken cancellationToken = default);
+        public Task Ping(CancellationToken cancellationToken = default);
 
-  public Task VerifyApiToken(CancellationToken cancellationToken = default);
+        public Task VerifyApiToken(CancellationToken cancellationToken = default);
 
-  public Task<IReadOnlyCollection<Event>> StoreEvents(
-    IEnumerable<EventCandidate> eventCandidates,
-    IEnumerable<Precondition>? preconditions = null,
-    CancellationToken cancellationToken = default
-  );
+        public Task<IReadOnlyCollection<Event>> StoreEvents(
+            IEnumerable<EventCandidate> eventCandidates,
+            IEnumerable<Precondition>? preconditions = null,
+            CancellationToken cancellationToken = default
+        );
 
-  public IAsyncEnumerable<Event> GetEvents(
-    Subject subject,
-    ReadEventsOptions? readEventsOptions = null,
-    CancellationToken cancellationToken = default
-  );
+        public IAsyncEnumerable<Event> GetEvents(
+            Subject subject,
+            ReadEventsOptions? readEventsOptions = null,
+            CancellationToken cancellationToken = default
+        );
 
-  public IAsyncEnumerable<Event> ObserveEvents(
-    Subject subject,
-    ObserveEventsOptions? observeEventsOptions = null,
-    CancellationToken cancellationToken = default
-  );
+        public IAsyncEnumerable<Event> ObserveEvents(
+            Subject subject,
+            ObserveEventsOptions? observeEventsOptions = null,
+            CancellationToken cancellationToken = default
+        );
 
-  public IAsyncEnumerable<T?> RunEventQlQuery<T>(
-    string query,
-    CancellationToken cancellationToken = default
-  );
+        public IAsyncEnumerable<T?> RunEventQlQuery<T>(
+            string query,
+            CancellationToken cancellationToken = default
+        );
 
-  public Task RegisterEventSchema(
-    string eventType,
-    JsonElement schema,
-    CancellationToken token = default
-  );
+        public Task RegisterEventSchema(
+            string eventType,
+            JsonElement schema,
+            CancellationToken token = default
+        );
 
-  public IAsyncEnumerable<Subject> GetSubjects(
-    Subject baseSubject,
-    CancellationToken token = default
-  );
+        public IAsyncEnumerable<Subject> GetSubjects(
+            Subject baseSubject,
+            CancellationToken token = default
+        );
 
-  public IAsyncEnumerable<EventType> GetEventTypes(
-    CancellationToken token = default
-  );
+        public IAsyncEnumerable<EventType> GetEventTypes(
+            CancellationToken token = default
+        );
 
-  public Task<EventType> GetEventType(
-    string type,
-    CancellationToken token = default
-  );
+        public Task<EventType> GetEventType(
+            string type,
+            CancellationToken token = default
+        );
 }

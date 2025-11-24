@@ -7,24 +7,24 @@ namespace Pulse.Replaying;
 ///   To be used on the writing (or command) side, it contains the whole event.
 /// </summary>
 public record StateChange<T>(
-  Event Event,
-  T State
+        Event Event,
+        T State
 ) where T : IReplayable<T>, new();
 
 public static class StateChangeExtensions
 {
-  public static StateChange<T> Apply<T>(
-    this StateChange<T> stateChange,
-    Event @event
-  ) where T : IReplayable<T>, new()
-  {
-    if (@event.Id <= stateChange.Event.Id)
-    {
-      return stateChange;
-    }
+        public static StateChange<T> Apply<T>(
+            this StateChange<T> stateChange,
+            Event @event
+        ) where T : IReplayable<T>, new()
+        {
+            if (@event.Id <= stateChange.Event.Id)
+            {
+                return stateChange;
+            }
 
-    var newState = stateChange.State.Apply(@event.Data);
+            var newState = stateChange.State.Apply(@event.Data);
 
-    return new StateChange<T>(@event, newState);
-  }
+            return new StateChange<T>(@event, newState);
+        }
 }

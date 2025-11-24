@@ -4,7 +4,11 @@ namespace Pulse.Store;
 
 public class EventVerificationOptionsProvider : IEventVerificationOptionsProvider
 {
+  // IDE0032 is a false positive: _key cannot be an auto-property because
+  // the getter throws an exception when null.
+#pragma warning disable IDE0032
   private readonly byte[]? _key;
+#pragma warning restore IDE0032
   public byte[] Key => _key ?? throw new InvalidOperationException("Public key not configured.");
   public EventVerificationPolicy Policy { get; }
 

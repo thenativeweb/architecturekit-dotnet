@@ -4,14 +4,14 @@ using Pulse.LibraryDomain.Events;
 using Pulse.Store;
 using Pulse.Tests.TestSetup;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
+using Xunit.Abstractions;
 
 namespace Pulse.Tests.Store;
 
 public class GetSubjectsTests(
     ITestOutputHelper testOutputHelper,
     Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+) : IClassFixture<Fixture>(testOutputHelper, fixture)
 {
     [Fact]
     public async Task GetSubjects()

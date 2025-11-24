@@ -1,26 +1,38 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Pulse.Observing;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
-using Xunit.Sdk;
+using Xunit.Abstractions;
 
 namespace Pulse.Tests.TestSetup;
 
-public class Fixture : TestBedFixture, IAsyncLifetime
+public class Fixture : IAsyncLifetime
 {
     private readonly EventSourcingDbContainer _testContainer;
     private IEventStoreObserver? _observer;
     private readonly string _testId = Guid.NewGuid().ToString();
     private readonly CancellationTokenSource _cancellationTokenSource = new();
+    private ServiceProvider? _serviceProvider;
+    private IConfiguration? _configuration;
 
-    public Fixture(IMessageSink _)
+    public Fixture()
     {
-        _testContainer = EventSourcingDbContainer.FromConfiguration(Configuration!);
+        var configurationBuilder = new ConfigurationBuilder();
+        configurationBuilder.AddJsonFile("appsettings.json", optional: false);
+        _configuration = configurationBuilder.Build();
+
+        _testContainer = EventSourcingDbContainer.FromConfiguration(_configuration);
     }
 
-    public async ValueTask InitializeAsync() => await _testContainer.Start();
+    public async Task InitializeAsync()
+    {
+        await _testContainer.Start();
+
+        var services = new ServiceCollection();
+        services.AddServices(_configuration!, _testContainer, _testId);
+        _serviceProvider = services.BuildServiceProvider();
+    }
 
     public async Task StartObserver(ITestOutputHelper testOutputHelper)
     {
@@ -31,27 +43,22 @@ public class Fixture : TestBedFixture, IAsyncLifetime
     public Task WaitForProjections() => Task.Delay(20);
 
     public T Get<T>(ITestOutputHelper testOutputHelper)
-        => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}.");
-
-    protected override void AddServices(
-        IServiceCollection services,
-        IConfiguration? configuration
-    )
     {
-        if (configuration is null)
+        if (_serviceProvider is null)
         {
-            throw new Exception("Configuration is null.");
+            throw new Exception("Service provider not initialized.");
         }
 
-        services.AddServices(configuration, _testContainer, _testId);
+        var service = _serviceProvider.GetService<T>();
+        if (service is null)
+        {
+            throw new Exception($"Service missing: {typeof(T).Name}.");
+        }
+
+        return service;
     }
 
-    protected override IEnumerable<TestAppSettings> GetTestAppSettings()
-    {
-        yield return new TestAppSettings { Filename = "appsettings.json", IsOptional = false };
-    }
-
-    protected override async ValueTask DisposeAsyncCore()
+    public async Task DisposeAsync()
     {
         await _testContainer.DisposeAsync();
 
@@ -59,5 +66,7 @@ public class Fixture : TestBedFixture, IAsyncLifetime
         {
             await _cancellationTokenSource.CancelAsync();
         }
+
+        _serviceProvider?.Dispose();
     }
 }

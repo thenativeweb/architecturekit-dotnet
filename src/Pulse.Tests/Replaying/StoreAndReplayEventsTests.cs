@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using EventSourcingDb.Types;
 using FluentAssertions;
 using Pulse.LibraryDomain;

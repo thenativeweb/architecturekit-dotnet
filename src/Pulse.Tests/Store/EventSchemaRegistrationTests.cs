@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using FluentAssertions;
 using Pulse.LibraryDomain.Events;
 using Pulse.Store;

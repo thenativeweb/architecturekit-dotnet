@@ -1,3 +1,5 @@
+using System;
+
 namespace Pulse.Annotations;
 
 /// <summary>

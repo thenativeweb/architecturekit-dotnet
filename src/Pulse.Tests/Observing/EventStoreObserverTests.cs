@@ -9,6 +9,7 @@ using Pulse.Projecting;
 using Pulse.Store;
 using Pulse.Tests.TestSetup;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Pulse.Tests.Observing;
 

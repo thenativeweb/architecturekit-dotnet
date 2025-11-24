@@ -21,7 +21,6 @@ public class GetSubjectsTests : IClassFixture<Fixture>
         _testOutputHelper = _testOutputHelper;
         _fixture = fixture;
     }
-{
     [Fact]
     public async Task GetSubjects()
     {

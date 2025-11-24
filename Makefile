@@ -12,9 +12,9 @@ TESTS := src/Pulse.Tests/Pulse.Tests.csproj
 qa: analyze test
 
 analyze:
-	@dotnet format $(LIBRARY) --verify-no-changes --verbosity diagnostic
-	@dotnet format $(LIBRARY_DOMAIN) --verify-no-changes --verbosity diagnostic
-	@dotnet format $(TESTS) --verify-no-changes --verbosity diagnostic
+	@dotnet format $(LIBRARY) --verify-no-changes
+	@dotnet format $(LIBRARY_DOMAIN) --verify-no-changes
+	@dotnet format $(TESTS) --verify-no-changes
 
 test:
 	@dotnet test $(TESTS) --verbosity normal

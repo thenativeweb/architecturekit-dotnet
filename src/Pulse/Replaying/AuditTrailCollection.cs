@@ -22,6 +22,11 @@ public record AuditTrailCollection<T> : IReadOnlyCollection<StateChange<T>> wher
 
   public T CurrentState => CurrentChange is not null ? CurrentChange.State : new T();
 
+  public override bool Equals(object? obj)
+  {
+    return obj is AuditTrailCollection<T> other && Equals(other);
+  }
+
   public virtual bool Equals(AuditTrailCollection<T>? other)
   {
     if (ReferenceEquals(this, other))

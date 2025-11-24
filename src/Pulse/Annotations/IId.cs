@@ -5,5 +5,5 @@
 /// </summary>
 public interface IId<T>
 {
-        public T Id { get; }
+    public T Id { get; }
 }

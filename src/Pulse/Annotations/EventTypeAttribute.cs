@@ -5,8 +5,8 @@
 /// </summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class EventTypeAttribute(
-        string value
+    string value
 ) : Attribute
 {
-        public string Value { get; } = value;
+    public string Value { get; } = value;
 }

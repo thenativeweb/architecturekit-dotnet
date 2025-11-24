@@ -6,13 +6,13 @@
 /// </summary>
 public interface ICollectionProjectionDataStore<T, TId> where T : ICollectionProjection<T, TId>, new()
 {
-        public Task<ProjectionChange<T>?> GetByIdIfExisting(
-            TId id,
-            CancellationToken cancellationToken = default
-        );
+    public Task<ProjectionChange<T>?> GetByIdIfExisting(
+        TId id,
+        CancellationToken cancellationToken = default
+    );
 
-        public Task Upsert(
-            ProjectionChange<T> change,
-            CancellationToken cancellationToken = default
-        );
+    public Task Upsert(
+        ProjectionChange<T> change,
+        CancellationToken cancellationToken = default
+    );
 }

@@ -1,6 +1,6 @@
 ﻿namespace Pulse.LibraryDomain.Commands;
 
 public record ReturnBookCommand(
-        Guid BookId,
-        Guid UserId
+    Guid BookId,
+    Guid UserId
 );

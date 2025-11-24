@@ -1,4 +1,4 @@
-using EventSourcingDb.Types;
+﻿using EventSourcingDb.Types;
 using FluentAssertions;
 using Pulse.LibraryDomain;
 using Pulse.LibraryDomain.Events;

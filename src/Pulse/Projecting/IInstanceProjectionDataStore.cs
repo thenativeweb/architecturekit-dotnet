@@ -1,4 +1,4 @@
-namespace Pulse.Projecting;
+﻿namespace Pulse.Projecting;
 
 /// <summary>
 ///   Implementations provide access to instance projections

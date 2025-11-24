@@ -1,4 +1,4 @@
-namespace Pulse.Store;
+﻿namespace Pulse.Store;
 
 internal class EventTypeConverter(
     IEventDiscovery eventDiscovery

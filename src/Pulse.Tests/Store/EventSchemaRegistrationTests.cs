@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Pulse.LibraryDomain.Events;
 using Pulse.Store;
 using Pulse.Tests.TestSetup;

@@ -1,4 +1,4 @@
-namespace Pulse.LibraryDomain.Commands;
+﻿namespace Pulse.LibraryDomain.Commands;
 
 public record ReserveBookCommand(
     Guid BookId,

@@ -1,4 +1,4 @@
-namespace Pulse.LibraryDomain;
+﻿namespace Pulse.LibraryDomain;
 
 public enum BookState
 {

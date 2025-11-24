@@ -1,4 +1,4 @@
-using Pulse.Annotations;
+﻿using Pulse.Annotations;
 using Pulse.LibraryDomain.Events;
 
 namespace Pulse.LibraryDomain.Models;

@@ -1,4 +1,4 @@
-using Pulse.Annotations;
+﻿using Pulse.Annotations;
 
 namespace Pulse.Projecting;
 

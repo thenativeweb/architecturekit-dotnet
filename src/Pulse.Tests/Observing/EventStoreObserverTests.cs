@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using EventSourcingDb.Types;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;

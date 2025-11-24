@@ -1,4 +1,4 @@
-using EventSourcingDb.Types;
+﻿using EventSourcingDb.Types;
 using Pulse.Annotations;
 using Pulse.Store;
 

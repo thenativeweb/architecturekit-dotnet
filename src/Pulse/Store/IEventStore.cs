@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using EventSourcingDb.Types;
 
 namespace Pulse.Store;

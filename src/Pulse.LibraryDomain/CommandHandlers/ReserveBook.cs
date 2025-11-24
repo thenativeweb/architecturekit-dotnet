@@ -1,4 +1,4 @@
-using EventSourcingDb.Types;
+﻿using EventSourcingDb.Types;
 using Pulse.LibraryDomain.Commands;
 using Pulse.LibraryDomain.Events;
 using Pulse.LibraryDomain.Models;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using NSec.Cryptography;
+using System.IO;
 
 namespace Pulse.Store;
 

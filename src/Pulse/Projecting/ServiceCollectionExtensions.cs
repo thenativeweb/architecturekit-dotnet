@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Annotations;
+using System.Linq;
 
 namespace Pulse.Projecting;
 

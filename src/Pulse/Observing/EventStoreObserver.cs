@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Pulse.Projecting;
 using Pulse.Store;
+using System.Linq;
 
 namespace Pulse.Observing;
 

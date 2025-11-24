@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using EventSourcingDb;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.Options;
+using System.Linq;
 
 namespace Pulse.Store;
 

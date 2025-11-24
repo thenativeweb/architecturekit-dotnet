@@ -1,3 +1,4 @@
+using System.Linq;
 namespace Pulse.Store;
 
 internal class EventTypeConverter(

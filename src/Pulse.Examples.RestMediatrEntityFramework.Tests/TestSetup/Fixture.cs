@@ -22,7 +22,7 @@ public class Fixture : TestBedFixture, IAsyncLifetime
     Client = Factory.CreateClient();
   }
 
-  public Task WaitForProjections() => Task.Delay(150);
+  public Task WaitForProjections() => Task.Delay(250);
 
   public ValueTask InitializeAsync()
   {

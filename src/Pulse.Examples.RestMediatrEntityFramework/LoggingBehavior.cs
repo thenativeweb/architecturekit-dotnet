@@ -24,7 +24,7 @@ public class LoggingBehavior<TRequest, TResponse>(
 
     stopwatch.Stop();
 
-    logger.LogDebug($"Finished handling {requestName} in {stopwatch.ElapsedMilliseconds} ms");
+    logger.LogInformation($"Finished handling {requestName} in {stopwatch.ElapsedMilliseconds} ms");
 
     return result;
   }

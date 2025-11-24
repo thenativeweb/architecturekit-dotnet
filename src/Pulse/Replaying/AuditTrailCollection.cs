@@ -4,7 +4,7 @@ using Pulse.Annotations;
 
 namespace Pulse.Replaying;
 
-public record AuditTrailCollection<T> : IReadOnlyCollection<StateChange<T>>, System.IEquatable<AuditTrailCollection<T>> where T : IReplayable<T>, new()
+public class AuditTrailCollection<T> : IReadOnlyCollection<StateChange<T>>, System.IEquatable<AuditTrailCollection<T>> where T : IReplayable<T>, new()
 {
   private readonly IList<StateChange<T>> _auditTrail;
 

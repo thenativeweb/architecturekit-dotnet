@@ -1,14 +1,10 @@
 ﻿using System.Collections;
+using System.Linq;
 using Pulse.Annotations;
 
 namespace Pulse.Replaying;
 
-// Temporary fix: CA1067 is a false positive for record types which
-// automatically implement IEquatable<T> and Equals().
-// See: https://github.com/dotnet/format/issues/2172
-#pragma warning disable CA1067
 public record AuditTrailCollection<T> : IReadOnlyCollection<StateChange<T>> where T : IReplayable<T>, new()
-#pragma warning restore CA1067
 {
   private readonly IList<StateChange<T>> _auditTrail;
 
@@ -26,4 +22,28 @@ public record AuditTrailCollection<T> : IReadOnlyCollection<StateChange<T>> wher
 
   public T CurrentState => CurrentChange is not null ? CurrentChange.State : new T();
 
+  public virtual bool Equals(AuditTrailCollection<T>? other)
+  {
+    if (ReferenceEquals(this, other))
+    {
+      return true;
+    }
+
+    if (other is null)
+    {
+      return false;
+    }
+
+    return _auditTrail.SequenceEqual(other._auditTrail);
+  }
+
+  public override int GetHashCode()
+  {
+    var hash = new System.HashCode();
+    foreach (var item in _auditTrail)
+    {
+      hash.Add(item);
+    }
+    return hash.ToHashCode();
+  }
 }

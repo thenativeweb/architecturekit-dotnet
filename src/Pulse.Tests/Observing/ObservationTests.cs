@@ -15,11 +15,11 @@ public class ObservationTests : IClassFixture<Fixture>
     private readonly Fixture _fixture;
 
     public ObservationTests(
-        ITestOutputHelper _testOutputHelper,
+        ITestOutputHelper testOutputHelper,
         Fixture fixture
     )
     {
-        _testOutputHelper = _testOutputHelper;
+        _testOutputHelper = testOutputHelper;
         _fixture = fixture;
     }
     [Fact]

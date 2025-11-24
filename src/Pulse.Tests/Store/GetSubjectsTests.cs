@@ -14,11 +14,11 @@ public class GetSubjectsTests : IClassFixture<Fixture>
     private readonly Fixture _fixture;
 
     public GetSubjectsTests(
-        ITestOutputHelper _testOutputHelper,
+        ITestOutputHelper testOutputHelper,
         Fixture fixture
     )
     {
-        _testOutputHelper = _testOutputHelper;
+        _testOutputHelper = testOutputHelper;
         _fixture = fixture;
     }
     [Fact]

@@ -18,7 +18,7 @@ public class ExampleDbContext : DbContext
 
     new BookTypeConfiguration().Configure(builder.Entity<Book>());
   }
-  
+
   protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
   {
     configurationBuilder.Properties<Subject>().HaveConversion<SubjectConverter>();

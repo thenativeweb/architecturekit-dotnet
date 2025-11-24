@@ -33,13 +33,8 @@ builder.Services.AddDbContext<ExampleDbContext>(options =>
   options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"))
 );
 
-builder.Services.AddMediatR(c =>
-  {
-    c.RegisterServicesFromAssembly(assembly);
-  }
-);
+builder.Services.AddMediatR(c => c.RegisterServicesFromAssembly(assembly));
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
-
 
 var app = builder.Build();
 

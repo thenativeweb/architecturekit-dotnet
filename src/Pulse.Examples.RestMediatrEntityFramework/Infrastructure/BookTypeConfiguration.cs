@@ -15,10 +15,7 @@ public class BookTypeConfiguration : IEntityTypeConfiguration<Book>
 
     builder.OwnsOne(
       b => b.EventMetadata,
-      b =>
-      {
-        b.ToJson("event_metadata");
-      }
+      b => b.ToJson("event_metadata")
     );
 
     builder.Property(b => b.Title).HasColumnName("title").IsRequired().HasMaxLength(200);

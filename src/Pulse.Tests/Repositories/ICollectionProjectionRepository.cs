@@ -2,12 +2,12 @@
 
 public interface ICollectionProjectionRepository<T, TId>
 {
-  Task<T> GetById(
+  public Task<T> GetById(
     TId id,
     CancellationToken cancellationToken
   );
 
-  Task<IEnumerable<T>> GetAll(
+  public Task<IEnumerable<T>> GetAll(
     CancellationToken cancellationToken
   );
 }

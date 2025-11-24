@@ -1,5 +1,5 @@
-using System.Threading.Tasks;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using EventSourcingDb.Types;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;

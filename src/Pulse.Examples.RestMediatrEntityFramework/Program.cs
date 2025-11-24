@@ -11,6 +11,11 @@ using Pulse.Utils;
 
 var builder = WebApplication.CreateBuilder(args);
 
+if (builder.Environment.IsDevelopment())
+{
+  builder.Services.AddHostedService<TestContainerService>();
+}
+
 builder.Services.AddControllers();
 
 builder.Services.AddEventSourcingDb(builder.Configuration);
@@ -35,10 +40,6 @@ builder.Services.AddMediatR(c =>
 );
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
 
-if (builder.Environment.IsDevelopment())
-{
-  builder.Services.AddHostedService<TestContainerService>();
-}
 
 var app = builder.Build();
 
@@ -46,6 +47,7 @@ app.MapControllers();
 
 using var scope = app.Services.CreateScope();
 var db = scope.ServiceProvider.GetRequiredService<ExampleDbContext>();
+db.Database.EnsureDeleted();
 db.Database.EnsureCreated();
 
 app.Run();

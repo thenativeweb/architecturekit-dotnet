@@ -18,7 +18,8 @@ public class EventStoreObserver(
 
   private TaskCompletionSource<Exception?>? _taskCompletionSource;
 
-  public Task Completion => _taskCompletionSource?.Task ?? throw new InvalidOperationException("Observer has not been started yet.");
+  public Task Completion => _taskCompletionSource?.Task ??
+                            throw new InvalidOperationException("Observer has not been started yet.");
 
   public async Task Start(CancellationToken cancellationToken)
   {
@@ -95,11 +96,15 @@ public class EventStoreObserver(
   )
   {
     using var scope = serviceProvider.CreateScope();
-    var projectors = serviceProvider.GetServices<IProjector>();
+    var projectors = scope.ServiceProvider.GetServices<IProjector>();
     var checkpointStore = scope.ServiceProvider.GetRequiredService<ICheckpointStore>();
 
     foreach (var projector in projectors)
     {
+      var projectorType = projector.GetType().FullName;
+
+      logger.LogInformation("Projecting event {EventId} with {ProjectorType}", @event.Id, projectorType);
+
       await projector.Project(@event, cancellationToken);
     }
 

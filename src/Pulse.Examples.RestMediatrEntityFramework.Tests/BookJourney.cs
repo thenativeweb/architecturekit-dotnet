@@ -37,7 +37,7 @@ public class BookJourney(
     var idString = (await foo.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Trim('"');
     var id = Guid.Parse(idString);
 
-    await Task.Delay(200); // Wait for eventual consistency
+    await fixture.WaitForProjections();
 
     var getBookResponse = await fixture.Client.GetAsync($"/books/{id}");
 

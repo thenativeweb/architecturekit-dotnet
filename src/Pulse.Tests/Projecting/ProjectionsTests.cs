@@ -54,7 +54,7 @@ public class ProjectionsTests(
       cancellationToken: TestContext.Current.CancellationToken
     );
 
-    await Fixture.WaitForProjections();
+    await fixture.WaitForProjections();
 
     var userBookHistory = await userBookHistoryRepo.GetById(userId, TestContext.Current.CancellationToken);
     userBookHistory.Should().NotBeNull();
@@ -78,7 +78,7 @@ public class ProjectionsTests(
       cancellationToken: TestContext.Current.CancellationToken
     );
 
-    await Fixture.WaitForProjections();
+    await fixture.WaitForProjections();
 
     userBookHistory = await userBookHistoryRepo.GetById(userId, TestContext.Current.CancellationToken);
 

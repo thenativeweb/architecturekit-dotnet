@@ -71,6 +71,7 @@ dotnet_diagnostic.CA1304.severity = none
 dotnet_diagnostic.CA1311.severity = none
 dotnet_diagnostic.CA1848.severity = none
 dotnet_diagnostic.CA1873.severity = none
+dotnet_diagnostic.CA1067.severity = none
 dotnet_diagnostic.CA1725.severity = none
 dotnet_diagnostic.CA1711.severity = none
 dotnet_diagnostic.CA1309.severity = none

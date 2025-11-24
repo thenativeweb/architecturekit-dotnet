@@ -1,4 +1,4 @@
-﻿namespace Pulse.Annotations;
+namespace Pulse.Annotations;
 
 /// <summary>
 ///   Marker interface for collection projections

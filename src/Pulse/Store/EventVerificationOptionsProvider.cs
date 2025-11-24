@@ -1,4 +1,4 @@
-﻿using NSec.Cryptography;
+using NSec.Cryptography;
 
 namespace Pulse.Store;
 

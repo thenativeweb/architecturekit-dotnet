@@ -1,4 +1,4 @@
-﻿using Pulse.Projecting;
+using Pulse.Projecting;
 
 namespace Pulse.Tests.Repositories;
 

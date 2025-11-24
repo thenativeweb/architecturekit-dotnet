@@ -1,4 +1,4 @@
-﻿namespace Pulse.Projecting;
+namespace Pulse.Projecting;
 
 /// <summary>
 ///   Projects events to identified projections, usually while observing the event store.

@@ -1,4 +1,4 @@
-﻿namespace Pulse.Observing;
+namespace Pulse.Observing;
 
 public class InMemoryCheckpointStore : ICheckpointStore
 {

@@ -19,7 +19,7 @@ public class RegisterBookCommandHandler(
     )
     {
         var bookRegisteredEvent = new BookRegisteredEventV1(
-            Guid.CreateVersion7(),
+            Guid.NewGuid(),
             command.Title,
             command.Author
         );

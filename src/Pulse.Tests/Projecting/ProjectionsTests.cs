@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using EventSourcingDb.Types;
 using FluentAssertions;
@@ -34,7 +35,7 @@ public class ProjectionsTests : IClassFixture<Fixture>
 
         await _fixture.StartObserver(_testOutputHelper);
 
-        var bookId = Guid.CreateVersion7();
+        var bookId = Guid.NewGuid();
         var bookRegistered = new BookRegisteredEventV1(
             bookId,
             "The Great Book",

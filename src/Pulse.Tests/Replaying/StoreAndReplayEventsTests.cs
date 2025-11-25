@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Threading.Tasks;
 using EventSourcingDb.Types;
 using FluentAssertions;
@@ -30,7 +32,7 @@ public class StoreAndReplayEventsTests : IClassFixture<Fixture>
     {
         var eventStore = _fixture.Get<IEventStore>(_testOutputHelper);
 
-        var bookId = Guid.CreateVersion7();
+        var bookId = Guid.NewGuid();
         var bookRegistered = new BookRegisteredEventV1(
             bookId,
             "The Great Book",

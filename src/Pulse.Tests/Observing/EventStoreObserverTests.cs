@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using EventSourcingDb.Types;
 using FluentAssertions;
@@ -117,7 +121,7 @@ public class EventStoreObserverTests
             yield return new Event
             {
                 Data = new BookRegisteredEventV1(
-                    Guid.CreateVersion7(),
+                    Guid.NewGuid(),
                     $"Title {i}",
                     $"Author {i}"
                 ),

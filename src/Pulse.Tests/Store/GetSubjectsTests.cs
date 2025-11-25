@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Threading.Tasks;
 using EventSourcingDb.Types;
 using FluentAssertions;
@@ -28,7 +30,7 @@ public class GetSubjectsTests : IClassFixture<Fixture>
         var eventStore = _fixture.Get<IEventStore>(_testOutputHelper);
 
         var bookRegistered = new BookRegisteredEventV1(
-            Guid.CreateVersion7(),
+            Guid.NewGuid(),
             "The Great Book",
             "John Doe"
         );

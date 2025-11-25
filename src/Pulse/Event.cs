@@ -2,6 +2,25 @@
 
 namespace Pulse;
 
+public record Event<T> : EventMetadata where T : class, IEventData
+{
+  public required T Data { get; init; }
+
+  public Event(Event @event)
+  {
+    Data = @event.Data as T ?? throw new InvalidCastException($"Cannot cast to type {typeof(T).FullName}");
+    Id = @event.Id;
+    Time = @event.Time;
+    Source = @event.Source;
+    Type = @event.Type;
+    Subject = @event.Subject;
+    Signature = @event.Signature;
+    Hash = @event.Hash;
+    SignatureVerified = @event.SignatureVerified;
+    HashVerified = @event.HashVerified;
+  }
+}
+
 public record Event : EventMetadata
 {
   public required IEventData Data { get; init; }

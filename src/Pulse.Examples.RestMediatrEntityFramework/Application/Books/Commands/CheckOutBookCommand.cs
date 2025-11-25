@@ -1,6 +1,6 @@
 ﻿using MediatR;
 
-namespace Pulse.Examples.RestMediatrEntityFramework.Application.Commands;
+namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books.Commands;
 
 public record CheckOutBookCommand(
   Guid BookId,

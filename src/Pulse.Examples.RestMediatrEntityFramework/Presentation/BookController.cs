@@ -1,7 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Commands;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Projections;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Commands;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 using Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Presentation;

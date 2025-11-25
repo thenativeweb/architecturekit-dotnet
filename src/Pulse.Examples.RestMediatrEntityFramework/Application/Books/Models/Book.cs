@@ -1,7 +1,7 @@
 ﻿using Pulse.Annotations;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Events;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
 
-namespace Pulse.Examples.RestMediatrEntityFramework.Application.Models;
+namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books.Models;
 
 /// <summary>
 ///   This model could be used on the writing (or command) side to protect invariants.

@@ -2,11 +2,12 @@ using EventSourcingDb.DependencyInjection;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pulse;
-using Pulse.Examples.RestMediatrEntityFramework;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Projections;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 using Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
+using Pulse.Examples.RestMediatrEntityFramework.Shared;
 using Pulse.Observing;
 using Pulse.Projecting;
+using Pulse.Publishing;
 using Pulse.Utils;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,6 +28,7 @@ builder.Services.AddPulse(
     [assembly]
   )
   .WithDefaultCheckpointStore()
+  .AddEventPublisher<MediatorEventPublisher>()
   .AddCollectionProjection<Book, Guid, CollectionRepository<Book, Guid>, ICollectionRepository<Book, Guid>>();
 
 builder.Services.AddDbContext<ExampleDbContext>(options =>

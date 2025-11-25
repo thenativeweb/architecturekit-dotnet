@@ -1,7 +1,7 @@
 ﻿using System.Diagnostics;
 using MediatR;
 
-namespace Pulse.Examples.RestMediatrEntityFramework;
+namespace Pulse.Examples.RestMediatrEntityFramework.Shared;
 
 public class LoggingBehavior<TRequest, TResponse>(
   ILogger<LoggingBehavior<TRequest, TResponse>> logger

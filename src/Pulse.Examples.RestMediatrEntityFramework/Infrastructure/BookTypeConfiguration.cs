@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Projections;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
 

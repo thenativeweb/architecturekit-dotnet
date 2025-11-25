@@ -1,8 +1,8 @@
 ﻿using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Events;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Projections;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 using Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
 using Pulse.Utils;
 using Xunit;

@@ -17,5 +17,5 @@
     <ProjectReference Include="..\Pulse.Utils\Pulse.Utils.csproj" />
     <ProjectReference Include="..\Pulse\Pulse.csproj" />
   </ItemGroup>
-
+  
 </Project>

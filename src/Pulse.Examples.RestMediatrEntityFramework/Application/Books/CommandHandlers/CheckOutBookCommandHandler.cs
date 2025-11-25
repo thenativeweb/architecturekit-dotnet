@@ -1,11 +1,11 @@
 ﻿using EventSourcingDb.Types;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Commands;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Events;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Models;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Commands;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Models;
 using Pulse.Replaying;
 using Pulse.Store;
 
-namespace Pulse.Examples.RestMediatrEntityFramework.Application.CommandHandlers;
+namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books.CommandHandlers;
 
 public class CheckOutBookCommandHandler(
   IEventStore eventStore,

@@ -1,8 +1,8 @@
 ﻿using Pulse.Annotations;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Events;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
 using Pulse.Projecting;
 
-namespace Pulse.Examples.RestMediatrEntityFramework.Application.Projections;
+namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 
 public record Book : CollectionProjection<Book, Guid>
 {

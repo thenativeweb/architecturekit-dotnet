@@ -1,10 +1,10 @@
 ﻿using EventSourcingDb.Types;
 using MediatR;
-using Pulse.Examples.RestMediatrEntityFramework.Application.Commands;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Commands;
 using Pulse.Store;
-using BookRegisteredEventV1 = Pulse.Examples.RestMediatrEntityFramework.Application.Events.BookRegisteredEventV1;
+using BookRegisteredEventV1 = Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events.BookRegisteredEventV1;
 
-namespace Pulse.Examples.RestMediatrEntityFramework.Application.CommandHandlers;
+namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books.CommandHandlers;
 
 public class RegisterBookCommandHandler(
   IEventStore eventStore

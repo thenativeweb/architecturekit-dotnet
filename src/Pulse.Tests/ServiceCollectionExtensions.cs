@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Pulse.LibraryDomain.Events;
 using Pulse.LibraryDomain.Projections;
 using Pulse.Observing;
@@ -22,6 +23,8 @@ public static class ServiceCollectionExtensions
         string testId
     )
     {
+        services.AddLogging();
+
         var serializerOptions = new JsonSerializerOptions(JsonSerializerOptions.Web)
         {
             Converters = { new JsonStringEnumConverter() }

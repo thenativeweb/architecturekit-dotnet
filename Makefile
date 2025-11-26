@@ -9,9 +9,6 @@ LIBRARY := src/Pulse/Pulse.csproj
 LIBRARY_DOMAIN := src/Pulse.LibraryDomain/Pulse.LibraryDomain.csproj
 TESTS := src/Pulse.Tests/Pulse.Tests.csproj
 
-DOTNET_MAJOR := $(shell dotnet --version | cut -d. -f1)
-TEST_FRAMEWORK := net$(DOTNET_MAJOR).0
-
 qa: analyze test
 
 analyze:
@@ -20,7 +17,7 @@ analyze:
 	@dotnet format $(TESTS) --verify-no-changes
 
 test:
-	@dotnet test $(TESTS) --framework $(TEST_FRAMEWORK) --verbosity normal
+	@dotnet test $(TESTS) --verbosity normal
 
 format:
 	@dotnet format $(LIBRARY)

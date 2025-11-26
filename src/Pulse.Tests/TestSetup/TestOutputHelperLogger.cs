@@ -2,6 +2,7 @@
 using Xunit;
 
 namespace Pulse.Tests.TestSetup;
+
 public class TestOutputLogger<T>(
   ITestOutputHelper testOutputHelper
 ) : ILogger<T>

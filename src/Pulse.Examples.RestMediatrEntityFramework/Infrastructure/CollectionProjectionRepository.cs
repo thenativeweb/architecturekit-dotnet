@@ -3,9 +3,9 @@ using Pulse.Projecting;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
 
-public class CollectionRepository<T, TId>(
+public class CollectionProjectionRepository<T, TId>(
   ExampleDbContext dbContext
-) : ICollectionProjectionDataStore<T, TId>, ICollectionRepository<T, TId>
+) : ICollectionProjectionDataStore<T, TId>, ICollectionProjectionRepository<T, TId>
   where T : CollectionProjection<T, TId>, new()
 {
   public async Task<T> GetById(

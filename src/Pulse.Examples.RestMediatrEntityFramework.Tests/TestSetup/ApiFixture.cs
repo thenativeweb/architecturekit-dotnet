@@ -9,13 +9,13 @@ using Xunit.v3;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Tests.TestSetup;
 
-public class Fixture : TestBedFixture, IAsyncLifetime
+public class ApiFixture : TestBedFixture, IAsyncLifetime
 {
   private readonly IMessageSink _messageSink;
   private WebApplicationFactory<Program> Factory { get; } = new();
   public HttpClient Client { get; }
 
-  public Fixture(IMessageSink messageSink)
+  public ApiFixture(IMessageSink messageSink)
   {
     _messageSink = messageSink;
 

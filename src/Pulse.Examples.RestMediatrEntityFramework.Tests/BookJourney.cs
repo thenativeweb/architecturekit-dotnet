@@ -15,8 +15,8 @@ namespace Pulse.Examples.RestMediatrEntityFramework.Tests;
 [TestCaseOrderer(typeof(SequenceOrderer))]
 public class BookJourney(
   ITestOutputHelper testOutputHelper,
-  Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+  ApiFixture fixture
+) : TestBed<ApiFixture>(testOutputHelper, fixture)
 {
   [Fact, TestSequence(1)]
   public async Task NoBooksAvailableInitially()

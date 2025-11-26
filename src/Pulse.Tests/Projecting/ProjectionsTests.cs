@@ -73,16 +73,16 @@ public class ProjectionsTests(
     libraryStats!.TotalBooksAvailable.Should().Be(0);
     libraryStats.TotalBooksCheckedOut.Should().Be(1);
 
-    var bookReturned = new BookReturnedEventV1(
+    var bookReturnedEvent = new BookReturnedEventV1(
       bookId,
       userId
     );
-    var bookReturnedCandidate = new EventCandidate(
-      Subject: new Subject($"/books/{bookReturned.BookId}"),
-      Data: bookReturned
+    var bookReturnedEventCandidate = new EventCandidate(
+      Subject: new Subject($"/books/{bookReturnedEvent.BookId}"),
+      Data: bookReturnedEvent
     );
     await eventStore.StoreEvents(
-      [bookReturnedCandidate],
+      [bookReturnedEventCandidate],
       cancellationToken: TestContext.Current.CancellationToken
     );
 

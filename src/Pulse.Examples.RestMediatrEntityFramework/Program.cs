@@ -29,7 +29,7 @@ builder.Services.AddPulse(
   )
   .WithDefaultCheckpointStore()
   .AddEventPublisher<MediatorEventPublisher>()
-  .AddCollectionProjection<Book, Guid, CollectionRepository<Book, Guid>, ICollectionRepository<Book, Guid>>();
+  .AddCollectionProjection<Book, Guid, CollectionProjectionRepository<Book, Guid>, ICollectionProjectionRepository<Book, Guid>>();
 
 builder.Services.AddDbContext<ExampleDbContext>(options =>
   options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"))

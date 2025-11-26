@@ -1,6 +1,6 @@
 ﻿namespace Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
 
-public interface ICollectionRepository<T, TId>
+public interface ICollectionProjectionRepository<T, TId>
 {
   public Task<T> GetById(
     TId id,

@@ -1,30 +1,27 @@
 ﻿using FluentAssertions;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 using Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
+using Pulse.Examples.RestMediatrEntityFramework.Tests.TestSetup;
+using Pulse.Projecting;
 using Pulse.Utils;
 using Xunit;
+using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Tests.Infrastructure;
 
-public class PersistenceTests
+public class PersistenceTests(
+  ITestOutputHelper testOutputHelper,
+  DbFixture fixture
+) : TestBed<DbFixture>(testOutputHelper, fixture)
 {
   [Fact]
   public async Task BookPersistence()
   {
-    var connection = new SqliteConnection("DataSource=database.db");
-    connection.Open();
-
-    var options = new DbContextOptionsBuilder<ExampleDbContext>()
-      .UseSqlite(connection)
-      .Options;
-
-    await using var dbContext = new ExampleDbContext(options);
+    var dbContext = fixture.Get<ExampleDbContext>(testOutputHelper);
     await dbContext.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
-    var collectionRepository = new CollectionRepository<Book, Guid>(dbContext);
+    var projectionDataStore = fixture.Get<ICollectionProjectionDataStore<Book, Guid>>(testOutputHelper);
 
     var bookRegisteredEvent = new BookRegisteredEventV1(
       Guid.NewGuid(),
@@ -37,9 +34,11 @@ public class PersistenceTests
 
     var book = new Book().Project(@event);
 
-    await collectionRepository.Upsert(book, TestContext.Current.CancellationToken);
+    await projectionDataStore.Upsert(book, TestContext.Current.CancellationToken);
 
-    var retrievedBook = await collectionRepository.GetById(book.Id, TestContext.Current.CancellationToken);
+    var projectionRepository = fixture.Get<ICollectionProjectionRepository<Book, Guid>>(testOutputHelper);
+
+    var retrievedBook = await projectionRepository.GetById(book.Id, TestContext.Current.CancellationToken);
 
     retrievedBook.Should().BeEquivalentTo(book);
   }

@@ -4,8 +4,7 @@ namespace Pulse.Store;
 
 public class EventVerificationOptionsProvider : IEventVerificationOptionsProvider
 {
-  private readonly byte[]? _key;
-  public byte[] Key => _key ?? throw new InvalidOperationException("Public key not configured.");
+  public byte[] Key { get; }
   public EventVerificationPolicy Policy { get; }
 
   public EventVerificationOptionsProvider(
@@ -26,6 +25,6 @@ public class EventVerificationOptionsProvider : IEventVerificationOptionsProvide
       KeyBlobFormat.PkixPublicKeyText
     );
 
-    _key = publicKey.Export(KeyBlobFormat.PkixPublicKey);
+    Key = publicKey.Export(KeyBlobFormat.PkixPublicKey);
   }
 }

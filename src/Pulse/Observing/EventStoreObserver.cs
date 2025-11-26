@@ -7,7 +7,7 @@ using Pulse.Store;
 
 namespace Pulse.Observing;
 
-public class EventStoreObserver(
+public partial class EventStoreObserver(
   ILogger<EventStoreObserver> logger,
   IServiceProvider serviceProvider
 ) : IEventStoreObserver
@@ -63,7 +63,7 @@ public class EventStoreObserver(
           );
           await foreach (var @event in events)
           {
-            logger.LogTrace("Processing event {EventId}", @event.Id);
+            LogProcessingEvent(logger, @event.Id);
             await ProcessEvent(@event, cancellationToken);
           }
 
@@ -80,7 +80,7 @@ public class EventStoreObserver(
         }
         catch (Exception ex)
         {
-          logger.LogError("Error while processing events: {Message}", ex.Message);
+          LogErrorProcessingEvents(logger, ex.Message);
           _taskCompletionSource.TrySetException(ex);
           _states.Add(new FailedState(ex));
         }
@@ -107,4 +107,10 @@ public class EventStoreObserver(
 
     await checkpointStore.StoreCheckpoint(checkpoint, cancellationToken);
   }
+
+  [LoggerMessage(Level = LogLevel.Trace, Message = "Processing event {EventId}")]
+  private static partial void LogProcessingEvent(ILogger logger, long eventId);
+
+  [LoggerMessage(Level = LogLevel.Error, Message = "Error while processing events: {Message}")]
+  private static partial void LogErrorProcessingEvents(ILogger logger, string message);
 }

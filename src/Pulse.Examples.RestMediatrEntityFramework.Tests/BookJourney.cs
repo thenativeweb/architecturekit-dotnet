@@ -1,7 +1,10 @@
 ﻿using System.Net;
 using System.Net.Mime;
 using System.Text;
+using System.Text.Json;
 using FluentAssertions;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Commands;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 using Pulse.Examples.RestMediatrEntityFramework.Tests.TestSetup;
 using Pulse.Utils;
 using Xunit;
@@ -21,29 +24,32 @@ public class BookJourney(
     var response = await fixture.Client.GetAsync("/books");
 
     response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+    var books = await response.GetContent<IEnumerable<Book>>(TestContext.Current.CancellationToken);
+
+    books.Should().BeEmpty();
   }
 
   [Fact, TestSequence(2)]
   public async Task RegisterBookReturnsBookId()
   {
-    var foo = await fixture.Client.PostAsync(
-      "/books/register",
-      new StringContent(
-        """
-        {
-          "title": "The Great Gatsby",
-          "author": "F. Scott Fitzgerald"
-        }
-        """,
-        Encoding.UTF8,
-        MediaTypeNames.Application.Json
-      )
+    var registerBookCommand = new RegisterBookCommand(
+      Title: "The Great Gatsby",
+      Author: "F. Scott Fitzgerald"
     );
-    foo.StatusCode.Should().Be(HttpStatusCode.OK);
-    var idString = (await foo.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Trim('"');
-    var id = Guid.Parse(idString);
+    var request = new StringContent(
+      JsonSerializer.Serialize(registerBookCommand),
+      Encoding.UTF8,
+      MediaTypeNames.Application.Json
+    );
 
-    id.Should().NotBeEmpty();
+    var response = await fixture.Client.PostAsync("/books/register", request);
+
+    response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+    var bookId = await response.GetContent<Guid>(TestContext.Current.CancellationToken);
+
+    bookId.Should().NotBeEmpty();
   }
 
   [Fact, TestSequence(3)]
@@ -55,8 +61,9 @@ public class BookJourney(
 
     response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-    var book = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+    var books = await response.GetContent<ICollection<Book>>(TestContext.Current.CancellationToken);
 
-    book.Should().Contain("The Great Gatsby");
+    books.Should().HaveCount(1);
+    books.Should().Contain(book => book.Title == "The Great Gatsby");
   }
 }

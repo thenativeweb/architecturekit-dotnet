@@ -20,37 +20,45 @@ public class ProjectionsTests(
   {
     var eventStore = fixture.Get<IEventStore>(testOutputHelper);
     var userBookHistoryRepo = fixture.Get<ICollectionProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
+    var bookRepo = fixture.Get<ICollectionProjectionRepository<Book, Guid>>(testOutputHelper);
     var libraryStatsRepo = fixture.Get<InMemoryInstanceProjectionRepository<LibraryStats>>(testOutputHelper);
 
     await fixture.StartObserver(testOutputHelper);
 
     var bookId = Guid.CreateVersion7();
-    var bookRegistered = new BookRegisteredEventV1(
+    var bookRegisteredEvent = new BookRegisteredEventV1(
       bookId,
       "The Great Book",
       "John Doe"
     );
-    var bookRegisteredCandidate = new EventCandidate(
-      Subject: new Subject($"/books/{bookRegistered.BookId}"),
-      Data: bookRegistered
+    var bookRegisteredEventCandidate = new EventCandidate(
+      Subject: new Subject($"/books/{bookRegisteredEvent.BookId}"),
+      Data: bookRegisteredEvent
     );
     await eventStore.StoreEvents(
-      [bookRegisteredCandidate],
-      [Precondition.IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
+      [bookRegisteredEventCandidate],
+      [Precondition.IsSubjectPristinePrecondition(bookRegisteredEventCandidate.Subject)],
       TestContext.Current.CancellationToken
     );
 
+    await fixture.WaitForProjections();
+
+    var book = await bookRepo.GetById(bookId, TestContext.Current.CancellationToken);
+    book.Should().NotBeNull();
+    book.Author.Should().Be(bookRegisteredEvent.Author);
+    book.Title.Should().Be(bookRegisteredEvent.Title);
+
     var userId = Guid.NewGuid();
-    var bookCheckedOut = new BookCheckedOutEventV1(
+    var bookCheckedOutEvent = new BookCheckedOutEventV1(
       bookId,
       userId
     );
-    var bookCheckedOutCandidate = new EventCandidate(
-      Subject: new Subject($"/books/{bookCheckedOut.BookId}"),
-      Data: bookCheckedOut
+    var bookCheckedOutEventCandidate = new EventCandidate(
+      Subject: new Subject($"/books/{bookCheckedOutEvent.BookId}"),
+      Data: bookCheckedOutEvent
     );
     await eventStore.StoreEvents(
-      [bookCheckedOutCandidate],
+      [bookCheckedOutEventCandidate],
       cancellationToken: TestContext.Current.CancellationToken
     );
 

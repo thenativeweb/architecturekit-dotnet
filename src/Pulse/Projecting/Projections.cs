@@ -7,7 +7,7 @@ namespace Pulse.Projecting;
 /// </summary>
 public abstract record CollectionProjection<T, TId> : Projection<T> where T : class
 {
-  public TId Id { get; init; } = default!;
+  public TId Id { get; protected init; } = default!;
 
   /// <summary>
   ///   This is used by the projector to determine which instance to load and update.

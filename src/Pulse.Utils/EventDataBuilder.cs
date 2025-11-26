@@ -6,7 +6,7 @@ public class EventDataBuilder
 {
   private IEventData? _eventData;
   private uint _id;
-  private Subject _subject = new("/");
+  private Subject _subject = new("/test");
 
   public EventDataBuilder WithData(IEventData data)
   {

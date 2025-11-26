@@ -81,7 +81,7 @@ public class EventStoreObserver(
             _states.Add(new CompletedState());
           }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not TaskCanceledException)
         {
           logger.LogError("Error while processing events: {Message}", ex.Message);
           _taskCompletionSource.TrySetException(ex);

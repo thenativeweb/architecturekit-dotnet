@@ -5,6 +5,7 @@ using System.Text.Json;
 using FluentAssertions;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Commands;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
+using Pulse.Examples.RestMediatrEntityFramework.Presentation.Books.Dtos;
 using Pulse.Examples.RestMediatrEntityFramework.Tests.TestSetup;
 using Pulse.Utils;
 using Xunit;
@@ -61,7 +62,7 @@ public class BookJourney(
 
     response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-    var books = await response.GetContent<ICollection<Book>>(TestContext.Current.CancellationToken);
+    var books = await response.GetContent<ICollection<BookDto>>(TestContext.Current.CancellationToken);
 
     books.Should().HaveCount(1);
     books.Should().Contain(book => book.Title == "The Great Gatsby");

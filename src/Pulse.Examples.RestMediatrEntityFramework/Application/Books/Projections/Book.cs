@@ -7,6 +7,7 @@ namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projection
 public record Book : CollectionProjection<Book, Guid>
 {
   public string Title { get; private init; } = null!;
+
   public string Author { get; private init; } = null!;
 
   protected override Book Apply(IEventData @event)

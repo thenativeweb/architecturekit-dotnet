@@ -3,8 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Commands;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 using Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
+using Pulse.Examples.RestMediatrEntityFramework.Presentation.Books.Dtos;
 
-namespace Pulse.Examples.RestMediatrEntityFramework.Presentation;
+namespace Pulse.Examples.RestMediatrEntityFramework.Presentation.Books;
 
 [ApiController]
 [Route("/books")]
@@ -14,20 +15,24 @@ public class BookController(
 ) : ControllerBase
 {
   [HttpGet("{id}")]
-  public async Task<Book> GetBook(
+  public async Task<BookDto> GetBook(
     Guid id,
     CancellationToken cancellationToken
   )
   {
-    return await collectionProjectionRepository.GetById(id, cancellationToken);
+    var book = await collectionProjectionRepository.GetById(id, cancellationToken);
+
+    return book.ToDto();
   }
 
   [HttpGet]
-  public async Task<IEnumerable<Book>> GetBooks(
+  public async Task<IEnumerable<BookDto>> GetBooks(
     CancellationToken cancellationToken
   )
   {
-    return await collectionProjectionRepository.GetAll(cancellationToken);
+    var books = await collectionProjectionRepository.GetAll(cancellationToken);
+
+    return books.Select(b => b.ToDto());
   }
 
   [HttpPost("register")]

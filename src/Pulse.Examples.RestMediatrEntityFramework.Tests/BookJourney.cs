@@ -26,7 +26,7 @@ public class BookJourney(
 
     response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-    var books = await response.GetContent<IEnumerable<Book>>(TestContext.Current.CancellationToken);
+    var books = await response.GetContent<IReadOnlyCollection<Book>>(TestContext.Current.CancellationToken);
 
     books.Should().BeEmpty();
   }
@@ -62,7 +62,7 @@ public class BookJourney(
 
     response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-    var books = await response.GetContent<ICollection<BookDto>>(TestContext.Current.CancellationToken);
+    var books = await response.GetContent<IReadOnlyCollection<BookDto>>(TestContext.Current.CancellationToken);
 
     books.Should().HaveCount(1);
     books.Should().Contain(book => book.Title == "The Great Gatsby");

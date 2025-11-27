@@ -21,6 +21,10 @@ jobs:
           fetch-depth: "0"
       - name: Use .NET
         uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
       - name: Run QA
         run: make qa
       - name: Get next version

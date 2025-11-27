@@ -10,7 +10,7 @@ public record DiscoveredEvent(
   JsonElement? Schema
 );
 
-internal class EventDiscovery : IEventDiscovery
+internal partial class EventDiscovery : IEventDiscovery
 {
   private static readonly Type EventDataType = typeof(IEventData);
   private const string JsonSchemaResourceSuffix = ".schema.json";
@@ -61,7 +61,7 @@ internal class EventDiscovery : IEventDiscovery
     {
       var schemaDiscovered = schemas.TryGetValue(eventType.Value.Name, out var schema);
 
-      logger.LogDebug("Discovered event {EventType}, has schema {HasSchema}", eventType.Key, schemaDiscovered);
+      LogDiscoveredEvent(logger, eventType.Key, schemaDiscovered);
 
       var discoveredEvent = new DiscoveredEvent(
         eventType.Value,
@@ -78,7 +78,13 @@ internal class EventDiscovery : IEventDiscovery
 
     foreach (var unusedSchema in schemas)
     {
-      logger.LogWarning("Found schema for unknown event type {EventType}", unusedSchema.Key);
+      LogUnknownEventTypeSchema(logger, unusedSchema.Key);
     }
   }
+
+  [LoggerMessage(Level = LogLevel.Debug, Message = "Discovered event {EventType}, has schema {HasSchema}")]
+  private static partial void LogDiscoveredEvent(ILogger logger, string eventType, bool hasSchema);
+
+  [LoggerMessage(Level = LogLevel.Warning, Message = "Found schema for unknown event type {EventType}")]
+  private static partial void LogUnknownEventTypeSchema(ILogger logger, string eventType);
 }

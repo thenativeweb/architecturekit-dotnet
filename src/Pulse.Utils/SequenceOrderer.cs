@@ -9,7 +9,7 @@ public class TestSequenceAttribute(
   int sequence
 ) : Attribute
 {
-  public int Sequence { get; private set; } = sequence;
+  public int Sequence { get; } = sequence;
 }
 
 public class SequenceOrderer : ITestCaseOrderer
@@ -34,7 +34,7 @@ public class SequenceOrderer : ITestCaseOrderer
     var result = new List<TTestCase>();
     var sortedMethods = new SortedDictionary<int, List<IXunitTestCase>>();
 
-    foreach (IXunitTestCase testCase in testCases)
+    foreach (IXunitTestCase testCase in testCases.Cast<IXunitTestCase>())
     {
       var priority = 0;
       var attr = testCase.TestMethod.Method.GetCustomAttributes<TestSequenceAttribute>().FirstOrDefault();

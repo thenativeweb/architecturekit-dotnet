@@ -2,7 +2,6 @@
 using EventSourcingDb.Types;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Pulse.Annotations;
 using Pulse.Projecting;
 using Pulse.Publishing;
 using Pulse.Store;

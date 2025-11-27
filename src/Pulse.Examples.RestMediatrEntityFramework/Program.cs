@@ -29,7 +29,8 @@ builder.Services.AddPulse(
   )
   .WithDefaultCheckpointStore()
   .AddEventPublisher<MediatorEventPublisher>()
-  .AddCollectionProjection<Book, Guid, CollectionProjectionRepository<Book, Guid>, ICollectionProjectionRepository<Book, Guid>>();
+  .AddCollectionProjection<Book, Guid, CollectionProjectionRepository<Book, Guid>,
+    ICollectionProjectionRepository<Book, Guid>>();
 
 builder.Services.AddDbContext<ExampleDbContext>(options =>
   options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"))
@@ -48,3 +49,6 @@ db.Database.EnsureDeleted();
 db.Database.EnsureCreated();
 
 app.Run();
+
+// Not needed from .NET 10 onwards, but we target .NET 9 as well
+public partial class Program;

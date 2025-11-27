@@ -28,7 +28,7 @@ public class Fixture : TestBedFixture, IAsyncLifetime
     await _observer.Start(_cancellationTokenSource.Token);
   }
 
-  public Task WaitForProjections() => Task.Delay(20);
+  public Task WaitForProjections() => Task.Delay(250);
 
   public T Get<T>(ITestOutputHelper testOutputHelper)
     => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}.");

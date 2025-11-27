@@ -6,8 +6,7 @@ OPEN := xdg-open
 endif
 
 LIBRARY := src/Pulse/Pulse.csproj
-LIBRARY_DOMAIN := src/Pulse.LibraryDomain/Pulse.LibraryDomain.csproj
-TESTS := src/Pulse.Tests/Pulse.Tests.csproj
+SOLUTION := src/Pulse.sln
 
 DOTNET_MAJOR := $(shell dotnet --version | cut -d. -f1)
 TEST_FRAMEWORK := net$(DOTNET_MAJOR).0
@@ -15,22 +14,16 @@ TEST_FRAMEWORK := net$(DOTNET_MAJOR).0
 qa: analyze test
 
 analyze:
-	@dotnet format $(LIBRARY) --verify-no-changes
-	@dotnet format $(LIBRARY_DOMAIN) --verify-no-changes
-	@dotnet format $(TESTS) --verify-no-changes
+	@dotnet format $(SOLUTION) --verify-no-changes
 
 test:
-	@dotnet test $(TESTS) --framework $(TEST_FRAMEWORK) --verbosity normal
+	@dotnet test $(SOLUTION) --framework $(TEST_FRAMEWORK) --verbosity normal
 
 format:
-	@dotnet format $(LIBRARY)
-	@dotnet format $(LIBRARY_DOMAIN)
-	@dotnet format $(TESTS)
+	@dotnet format $(SOLUTION)
 
 clean:
-	@dotnet clean $(LIBRARY)
-	@dotnet clean $(LIBRARY_DOMAIN)
-	@dotnet clean $(TESTS)
+	@dotnet clean $(SOLUTION)
 
 build: clean
 	$(eval VERSION_RAW=$(shell git tag --points-at HEAD))

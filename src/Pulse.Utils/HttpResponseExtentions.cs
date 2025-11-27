@@ -10,8 +10,7 @@ public static class HttpResponseExtensions
   )
   {
     var bodyJson = await responseMessage.Content.ReadAsStreamAsync(cancellationToken);
-//     var bodyJsson = await responseMessage.Content.ReadAsStringAsync(cancellationToken);
-// Console.WriteLine(bodyJsson);
+
     return await JsonSerializer.DeserializeAsync<T>(
       bodyJson,
       cancellationToken: cancellationToken

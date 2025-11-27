@@ -14,11 +14,13 @@ public class TestSequenceAttribute(
 
 public class SequenceOrderer : ITestCaseOrderer
 {
-  static TValue GetOrCreate<TKey, TValue>(IDictionary<TKey, TValue> dictionary, TKey key)
-    where TValue : new()
+  private static TValue GetOrCreate<TKey, TValue>(SortedDictionary<TKey, TValue> dictionary, TKey key)
+    where TValue : new() where TKey : notnull
   {
     if (dictionary.TryGetValue(key, out var result))
+    {
       return result;
+    }
 
     result = new TValue();
     dictionary[key] = result;
@@ -27,7 +29,7 @@ public class SequenceOrderer : ITestCaseOrderer
   }
 
   public IReadOnlyCollection<TTestCase> OrderTestCases<TTestCase>(IReadOnlyCollection<TTestCase> testCases)
-    where TTestCase : notnull, ITestCase
+    where TTestCase : ITestCase
   {
     var result = new List<TTestCase>();
     var sortedMethods = new SortedDictionary<int, List<IXunitTestCase>>();

@@ -86,6 +86,7 @@ dotnet_diagnostic.IDE0290.severity = none
 dotnet_diagnostic.IDE0039.severity = none
 dotnet_analyzer_diagnostic.severity = warning
 
+dotnet_diagnostic.CA1873.severity = none # Avoid potentially expensive logging
 
 #### Core EditorConfig Options ####
 

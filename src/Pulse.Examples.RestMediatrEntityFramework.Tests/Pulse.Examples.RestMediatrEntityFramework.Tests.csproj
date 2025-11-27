@@ -20,7 +20,10 @@
     <PackageReference Include="System.Linq.Async"/>
     <PackageReference Include="xunit.v3"/>
     <PackageReference Include="Xunit.Microsoft.DependencyInjection"/>
-    <PackageReference Include="xunit.runner.visualstudio"/>
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="EventSourcingDb"/>
     <PackageReference Include="Testcontainers"/>
   </ItemGroup>

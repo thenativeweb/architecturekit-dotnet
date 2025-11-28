@@ -1,8 +1,8 @@
-﻿namespace Pulse.Observing;
+namespace Pulse.Observing;
 
 public abstract record ObserverState
 {
-  public DateTimeOffset SinceUtc { get; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset SinceUtc { get; } = DateTimeOffset.UtcNow;
 }
 
 public record NotStartedYetState : ObserverState;

@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Pulse.LibraryDomain.Events;
 using Pulse.Store;
 using Pulse.Tests.TestSetup;
@@ -12,19 +12,19 @@ public class EventSchemaRegistrationTests(
   Fixture fixture
 ) : TestBed<Fixture>(testOutputHelper, fixture)
 {
-  [Fact]
-  public async Task RegistersEventSchemas()
-  {
-    var eventSchemaRegistrar = fixture.Get<IEventSchemaRegistrar>(testOutputHelper);
-    await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(TestContext.Current.CancellationToken);
+    [Fact]
+    public async Task RegistersEventSchemas()
+    {
+        var eventSchemaRegistrar = fixture.Get<IEventSchemaRegistrar>(testOutputHelper);
+        await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(TestContext.Current.CancellationToken);
 
-    var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
 
-    var eventType = await eventStore.GetEventType(
-      EventTypeHelper.GetTypeFor<BookCheckedOutEventV1>(),
-      TestContext.Current.CancellationToken
-    );
+        var eventType = await eventStore.GetEventType(
+          EventTypeHelper.GetTypeFor<BookCheckedOutEventV1>(),
+          TestContext.Current.CancellationToken
+        );
 
-    eventType.Schema.Should().NotBeNull();
-  }
+        eventType.Schema.Should().NotBeNull();
+    }
 }

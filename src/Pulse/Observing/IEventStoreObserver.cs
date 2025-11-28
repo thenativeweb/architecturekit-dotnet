@@ -1,6 +1,6 @@
-﻿namespace Pulse.Observing;
+namespace Pulse.Observing;
 
 public interface IEventStoreObserver
 {
-  public Task Start(CancellationToken cancellationToken);
+    public Task Start(CancellationToken cancellationToken);
 }

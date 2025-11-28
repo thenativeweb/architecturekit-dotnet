@@ -1,6 +1,6 @@
-﻿namespace Pulse.Projecting;
+namespace Pulse.Projecting;
 
 public interface IProjector
 {
-  public Task Project(Event @event, CancellationToken cancellationToken);
+    public Task Project(Event @event, CancellationToken cancellationToken);
 }

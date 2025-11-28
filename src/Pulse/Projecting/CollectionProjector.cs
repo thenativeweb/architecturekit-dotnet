@@ -1,4 +1,4 @@
-﻿namespace Pulse.Projecting;
+namespace Pulse.Projecting;
 
 /// <summary>
 ///   Projects events to collections of projections, usually while observing the event store.
@@ -9,21 +9,21 @@ public class CollectionProjector<T, TId>(
   IdSelector<TId> idSelector
 ) : IProjector where T : ICollectionProjection<T, TId>, new()
 {
-  public async Task Project(Event @event, CancellationToken cancellationToken)
-  {
-    if (!relevantEventTypes.Contains(@event.Data.GetType()))
+    public async Task Project(Event @event, CancellationToken cancellationToken)
     {
-      return;
+        if (!relevantEventTypes.Contains(@event.Data.GetType()))
+        {
+            return;
+        }
+
+        var id = idSelector(@event);
+
+        var lastChange = await dataStore.GetByIdIfExisting(id, cancellationToken);
+
+        var change = lastChange is not null
+          ? lastChange.Apply(@event)
+          : new T().GetInitialProjectionChange(@event);
+
+        await dataStore.Upsert(change, cancellationToken);
     }
-
-    var id = idSelector(@event);
-
-    var lastChange = await dataStore.GetByIdIfExisting(id, cancellationToken);
-
-    var change = lastChange is not null
-      ? lastChange.Apply(@event)
-      : new T().GetInitialProjectionChange(@event);
-
-    await dataStore.Upsert(change, cancellationToken);
-  }
 }

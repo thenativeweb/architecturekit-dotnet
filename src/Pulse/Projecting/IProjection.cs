@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse.Projecting;
 
@@ -7,10 +7,10 @@ namespace Pulse.Projecting;
 /// </summary>
 public interface ICollectionProjection<T, TId> : IId<TId>, IReplayable<T>
 {
-  /// <summary>
-  ///   This is used by the projector to determine which instance to load and update.
-  /// </summary>
-  public static abstract TId GetId(Event @event);
+    /// <summary>
+    ///   This is used by the projector to determine which instance to load and update.
+    /// </summary>
+    public static abstract TId GetId(Event @event);
 }
 
 /// <summary>

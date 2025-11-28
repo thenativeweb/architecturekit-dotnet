@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse.Projecting;
 
@@ -13,18 +13,18 @@ public record ProjectionChange<T>(
 
 public static class ProjectionChangeExtensions
 {
-  public static ProjectionChange<T> Apply<T>(
-    this ProjectionChange<T> stateChange,
-    Event @event
-  ) where T : IReplayable<T>, new()
-  {
-    if (@event.Id <= stateChange.EventMetadata.Id)
+    public static ProjectionChange<T> Apply<T>(
+      this ProjectionChange<T> stateChange,
+      Event @event
+    ) where T : IReplayable<T>, new()
     {
-      return stateChange;
+        if (@event.Id <= stateChange.EventMetadata.Id)
+        {
+            return stateChange;
+        }
+
+        var newState = stateChange.State.Apply(@event.Data);
+
+        return new ProjectionChange<T>(@event, newState);
     }
-
-    var newState = stateChange.State.Apply(@event.Data);
-
-    return new ProjectionChange<T>(@event, newState);
-  }
 }

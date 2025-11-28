@@ -1,4 +1,4 @@
-﻿namespace Pulse.Projecting;
+namespace Pulse.Projecting;
 
 /// <summary>
 ///   Implementations provide access to instance projections
@@ -6,12 +6,12 @@
 /// </summary>
 public interface IInstanceProjectionDataStore<T> where T : IInstanceProjection<T>, new()
 {
-  public Task<ProjectionChange<T>?> GetIfExisting(
-    CancellationToken cancellationToken = default
-  );
+    public Task<ProjectionChange<T>?> GetIfExisting(
+      CancellationToken cancellationToken = default
+    );
 
-  public Task Upsert(
-    ProjectionChange<T> change,
-    CancellationToken cancellationToken = default
-  );
+    public Task Upsert(
+      ProjectionChange<T> change,
+      CancellationToken cancellationToken = default
+    );
 }

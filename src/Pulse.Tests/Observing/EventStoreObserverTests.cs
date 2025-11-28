@@ -36,7 +36,7 @@ public class EventStoreObserverTests(
         var exception = new Exception("Projection failed");
         projectorMock
           .SetupSequence(p => p.Project(It.IsAny<Event>(), It.IsAny<CancellationToken>()))
-          .Returns(Task.Delay(2000)) // Successfully process event 1 with simulated delay
+          .Returns(Task.Delay(2000, TestContext.Current.CancellationToken)) // Successfully process event 1 with simulated delay
           .ThrowsAsync(exception) // Fail on event 2
           .Returns(Task.CompletedTask) // Successfully process event 2 on retry
           .Returns(Task.CompletedTask); // Successfully process event 3

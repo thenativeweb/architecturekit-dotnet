@@ -1,7 +1,7 @@
-﻿namespace Pulse.Store;
+namespace Pulse.Store;
 
 public interface IEventVerificationOptionsProvider
 {
-  public byte[] Key { get; }
-  public EventVerificationPolicy Policy { get; }
+    public byte[] Key { get; }
+    public EventVerificationPolicy Policy { get; }
 }

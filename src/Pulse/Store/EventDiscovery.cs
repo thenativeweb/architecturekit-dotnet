@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Pulse.Annotations;
@@ -10,81 +10,75 @@ public record DiscoveredEvent(
   JsonElement? Schema
 );
 
-internal partial class EventDiscovery : IEventDiscovery
+internal class EventDiscovery : IEventDiscovery
 {
-  private static readonly Type EventDataType = typeof(IEventData);
-  private const string JsonSchemaResourceSuffix = ".schema.json";
+    private static readonly Type EventDataType = typeof(IEventData);
+    private const string JsonSchemaResourceSuffix = ".schema.json";
 
-  public IReadOnlyDictionary<string, DiscoveredEvent> EventTypes { get; }
+    public IReadOnlyDictionary<string, DiscoveredEvent> EventTypes { get; }
 
-  public EventDiscovery(
-    ILogger<EventDiscovery> logger,
-    IReadOnlyCollection<Assembly> assemblies
-  )
-  {
-    var eventTypes = assemblies
-      .SelectMany(a => a.GetTypes())
-      .Where(t => EventDataType.IsAssignableFrom(t) && t != EventDataType && t is { IsClass: true, IsAbstract: false })
-      .ToDictionary(EventTypeHelper.GetTypeFor);
-
-    var jsonSchemaResources = assemblies
-      .GroupBy(
-        a => a,
-        a => a.GetManifestResourceNames()
-          .Where(r => r.EndsWith(JsonSchemaResourceSuffix, StringComparison.OrdinalIgnoreCase))
-      );
-
-    var schemas = new Dictionary<string, JsonElement>();
-    foreach (var schemaResource in jsonSchemaResources)
+    public EventDiscovery(
+      ILogger<EventDiscovery> logger,
+      IReadOnlyCollection<Assembly> assemblies
+    )
     {
-      foreach (var schema in schemaResource.SelectMany(g => g))
-      {
-        using var stream = schemaResource.Key.GetManifestResourceStream(schema);
-        if (stream is null)
+        var eventTypes = assemblies
+          .SelectMany(a => a.GetTypes())
+          .Where(t => EventDataType.IsAssignableFrom(t) && t != EventDataType && t is { IsClass: true, IsAbstract: false })
+          .ToDictionary(EventTypeHelper.GetTypeFor);
+
+        var jsonSchemaResources = assemblies
+          .GroupBy(
+            a => a,
+            a => a.GetManifestResourceNames()
+              .Where(r => r.EndsWith(JsonSchemaResourceSuffix, StringComparison.OrdinalIgnoreCase))
+          );
+
+        var schemas = new Dictionary<string, JsonElement>();
+        foreach (var schemaResource in jsonSchemaResources)
         {
-          throw new InvalidOperationException("Resource not found.");
+            foreach (var schema in schemaResource.SelectMany(g => g))
+            {
+                using var stream = schemaResource.Key.GetManifestResourceStream(schema);
+                if (stream is null)
+                {
+                    throw new InvalidOperationException("Resource not found.");
+                }
+
+                using var reader = new StreamReader(stream);
+                var json = reader.ReadToEnd();
+                var doc = JsonDocument.Parse(json);
+                var element = doc.RootElement;
+
+                var eventTypeName = schema.Split('.')[^3];
+
+                schemas.Add(eventTypeName, element);
+            }
         }
 
-        using var reader = new StreamReader(stream);
-        var json = reader.ReadToEnd();
-        var doc = JsonDocument.Parse(json);
-        var element = doc.RootElement;
+        Dictionary<string, DiscoveredEvent> events = new();
+        foreach (var eventType in eventTypes)
+        {
+            var schemaDiscovered = schemas.TryGetValue(eventType.Value.Name, out var schema);
 
-        var eventTypeName = schema.Split('.')[^3];
+            logger.LogDebug("Discovered event {EventType}, has schema {HasSchema}", eventType.Key, schemaDiscovered);
 
-        schemas.Add(eventTypeName, element);
-      }
+            var discoveredEvent = new DiscoveredEvent(
+              eventType.Value,
+              schemaDiscovered ? schema : null
+            );
+            events.Add(eventType.Key, discoveredEvent);
+            if (schemaDiscovered)
+            {
+                schemas.Remove(eventType.Value.Name);
+            }
+        }
+
+        EventTypes = events.AsReadOnly();
+
+        foreach (var unusedSchema in schemas)
+        {
+            logger.LogWarning("Found schema for unknown event type {EventType}", unusedSchema.Key);
+        }
     }
-
-    Dictionary<string, DiscoveredEvent> events = new();
-    foreach (var eventType in eventTypes)
-    {
-      var schemaDiscovered = schemas.TryGetValue(eventType.Value.Name, out var schema);
-
-      LogDiscoveredEvent(logger, eventType.Key, schemaDiscovered);
-
-      var discoveredEvent = new DiscoveredEvent(
-        eventType.Value,
-        schemaDiscovered ? schema : null
-      );
-      events.Add(eventType.Key, discoveredEvent);
-      if (schemaDiscovered)
-      {
-        schemas.Remove(eventType.Value.Name);
-      }
-    }
-
-    EventTypes = events.AsReadOnly();
-
-    foreach (var unusedSchema in schemas)
-    {
-      LogUnknownEventTypeSchema(logger, unusedSchema.Key);
-    }
-  }
-
-  [LoggerMessage(Level = LogLevel.Debug, Message = "Discovered event {EventType}, has schema {HasSchema}")]
-  private static partial void LogDiscoveredEvent(ILogger logger, string eventType, bool hasSchema);
-
-  [LoggerMessage(Level = LogLevel.Warning, Message = "Found schema for unknown event type {EventType}")]
-  private static partial void LogUnknownEventTypeSchema(ILogger logger, string eventType);
 }

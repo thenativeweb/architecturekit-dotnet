@@ -1,4 +1,4 @@
-﻿namespace Pulse.Annotations;
+namespace Pulse.Annotations;
 
 /// <summary>
 ///   Specifies the type of the event which data is the class being decorated
@@ -8,5 +8,5 @@ public sealed class EventTypeAttribute(
   string value
 ) : Attribute
 {
-  public string Value { get; } = value;
+    public string Value { get; } = value;
 }

@@ -1,12 +1,12 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse.Replaying;
 
 public static class ReplayableExtensions
 {
-  public static StateChange<T> GetInitialChange<T>(
-    this IReplayable<T> replayable,
-    Event @event
-  ) where T : IReplayable<T>, new()
-    => new(@event, replayable.Apply(@event.Data));
+    public static StateChange<T> GetInitialChange<T>(
+      this IReplayable<T> replayable,
+      Event @event
+    ) where T : IReplayable<T>, new()
+      => new(@event, replayable.Apply(@event.Data));
 }

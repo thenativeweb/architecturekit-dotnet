@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse.Replaying;
 
@@ -13,18 +13,18 @@ public record StateChange<T>(
 
 public static class StateChangeExtensions
 {
-  public static StateChange<T> Apply<T>(
-    this StateChange<T> stateChange,
-    Event @event
-  ) where T : IReplayable<T>, new()
-  {
-    if (@event.Id <= stateChange.Event.Id)
+    public static StateChange<T> Apply<T>(
+      this StateChange<T> stateChange,
+      Event @event
+    ) where T : IReplayable<T>, new()
     {
-      return stateChange;
+        if (@event.Id <= stateChange.Event.Id)
+        {
+            return stateChange;
+        }
+
+        var newState = stateChange.State.Apply(@event.Data);
+
+        return new StateChange<T>(@event, newState);
     }
-
-    var newState = stateChange.State.Apply(@event.Data);
-
-    return new StateChange<T>(@event, newState);
-  }
 }

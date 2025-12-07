@@ -7,32 +7,32 @@ using BookRegisteredEventV1 = Pulse.Examples.RestMediatrEntityFramework.Applicat
 namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books.CommandHandlers;
 
 public class RegisterBookCommandHandler(
-  IEventStore eventStore
+    IEventStore eventStore
 ) : IRequestHandler<RegisterBookCommand, Guid>
 {
-  public async Task<Guid> Handle(
-    RegisterBookCommand command,
-    CancellationToken cancellationToken
-  )
-  {
-    var bookId = Guid.CreateVersion7();
-    var bookRegisteredEvent = new BookRegisteredEventV1(
-      bookId,
-      command.Title,
-      command.Author
-    );
-    var subject = new Subject($"/books/{bookRegisteredEvent.BookId}");
-    var bookRegisteredEventCandidate = new EventCandidate(
-      subject,
-      bookRegisteredEvent
-    );
+    public async Task<Guid> Handle(
+        RegisterBookCommand command,
+        CancellationToken cancellationToken
+    )
+    {
+        var bookId = Guid.CreateVersion7();
+        var bookRegisteredEvent = new BookRegisteredEventV1(
+            bookId,
+            command.Title,
+            command.Author
+        );
+        var subject = new Subject($"/books/{bookRegisteredEvent.BookId}");
+        var bookRegisteredEventCandidate = new EventCandidate(
+            subject,
+            bookRegisteredEvent
+        );
 
-    await eventStore.StoreEvents(
-      [bookRegisteredEventCandidate],
-      [Precondition.IsSubjectPristinePrecondition(subject)],
-      cancellationToken
-    );
+        await eventStore.StoreEvents(
+            [bookRegisteredEventCandidate],
+            [Precondition.IsSubjectPristinePrecondition(subject)],
+            cancellationToken
+        );
 
-    return bookId;
-  }
+        return bookId;
+    }
 }

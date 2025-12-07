@@ -20,5 +20,4 @@ public record AuditTrailCollection<T> : IReadOnlyCollection<StateChange<T>> wher
     public StateChange<T>? CurrentChange => _auditTrail.LastOrDefault();
 
     public T CurrentState => CurrentChange is not null ? CurrentChange.State : new T();
-
 }

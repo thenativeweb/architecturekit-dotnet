@@ -9,42 +9,42 @@ namespace Pulse.Tests.TestDomain.Projections;
 /// </summary>
 public record LibraryStats : InstanceProjection<LibraryStats>
 {
-  private Dictionary<Guid, BookState> _states = [];
+    private Dictionary<Guid, BookState> _states = [];
 
-  public int TotalBooksRegistered => _states.Count;
-  public int TotalBooksAvailable => _states.Count(b => b.Value is BookState.Available);
-  public int TotalBooksReserved => _states.Count(b => b.Value is BookState.Reserved);
-  public int TotalBooksCheckedOut => _states.Count(b => b.Value is BookState.CheckedOut);
+    public int TotalBooksRegistered => _states.Count;
+    public int TotalBooksAvailable => _states.Count(b => b.Value is BookState.Available);
+    public int TotalBooksReserved => _states.Count(b => b.Value is BookState.Reserved);
+    public int TotalBooksCheckedOut => _states.Count(b => b.Value is BookState.CheckedOut);
 
-  protected override LibraryStats Apply(IEventData @event)
-  {
-    return @event switch
+    protected override LibraryStats Apply(IEventData @event)
     {
-      BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
-      BookReservedEventV1 bookReservedEventV1 => Apply(bookReservedEventV1),
-      BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
-      BookReturnedEventV1 bookReturnedEventV1 => Apply(bookReturnedEventV1),
-      _ => throw new InvalidOperationException($"Unknown event for {nameof(LibraryStats)}."),
+        return @event switch
+        {
+            BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
+            BookReservedEventV1 bookReservedEventV1 => Apply(bookReservedEventV1),
+            BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
+            BookReturnedEventV1 bookReturnedEventV1 => Apply(bookReturnedEventV1),
+            _ => throw new InvalidOperationException($"Unknown event for {nameof(LibraryStats)}."),
+        };
+    }
+
+    private LibraryStats Apply(BookRegisteredEventV1 @event) => this with
+    {
+        _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.Available }
     };
-  }
 
-  private LibraryStats Apply(BookRegisteredEventV1 @event) => this with
-  {
-    _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.Available }
-  };
+    private LibraryStats Apply(BookReservedEventV1 @event) => this with
+    {
+        _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.Reserved }
+    };
 
-  private LibraryStats Apply(BookReservedEventV1 @event) => this with
-  {
-    _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.Reserved }
-  };
+    private LibraryStats Apply(BookCheckedOutEventV1 @event) => this with
+    {
+        _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.CheckedOut }
+    };
 
-  private LibraryStats Apply(BookCheckedOutEventV1 @event) => this with
-  {
-    _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.CheckedOut }
-  };
-
-  private LibraryStats Apply(BookReturnedEventV1 @event) => this with
-  {
-    _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.Available }
-  };
+    private LibraryStats Apply(BookReturnedEventV1 @event) => this with
+    {
+        _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.Available }
+    };
 }

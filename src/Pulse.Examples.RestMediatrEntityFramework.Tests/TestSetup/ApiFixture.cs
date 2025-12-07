@@ -11,34 +11,34 @@ namespace Pulse.Examples.RestMediatrEntityFramework.Tests.TestSetup;
 
 public class ApiFixture : TestBedFixture, IAsyncLifetime
 {
-  private readonly IMessageSink _messageSink;
-  private WebApplicationFactory<Program> Factory { get; } = new();
-  public HttpClient Client { get; }
+    private readonly IMessageSink _messageSink;
+    private WebApplicationFactory<Program> Factory { get; } = new();
+    public HttpClient Client { get; }
 
-  public ApiFixture(IMessageSink messageSink)
-  {
-    _messageSink = messageSink;
+    public ApiFixture(IMessageSink messageSink)
+    {
+        _messageSink = messageSink;
 
-    Client = Factory.CreateClient();
-  }
+        Client = Factory.CreateClient();
+    }
 
-  public Task WaitForProjections() => Task.Delay(500);
+    public Task WaitForProjections() => Task.Delay(500);
 
-  public ValueTask InitializeAsync()
-  {
-    _messageSink.OnMessage(new DiagnosticMessage("Initializing ApiFixture"));
+    public ValueTask InitializeAsync()
+    {
+        _messageSink.OnMessage(new DiagnosticMessage("Initializing ApiFixture"));
 
-    return ValueTask.CompletedTask;
-  }
+        return ValueTask.CompletedTask;
+    }
 
-  protected override void AddServices(IServiceCollection services, IConfiguration? configuration)
-  {
-  }
+    protected override void AddServices(IServiceCollection services, IConfiguration? configuration)
+    {
+    }
 
-  protected override IEnumerable<TestAppSettings> GetTestAppSettings() => [];
+    protected override IEnumerable<TestAppSettings> GetTestAppSettings() => [];
 
-  protected override async ValueTask DisposeAsyncCore()
-  {
-    await Factory.DisposeAsync();
-  }
+    protected override async ValueTask DisposeAsyncCore()
+    {
+        await Factory.DisposeAsync();
+    }
 }

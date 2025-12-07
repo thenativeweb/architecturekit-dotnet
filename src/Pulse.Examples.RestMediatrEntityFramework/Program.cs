@@ -14,7 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 if (builder.Environment.IsDevelopment())
 {
-  builder.Services.AddHostedService<TestContainerService>();
+    builder.Services.AddHostedService<TestContainerService>();
 }
 
 builder.Services.AddControllers();
@@ -24,16 +24,16 @@ builder.Services.AddEventSourcingDb(builder.Configuration);
 var assembly = typeof(Program).Assembly;
 
 builder.Services.AddPulse(
-    builder.Configuration,
-    [assembly]
-  )
-  .WithDefaultCheckpointStore()
-  .AddEventPublisher<MediatorEventPublisher>()
-  .AddCollectionProjection<Book, Guid, CollectionProjectionRepository<Book, Guid>,
-    ICollectionProjectionRepository<Book, Guid>>();
+        builder.Configuration,
+        [assembly]
+    )
+    .WithDefaultCheckpointStore()
+    .AddEventPublisher<MediatorEventPublisher>()
+    .AddCollectionProjection<Book, Guid, CollectionProjectionRepository<Book, Guid>,
+        ICollectionProjectionRepository<Book, Guid>>();
 
 builder.Services.AddDbContext<ExampleDbContext>(options =>
-  options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"))
+    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"))
 );
 
 builder.Services.AddMediatR(c => c.RegisterServicesFromAssembly(assembly));

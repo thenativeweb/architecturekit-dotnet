@@ -5,10 +5,10 @@ namespace Pulse.Examples.RestMediatrEntityFramework.Presentation.Books;
 
 public static class BookExtensions
 {
-  public static BookDto ToDto(this Book book)
-    => new(
-      book.Id,
-      book.Title,
-      book.Author
-    );
+    public static BookDto ToDto(this Book book)
+        => new(
+            book.Id,
+            book.Title,
+            book.Author
+        );
 }

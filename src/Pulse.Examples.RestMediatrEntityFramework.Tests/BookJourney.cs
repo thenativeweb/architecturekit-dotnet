@@ -15,56 +15,66 @@ namespace Pulse.Examples.RestMediatrEntityFramework.Tests;
 
 [TestCaseOrderer(typeof(SequenceOrderer))]
 public class BookJourney(
-  ITestOutputHelper testOutputHelper,
-  ApiFixture fixture
+    ITestOutputHelper testOutputHelper,
+    ApiFixture fixture
 ) : TestBed<ApiFixture>(testOutputHelper, fixture)
 {
-  [Fact, TestSequence(1)]
-  public async Task NoBooksAvailableInitially()
-  {
-    var response = await fixture.Client.GetAsync("/books");
+    [Fact, TestSequence(1)]
+    public async Task NoBooksAvailableInitially()
+    {
+        var response = await fixture.Client.GetAsync(
+            "/books",
+            TestContext.Current.CancellationToken
+        );
 
-    response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-    var books = await response.GetContent<IReadOnlyCollection<Book>>(TestContext.Current.CancellationToken);
+        var books = await response.GetContent<IReadOnlyCollection<Book>>(TestContext.Current.CancellationToken);
 
-    books.Should().BeEmpty();
-  }
+        books.Should().BeEmpty();
+    }
 
-  [Fact, TestSequence(2)]
-  public async Task RegisterBookReturnsBookId()
-  {
-    var registerBookCommand = new RegisterBookCommand(
-      Title: "The Great Gatsby",
-      Author: "F. Scott Fitzgerald"
-    );
-    var request = new StringContent(
-      JsonSerializer.Serialize(registerBookCommand),
-      Encoding.UTF8,
-      MediaTypeNames.Application.Json
-    );
+    [Fact, TestSequence(2)]
+    public async Task RegisterBookReturnsBookId()
+    {
+        var registerBookCommand = new RegisterBookCommand(
+            Title: "The Great Gatsby",
+            Author: "F. Scott Fitzgerald"
+        );
+        var request = new StringContent(
+            JsonSerializer.Serialize(registerBookCommand),
+            Encoding.UTF8,
+            MediaTypeNames.Application.Json
+        );
 
-    var response = await fixture.Client.PostAsync("/books/register", request);
+        var response = await fixture.Client.PostAsync(
+            "/books/register",
+            request,
+            TestContext.Current.CancellationToken
+        );
 
-    response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-    var bookId = await response.GetContent<Guid>(TestContext.Current.CancellationToken);
+        var bookId = await response.GetContent<Guid>(TestContext.Current.CancellationToken);
 
-    bookId.Should().NotBeEmpty();
-  }
+        bookId.Should().NotBeEmpty();
+    }
 
-  [Fact, TestSequence(3)]
-  public async Task RegisteredBookIsAvailable()
-  {
-    await fixture.WaitForProjections();
+    [Fact, TestSequence(3)]
+    public async Task RegisteredBookIsAvailable()
+    {
+        await fixture.WaitForProjections();
 
-    var response = await fixture.Client.GetAsync("/books");
+        var response = await fixture.Client.GetAsync(
+            "/books",
+            TestContext.Current.CancellationToken
+        );
 
-    response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-    var books = await response.GetContent<IReadOnlyCollection<BookDto>>(TestContext.Current.CancellationToken);
+        var books = await response.GetContent<IReadOnlyCollection<BookDto>>(TestContext.Current.CancellationToken);
 
-    books.Should().HaveCount(1);
-    books.Should().Contain(book => book.Title == "The Great Gatsby");
-  }
+        books.Should().HaveCount(1);
+        books.Should().Contain(book => book.Title == "The Great Gatsby");
+    }
 }

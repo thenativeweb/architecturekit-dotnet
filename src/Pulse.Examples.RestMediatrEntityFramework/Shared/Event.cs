@@ -8,5 +8,5 @@ namespace Pulse.Examples.RestMediatrEntityFramework.Shared;
 /// </summary>
 public record IntegrationEvent<T> : INotification where T : class, IEventData
 {
-  public required Event<T> Event { get; init; }
+    public required Event<T> Event { get; init; }
 }

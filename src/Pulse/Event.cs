@@ -4,42 +4,42 @@ namespace Pulse;
 
 public record Event<T> : EventMetadata where T : class, IEventData
 {
-  public required T Data { get; init; }
+    public required T Data { get; init; }
 
-  public Event(Event @event)
-  {
-    Data = @event.Data as T ?? throw new InvalidCastException($"Cannot cast to type {typeof(T).FullName}");
-    Id = @event.Id;
-    Time = @event.Time;
-    Source = @event.Source;
-    Type = @event.Type;
-    Subject = @event.Subject;
-    Signature = @event.Signature;
-    Hash = @event.Hash;
-    SignatureVerified = @event.SignatureVerified;
-    HashVerified = @event.HashVerified;
-  }
+    public Event(Event @event)
+    {
+        Data = @event.Data as T ?? throw new InvalidCastException($"Cannot cast to type {typeof(T).FullName}");
+        Id = @event.Id;
+        Time = @event.Time;
+        Source = @event.Source;
+        Type = @event.Type;
+        Subject = @event.Subject;
+        Signature = @event.Signature;
+        Hash = @event.Hash;
+        SignatureVerified = @event.SignatureVerified;
+        HashVerified = @event.HashVerified;
+    }
 }
 
 public record Event : EventMetadata
 {
-  public required IEventData Data { get; init; }
+    public required IEventData Data { get; init; }
 }
 
 public record EventMetadata
 {
-  public required uint Id { get; init; }
-  public required DateTimeOffset Time { get; init; }
-  public required string Source { get; init; }
-  public required string Type { get; init; }
-  public required Subject Subject { get; init; }
-  public required string? Signature { get; init; }
-  public required string? Hash { get; init; }
-  public bool SignatureVerified { get; init; }
-  public bool HashVerified { get; init; }
+    public required uint Id { get; init; }
+    public required DateTimeOffset Time { get; init; }
+    public required string Source { get; init; }
+    public required string Type { get; init; }
+    public required Subject Subject { get; init; }
+    public required string? Signature { get; init; }
+    public required string? Hash { get; init; }
+    public bool SignatureVerified { get; init; }
+    public bool HashVerified { get; init; }
 }
 
 public record EventCandidate(
-  Subject Subject,
-  IEventData Data
+    Subject Subject,
+    IEventData Data
 );

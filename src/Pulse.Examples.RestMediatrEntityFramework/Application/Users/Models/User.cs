@@ -8,23 +8,23 @@ namespace Pulse.Examples.RestMediatrEntityFramework.Application.Users.Models;
 /// </summary>
 public record User : IReplayable<User>
 {
-  public Guid Id { get; private init; }
-  public string Name { get; private init; } = null!;
-  public string Email { get; private init; } = null!;
+    public Guid Id { get; private init; }
+    public string Name { get; private init; } = null!;
+    public string Email { get; private init; } = null!;
 
-  public User Apply(IEventData @event)
-  {
-    return @event switch
+    public User Apply(IEventData @event)
     {
-      UserSignedUpEventV1 userSignedUpEventV1 => Apply(userSignedUpEventV1),
-      _ => throw new InvalidOperationException($"Unknown event for {nameof(User)}."),
-    };
-  }
+        return @event switch
+        {
+            UserSignedUpEventV1 userSignedUpEventV1 => Apply(userSignedUpEventV1),
+            _ => throw new InvalidOperationException($"Unknown event for {nameof(User)}."),
+        };
+    }
 
-  private User Apply(UserSignedUpEventV1 @event) => this with
-  {
-    Id = @event.Id,
-    Name = @event.Name,
-    Email = @event.Email
-  };
+    private User Apply(UserSignedUpEventV1 @event) => this with
+    {
+        Id = @event.Id,
+        Name = @event.Name,
+        Email = @event.Email
+    };
 }

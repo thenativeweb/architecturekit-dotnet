@@ -4,10 +4,10 @@ using Microsoft.Extensions.Options;
 namespace Pulse.Store;
 
 internal class EventSchemaRegistrar(
-  ILogger<EventSchemaRegistrar> logger,
-  IEventDiscovery eventDiscovery,
-  IEventStore eventStore,
-  IOptions<PulseOptions> options
+    ILogger<EventSchemaRegistrar> logger,
+    IEventDiscovery eventDiscovery,
+    IEventStore eventStore,
+    IOptions<PulseOptions> options
 ) : IEventSchemaRegistrar
 {
     private readonly PulseOptions _options = options.Value;
@@ -19,14 +19,14 @@ internal class EventSchemaRegistrar(
         if (_options.RequireSchemasForAllEvents)
         {
             var typesWithoutSchema = eventDiscovery.EventTypes
-              .Where(t => t.Value.Schema is null)
-              .Select(t => t.Key)
-              .ToList();
+                .Where(t => t.Value.Schema is null)
+                .Select(t => t.Key)
+                .ToList();
             if (typesWithoutSchema.Any())
             {
                 throw new Exception(
-                  $"Did not find schemas for event types: {string.Join(", ", typesWithoutSchema)}. " +
-                  $"All event types must have schemas according to {nameof(PulseOptions.RequireSchemasForAllEvents)} setting."
+                    $"Did not find schemas for event types: {string.Join(", ", typesWithoutSchema)}. " +
+                    $"All event types must have schemas according to {nameof(PulseOptions.RequireSchemasForAllEvents)} setting."
                 );
             }
         }
@@ -34,16 +34,16 @@ internal class EventSchemaRegistrar(
         var eventTypes = await eventStore.GetEventTypes(cancellationToken).ToListAsync(cancellationToken);
 
         var unknownEventTypes = eventTypes
-          .Where(t => t.EventDataType is null)
-          .Select(t => t.Type)
-          .ToList();
+            .Where(t => t.EventDataType is null)
+            .Select(t => t.Type)
+            .ToList();
         if (unknownEventTypes.Any())
         {
             if (_options.RequireEvents)
             {
                 throw new Exception(
-                  $"The event store has events not annotated in the code: {string.Join(", ", unknownEventTypes)} " +
-                  $"According to {nameof(PulseOptions.RequireEvents)} setting, all events must be annotated in the code."
+                    $"The event store has events not annotated in the code: {string.Join(", ", unknownEventTypes)} " +
+                    $"According to {nameof(PulseOptions.RequireEvents)} setting, all events must be annotated in the code."
                 );
             }
 
@@ -58,7 +58,7 @@ internal class EventSchemaRegistrar(
         var eventTypeLookup = eventTypes.ToDictionary(t => t.Type);
 
         var typesWithSchema = eventDiscovery.EventTypes
-          .Where(t => t.Value.Schema is not null);
+            .Where(t => t.Value.Schema is not null);
 
         foreach (var eventType in typesWithSchema)
         {

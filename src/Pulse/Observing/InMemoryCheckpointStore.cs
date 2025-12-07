@@ -5,8 +5,8 @@ public class InMemoryCheckpointStore : ICheckpointStore
     private Checkpoint _checkpoint = new(0);
 
     public Task StoreCheckpoint(
-      Checkpoint checkpoint,
-      CancellationToken cancellationToken
+        Checkpoint checkpoint,
+        CancellationToken cancellationToken
     )
     {
         _checkpoint = checkpoint;
@@ -15,6 +15,6 @@ public class InMemoryCheckpointStore : ICheckpointStore
     }
 
     public Task<Checkpoint> GetLastCheckpoint(
-      CancellationToken cancellationToken
+        CancellationToken cancellationToken
     ) => Task.FromResult(_checkpoint);
 }

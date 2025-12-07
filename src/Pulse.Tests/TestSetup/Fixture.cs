@@ -11,54 +11,54 @@ namespace Pulse.Tests.TestSetup;
 
 public class Fixture : TestBedFixture, IAsyncLifetime
 {
-  private readonly EventSourcingDbContainer _testContainer;
-  private IEventStoreObserver? _observer;
-  private readonly string _testId = Guid.NewGuid().ToString();
-  private readonly CancellationTokenSource _cancellationTokenSource = new();
+    private readonly EventSourcingDbContainer _testContainer;
+    private IEventStoreObserver? _observer;
+    private readonly string _testId = Guid.NewGuid().ToString();
+    private readonly CancellationTokenSource _cancellationTokenSource = new();
 
-  public Fixture(IMessageSink _)
-  {
-    _testContainer = EventSourcingDbContainer.FromConfiguration(Configuration!, true);
-  }
-
-  public async ValueTask InitializeAsync() => await _testContainer.Start();
-
-  public async Task StartObserver(ITestOutputHelper testOutputHelper)
-  {
-    _observer = Get<IEventStoreObserver>(testOutputHelper);
-    await _observer.Start(_cancellationTokenSource.Token);
-  }
-
-  public Task WaitForProjections() => Task.Delay(250);
-
-  public T Get<T>(ITestOutputHelper testOutputHelper)
-    => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}.");
-
-  protected override void AddServices(
-    IServiceCollection services,
-    IConfiguration? configuration
-  )
-  {
-    if (configuration is null)
+    public Fixture(IMessageSink _)
     {
-      throw new Exception("Configuration is null.");
+        _testContainer = EventSourcingDbContainer.FromConfiguration(Configuration!, true);
     }
 
-    services.AddServices(configuration, _testContainer, _testId);
-  }
+    public async ValueTask InitializeAsync() => await _testContainer.Start();
 
-  protected override IEnumerable<TestAppSettings> GetTestAppSettings()
-  {
-    yield return new TestAppSettings { Filename = "appsettings.json", IsOptional = false };
-  }
-
-  protected override async ValueTask DisposeAsyncCore()
-  {
-    await _testContainer.DisposeAsync();
-
-    if (_observer is not null)
+    public async Task StartObserver(ITestOutputHelper testOutputHelper)
     {
-      await _cancellationTokenSource.CancelAsync();
+        _observer = Get<IEventStoreObserver>(testOutputHelper);
+        await _observer.Start(_cancellationTokenSource.Token);
     }
-  }
+
+    public Task WaitForProjections() => Task.Delay(250);
+
+    public T Get<T>(ITestOutputHelper testOutputHelper)
+        => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}.");
+
+    protected override void AddServices(
+        IServiceCollection services,
+        IConfiguration? configuration
+    )
+    {
+        if (configuration is null)
+        {
+            throw new Exception("Configuration is null.");
+        }
+
+        services.AddServices(configuration, _testContainer, _testId);
+    }
+
+    protected override IEnumerable<TestAppSettings> GetTestAppSettings()
+    {
+        yield return new TestAppSettings { Filename = "appsettings.json", IsOptional = false };
+    }
+
+    protected override async ValueTask DisposeAsyncCore()
+    {
+        await _testContainer.DisposeAsync();
+
+        if (_observer is not null)
+        {
+            await _cancellationTokenSource.CancelAsync();
+        }
+    }
 }

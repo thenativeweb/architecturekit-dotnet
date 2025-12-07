@@ -26,8 +26,8 @@ public class Subject
     public static Subject Parse(string subject, bool removePrefix = false)
     {
         var parts = removePrefix
-          ? [.. Split(subject).Skip(1)]
-          : Split(subject);
+            ? [.. Split(subject).Skip(1)]
+            : Split(subject);
 
         return new Subject(parts);
     }

@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Pulse.Annotations;
 using Pulse.Publishing;
 
@@ -18,3 +18,4 @@ public class MediatorEventPublisher(
         await mediator.Publish(integrationEvent, cancellationToken);
     }
 }
+

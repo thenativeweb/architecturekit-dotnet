@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Mime;
 using System.Text;
 using System.Text.Json;
@@ -78,3 +78,4 @@ public class BookJourney(
         books.Should().Contain(book => book.Title == "The Great Gatsby");
     }
 }
+

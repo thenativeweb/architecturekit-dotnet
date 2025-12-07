@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
@@ -43,3 +43,4 @@ public class DbFixture(
 
     protected override ValueTask DisposeAsyncCore() => ValueTask.CompletedTask;
 }
+

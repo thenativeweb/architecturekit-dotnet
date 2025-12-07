@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 namespace Pulse.Utils;
 
@@ -17,3 +17,4 @@ public static class HttpResponseExtensions
         ) ?? throw new InvalidOperationException("Deserialization failed.");
     }
 }
+

@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pulse.de/schemas/events/BookCheckedOutEventV1.json",
   "title": "BookCheckedOutEventV1",
@@ -20,3 +20,4 @@
     "userId"
   ]
 }
+

@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Pulse.Store;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestSetup;
@@ -28,3 +28,4 @@ public class EventSchemaRegistrationTests(
         eventType.Schema.Should().NotBeNull();
     }
 }
+

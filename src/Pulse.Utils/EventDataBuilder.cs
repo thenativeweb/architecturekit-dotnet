@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse.Utils;
 
@@ -49,3 +49,4 @@ public class EventDataBuilder
         };
     }
 }
+

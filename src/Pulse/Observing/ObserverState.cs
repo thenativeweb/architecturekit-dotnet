@@ -17,3 +17,4 @@ public record CompletedState : ObserverState;
 public record FailedState(
     Exception Exception
 ) : ObserverState;
+

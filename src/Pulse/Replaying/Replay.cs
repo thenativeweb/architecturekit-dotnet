@@ -34,3 +34,4 @@ internal class Replay<T> where T : IReplayable<T>, new()
 
     public AuditTrailCollection<T> GetAuditTrail() => new(_auditTrail);
 }
+

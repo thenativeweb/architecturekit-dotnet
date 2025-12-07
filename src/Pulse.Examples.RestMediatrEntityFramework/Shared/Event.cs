@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Pulse.Annotations;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Shared;
@@ -10,3 +10,4 @@ public record IntegrationEvent<T> : INotification where T : class, IEventData
 {
     public required Event<T> Event { get; init; }
 }
+

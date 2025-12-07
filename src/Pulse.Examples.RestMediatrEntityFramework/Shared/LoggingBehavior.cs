@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using MediatR;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Shared;
@@ -28,3 +28,4 @@ public class LoggingBehavior<TRequest, TResponse>(
         return result;
     }
 }
+

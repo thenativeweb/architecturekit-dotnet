@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Annotations;
 
@@ -128,3 +128,4 @@ public static class ServiceCollectionExtensions
         ];
     }
 }
+

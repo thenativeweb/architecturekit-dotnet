@@ -1,4 +1,4 @@
-﻿namespace Pulse.Tests.Repositories;
+namespace Pulse.Tests.Repositories;
 
 public interface ICollectionProjectionRepository<T, TId>
 {
@@ -11,3 +11,4 @@ public interface ICollectionProjectionRepository<T, TId>
         CancellationToken cancellationToken
     );
 }
+

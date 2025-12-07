@@ -52,3 +52,4 @@ public interface IEventStore
         CancellationToken token = default
     );
 }
+

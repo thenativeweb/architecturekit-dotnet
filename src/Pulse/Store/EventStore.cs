@@ -153,3 +153,4 @@ public class EventStore(
         return eventTypeConverter.Convert(eventType);
     }
 }
+

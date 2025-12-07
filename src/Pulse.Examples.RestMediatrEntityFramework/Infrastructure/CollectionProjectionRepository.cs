@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Pulse.Projecting;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
@@ -56,3 +56,4 @@ public class CollectionProjectionRepository<T, TId>(
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 }
+

@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 using Pulse.Projecting;
 using Pulse.Tests.TestDomain.Events;
 
@@ -73,3 +73,4 @@ public record UserBookHistory : CollectionProjection<UserBookHistory, Guid>
             _ => throw new InvalidOperationException($"Unknown event for {nameof(UserBookHistory)}.")
         };
 }
+

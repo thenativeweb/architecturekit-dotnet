@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -21,3 +21,4 @@ public class TestContainerService(
 
     public async Task StopAsync(CancellationToken _) => await _testContainer.DisposeAsync();
 }
+

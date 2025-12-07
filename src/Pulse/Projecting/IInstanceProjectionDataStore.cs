@@ -1,4 +1,4 @@
-﻿namespace Pulse.Projecting;
+namespace Pulse.Projecting;
 
 /// <summary>
 ///   Implementations provide access to instance projections
@@ -15,3 +15,4 @@ public interface IInstanceProjectionDataStore<T> where T : InstanceProjection<T>
         CancellationToken cancellationToken
     );
 }
+

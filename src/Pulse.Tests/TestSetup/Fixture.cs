@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Observing;
 using Pulse.Utils;
@@ -62,3 +62,4 @@ public class Fixture : TestBedFixture, IAsyncLifetime
         }
     }
 }
+

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Pulse.Annotations;
 
 namespace Pulse.Store;
@@ -55,3 +55,4 @@ internal class EventConverter(
         return convertedEvent;
     }
 }
+

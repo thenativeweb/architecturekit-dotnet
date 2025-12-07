@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 
@@ -22,3 +22,4 @@ public class BookTypeConfiguration : IEntityTypeConfiguration<Book>
         builder.Property(b => b.Author).HasColumnName("author").IsRequired().HasMaxLength(100);
     }
 }
+

@@ -10,3 +10,4 @@ public static class ReplayableExtensions
     ) where T : IReplayable<T>, new()
         => new(@event, replayable.Apply(@event.Data));
 }
+

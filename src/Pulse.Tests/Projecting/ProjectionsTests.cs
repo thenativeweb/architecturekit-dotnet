@@ -1,4 +1,4 @@
-﻿using EventSourcingDb.Types;
+using EventSourcingDb.Types;
 using FluentAssertions;
 using Pulse.Store;
 using Pulse.Tests.Repositories;
@@ -98,3 +98,4 @@ public class ProjectionsTests(
         libraryStats.EventMetadata.Id.Should().Be(2);
     }
 }
+

@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books.Models;
@@ -37,3 +37,4 @@ public record Book : IReplayable<Book>
         UserId = @event.UserId
     };
 }
+

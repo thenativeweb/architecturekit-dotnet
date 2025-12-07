@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse;
 
@@ -43,3 +43,4 @@ public record EventCandidate(
     Subject Subject,
     IEventData Data
 );
+

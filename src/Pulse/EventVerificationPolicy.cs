@@ -6,3 +6,4 @@ public enum EventVerificationPolicy
     VerifyHashOnly,
     VerifySignature // Signature verification implies hash verification
 }
+

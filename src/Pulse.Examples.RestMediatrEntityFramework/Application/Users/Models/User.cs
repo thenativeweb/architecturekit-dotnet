@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Users.Events;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Application.Users.Models;
@@ -28,3 +28,4 @@ public record User : IReplayable<User>
         Email = @event.Email
     };
 }
+

@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
 using Pulse.Projecting;
 
@@ -28,3 +28,4 @@ public record Book : CollectionProjection<Book, Guid>
 
     public override Guid GetId(Event @event) => @event.Subject.GuidFromLevel(1);
 }
+

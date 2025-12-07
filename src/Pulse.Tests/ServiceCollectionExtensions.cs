@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
@@ -48,3 +48,4 @@ public static class ServiceCollectionExtensions
             .AddInstanceProjection<LibraryStats, InMemoryInstanceProjectionRepository<LibraryStats>>(lifetime);
     }
 }
+

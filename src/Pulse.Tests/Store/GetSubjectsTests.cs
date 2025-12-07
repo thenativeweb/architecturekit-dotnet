@@ -1,4 +1,4 @@
-﻿using EventSourcingDb.Types;
+using EventSourcingDb.Types;
 using FluentAssertions;
 using Pulse.Store;
 using Pulse.Tests.TestDomain.Events;
@@ -40,3 +40,4 @@ public class GetSubjectsTests(
         subjects.Should().ContainSingle(s => s.ToString() == "/books");
     }
 }
+

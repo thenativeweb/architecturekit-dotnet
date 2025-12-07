@@ -1,4 +1,4 @@
-﻿using EventSourcingDb.Types;
+using EventSourcingDb.Types;
 using FluentAssertions;
 using Pulse.Replaying;
 using Pulse.Store;
@@ -78,3 +78,4 @@ public class StoreAndReplayEventsTests(
         book.Should().Be(auditTrail.CurrentState);
     }
 }
+

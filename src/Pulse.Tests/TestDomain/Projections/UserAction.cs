@@ -1,4 +1,4 @@
-﻿namespace Pulse.Tests.TestDomain.Projections;
+namespace Pulse.Tests.TestDomain.Projections;
 
 public enum UserAction
 {
@@ -6,3 +6,4 @@ public enum UserAction
     CheckedOut,
     Returned
 }
+

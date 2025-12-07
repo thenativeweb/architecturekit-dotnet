@@ -1,4 +1,4 @@
-﻿using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
@@ -68,3 +68,4 @@ public class EventSourcingDbContainer
 
     public async ValueTask DisposeAsync() => await _container.DisposeAsync();
 }
+

@@ -1,4 +1,4 @@
-﻿namespace Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
+namespace Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
 
 public interface ICollectionProjectionRepository<T, TId>
 {
@@ -11,3 +11,4 @@ public interface ICollectionProjectionRepository<T, TId>
         CancellationToken cancellationToken
     );
 }
+

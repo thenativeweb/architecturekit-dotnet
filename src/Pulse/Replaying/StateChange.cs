@@ -28,3 +28,4 @@ public static class StateChangeExtensions
         return new StateChange<T>(@event, newState);
     }
 }
+

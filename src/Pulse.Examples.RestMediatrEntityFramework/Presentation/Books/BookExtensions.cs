@@ -1,4 +1,4 @@
-﻿using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
+using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 using Pulse.Examples.RestMediatrEntityFramework.Presentation.Books.Dtos;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Presentation.Books;
@@ -12,3 +12,4 @@ public static class BookExtensions
             book.Author
         );
 }
+

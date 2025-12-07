@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Application.Users.Events;
 
@@ -8,3 +8,4 @@ public record UserSignedUpEventV1(
     string Name,
     string Email
 ) : IEventData;
+

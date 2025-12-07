@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
@@ -24,3 +24,4 @@ public class ExampleDbContext : DbContext
         configurationBuilder.Properties<Subject>().HaveConversion<SubjectConverter>();
     }
 }
+

@@ -6,3 +6,4 @@ public interface IEventTypeConverter
         EventSourcingDb.Types.EventType eventType
     );
 }
+

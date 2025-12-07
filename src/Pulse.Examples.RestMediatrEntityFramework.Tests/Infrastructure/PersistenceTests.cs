@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
 using Pulse.Examples.RestMediatrEntityFramework.Infrastructure;
@@ -43,3 +43,4 @@ public class PersistenceTests(
         retrievedBook.Should().BeEquivalentTo(book);
     }
 }
+

@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
 
@@ -7,3 +7,4 @@ public record BookCheckedOutEventV1(
     Guid BookId,
     Guid UserId
 ) : IEventData;
+

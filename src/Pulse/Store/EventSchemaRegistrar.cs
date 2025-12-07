@@ -69,3 +69,4 @@ internal class EventSchemaRegistrar(
         }
     }
 }
+

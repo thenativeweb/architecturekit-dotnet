@@ -21,3 +21,4 @@ public record AuditTrailCollection<T> : IReadOnlyCollection<StateChange<T>> wher
 
     public T CurrentState => CurrentChange is not null ? CurrentChange.State : new T();
 }
+

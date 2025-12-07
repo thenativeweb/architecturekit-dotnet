@@ -15,3 +15,4 @@ internal static class EventTypeHelper
 
     public static string GetTypeFor(object @event) => GetTypeFor(@event.GetType());
 }
+

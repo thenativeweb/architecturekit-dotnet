@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse.Publishing;
 
@@ -9,3 +9,4 @@ public interface IEventPublisher
         CancellationToken cancellationToken
     ) where T : class, IEventData;
 }
+

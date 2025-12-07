@@ -13,3 +13,4 @@ public static class ServiceCollectionExtensions
     ) where T : class, ICheckpointStore
         => services.AddScoped<ICheckpointStore, T>();
 }
+

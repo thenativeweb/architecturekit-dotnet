@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Commands;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Projections;
@@ -44,3 +44,4 @@ public class BookController(
         return await mediator.Send(registerBookCommand, cancellationToken);
     }
 }
+

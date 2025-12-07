@@ -1,4 +1,4 @@
-﻿namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books;
+namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books;
 
 public enum BookState
 {
@@ -7,3 +7,4 @@ public enum BookState
     CheckedOut,
     Lost
 }
+

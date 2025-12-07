@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using Pulse.Projecting;
 
@@ -68,3 +68,4 @@ public class InMemoryCollectionProjectionProjectionRepository<T, TId>
         return Task.CompletedTask;
     }
 }
+

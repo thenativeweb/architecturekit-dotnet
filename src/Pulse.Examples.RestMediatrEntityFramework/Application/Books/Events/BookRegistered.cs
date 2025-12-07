@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
 
@@ -8,3 +8,4 @@ public record BookRegisteredEventV1(
     string Title,
     string Author
 ) : IEventData;
+

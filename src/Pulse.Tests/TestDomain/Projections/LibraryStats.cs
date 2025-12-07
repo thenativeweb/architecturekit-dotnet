@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 using Pulse.Projecting;
 using Pulse.Tests.TestDomain.Events;
 
@@ -48,3 +48,4 @@ public record LibraryStats : InstanceProjection<LibraryStats>
         _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.Available }
     };
 }
+

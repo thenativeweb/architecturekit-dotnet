@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -138,3 +138,4 @@ public class EventStoreObserver(
         return genericEvent;
     }
 }
+

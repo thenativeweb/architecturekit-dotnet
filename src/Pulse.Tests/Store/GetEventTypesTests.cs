@@ -1,4 +1,4 @@
-﻿using EventSourcingDb.Types;
+using EventSourcingDb.Types;
 using FluentAssertions;
 using Pulse.Store;
 using Pulse.Tests.TestDomain.Events;
@@ -54,3 +54,4 @@ public class GetEventTypesTests(
         eventType.Should().Be(expectedType);
     }
 }
+

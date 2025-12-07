@@ -9,3 +9,4 @@ public interface ICheckpointStore
 
     public Task<Checkpoint> GetLastCheckpoint(CancellationToken cancellationToken);
 }
+

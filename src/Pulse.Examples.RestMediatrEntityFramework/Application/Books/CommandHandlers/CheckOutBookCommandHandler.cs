@@ -1,4 +1,4 @@
-﻿using EventSourcingDb.Types;
+using EventSourcingDb.Types;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Commands;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Models;
@@ -46,3 +46,4 @@ public class CheckOutBookCommandHandler(
         );
     }
 }
+

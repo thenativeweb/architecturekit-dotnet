@@ -1,4 +1,4 @@
-﻿namespace Pulse.Tests.TestDomain;
+namespace Pulse.Tests.TestDomain;
 
 public enum BookState
 {
@@ -7,3 +7,4 @@ public enum BookState
     CheckedOut,
     Lost
 }
+

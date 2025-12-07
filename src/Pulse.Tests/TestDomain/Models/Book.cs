@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 using Pulse.Tests.TestDomain.Events;
 
 namespace Pulse.Tests.TestDomain.Models;
@@ -43,3 +43,4 @@ public record Book : IReplayable<Book>
 
     private Book Apply(BookReturnedEventV1 _) => this with { State = BookState.Available, UserId = null };
 }
+

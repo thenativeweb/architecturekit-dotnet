@@ -52,3 +52,4 @@ app.Run();
 
 // Not needed from .NET 10 onwards, but we target .NET 9 as well
 public partial class Program;
+

@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
 using Pulse.Examples.RestMediatrEntityFramework.Shared;
 
@@ -19,3 +19,4 @@ public class BookRegisteredEventHandler(
         await Task.Delay(2000, cancellationToken);
     }
 }
+

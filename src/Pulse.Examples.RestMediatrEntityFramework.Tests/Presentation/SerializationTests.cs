@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Json;
 using FluentAssertions;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Events;
@@ -55,3 +55,4 @@ public class SerializationTests
         deserializedBooks.First().Title.Should().Be(bookRegisteredEventData.Title);
     }
 }
+

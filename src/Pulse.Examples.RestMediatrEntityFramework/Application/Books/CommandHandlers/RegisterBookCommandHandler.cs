@@ -1,4 +1,4 @@
-﻿using EventSourcingDb.Types;
+using EventSourcingDb.Types;
 using MediatR;
 using Pulse.Examples.RestMediatrEntityFramework.Application.Books.Commands;
 using Pulse.Store;
@@ -36,3 +36,4 @@ public class RegisterBookCommandHandler(
         return bookId;
     }
 }
+

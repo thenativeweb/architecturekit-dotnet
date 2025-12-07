@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Pulse.Publishing;
 
@@ -13,3 +13,4 @@ public static class ServiceCollectionExtensions
         return services;
     }
 }
+

@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 using Pulse.Projecting;
 using Pulse.Tests.TestDomain.Events;
 
@@ -30,3 +30,4 @@ public record Book : CollectionProjection<Book, Guid>
 
     public override Guid GetId(Event @event) => @event.Subject.GuidFromLevel(1);
 }
+

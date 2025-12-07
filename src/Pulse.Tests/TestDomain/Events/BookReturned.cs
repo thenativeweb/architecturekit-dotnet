@@ -1,4 +1,4 @@
-﻿using Pulse.Annotations;
+using Pulse.Annotations;
 
 namespace Pulse.Tests.TestDomain.Events;
 
@@ -7,3 +7,4 @@ public record BookReturnedEventV1(
     Guid BookId,
     Guid UserId
 ) : IEventData;
+

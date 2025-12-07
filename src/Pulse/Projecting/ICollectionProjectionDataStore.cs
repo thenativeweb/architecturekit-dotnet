@@ -1,4 +1,4 @@
-﻿namespace Pulse.Projecting;
+namespace Pulse.Projecting;
 
 /// <summary>
 ///   Implementations provide access to collections of projections
@@ -16,3 +16,4 @@ public interface ICollectionProjectionDataStore<T, TId> where T : CollectionProj
         CancellationToken cancellationToken = default
     );
 }
+

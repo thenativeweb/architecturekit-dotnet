@@ -1,4 +1,4 @@
-﻿namespace Pulse.Projecting;
+namespace Pulse.Projecting;
 
 /// <summary>
 ///   Projects events to collections of projections, usually while observing the event store.
@@ -25,3 +25,4 @@ public class CollectionProjector<T, TId>(
         await dataStore.Upsert(updatedProjection, cancellationToken);
     }
 }
+

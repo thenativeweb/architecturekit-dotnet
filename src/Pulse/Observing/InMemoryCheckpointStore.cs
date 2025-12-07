@@ -18,3 +18,4 @@ public class InMemoryCheckpointStore : ICheckpointStore
         CancellationToken cancellationToken
     ) => Task.FromResult(_checkpoint);
 }
+

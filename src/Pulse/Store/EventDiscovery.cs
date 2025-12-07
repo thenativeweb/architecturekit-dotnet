@@ -84,3 +84,4 @@ internal class EventDiscovery : IEventDiscovery
         }
     }
 }
+

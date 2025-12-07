@@ -9,11 +9,11 @@ public static class HttpResponseExtensions
     CancellationToken cancellationToken
   )
   {
-    var bodyJson = await responseMessage.Content.ReadAsStreamAsync(cancellationToken);
+    var bodyJson = await responseMessage.Content.ReadAsStringAsync(cancellationToken);
 
-    return await JsonSerializer.DeserializeAsync<T>(
+    return JsonSerializer.Deserialize<T>(
       bodyJson,
-      cancellationToken: cancellationToken
+      JsonSerializerOptions.Web
     ) ?? throw new InvalidOperationException("Deserialization failed.");
   }
 }

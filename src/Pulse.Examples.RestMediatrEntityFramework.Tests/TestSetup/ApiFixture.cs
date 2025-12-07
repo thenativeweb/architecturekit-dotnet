@@ -35,10 +35,7 @@ public class ApiFixture : TestBedFixture, IAsyncLifetime
   {
   }
 
-  protected override IEnumerable<TestAppSettings> GetTestAppSettings()
-  {
-    return [];
-  }
+  protected override IEnumerable<TestAppSettings> GetTestAppSettings() => [];
 
   protected override async ValueTask DisposeAsyncCore()
   {

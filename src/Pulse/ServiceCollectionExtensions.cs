@@ -12,16 +12,16 @@ namespace Pulse;
 public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddPulse(
-      this IServiceCollection services,
-      IConfiguration configuration,
-      IEnumerable<Assembly> assemblies,
-      Action<PulseOptions>? configureOptions = null
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IEnumerable<Assembly> assemblies,
+        Action<PulseOptions>? configureOptions = null
     )
     {
         services
-          .AddOptions<PulseOptions>()
-          .Bind(configuration.GetSection("Pulse"))
-          .ValidateOnStart();
+            .AddOptions<PulseOptions>()
+            .Bind(configuration.GetSection("Pulse"))
+            .ValidateOnStart();
 
         if (configureOptions is not null)
         {
@@ -29,27 +29,27 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddSingleton<IEventVerificationOptionsProvider>(sp =>
-          {
-              var options = sp.GetRequiredService<IOptions<PulseOptions>>().Value;
+            {
+                var options = sp.GetRequiredService<IOptions<PulseOptions>>().Value;
 
-              return new EventVerificationOptionsProvider(
-            options.EventVerificationPolicy,
-            options.PublicKeyFilePath
-          );
-          }
+                return new EventVerificationOptionsProvider(
+                    options.EventVerificationPolicy,
+                    options.PublicKeyFilePath
+                );
+            }
         );
 
-        services.AddSingleton<IEventStore, EventStore>();
+        services.AddScoped<IEventStore, EventStore>();
         services.AddSingleton<IEventDiscovery>(sp =>
-          {
-              var logger = sp.GetRequiredService<ILogger<EventDiscovery>>();
+            {
+                var logger = sp.GetRequiredService<ILogger<EventDiscovery>>();
 
-              return new EventDiscovery(logger, [.. assemblies]);
-          }
+                return new EventDiscovery(logger, [.. assemblies]);
+            }
         );
-        services.AddSingleton<IEventSchemaRegistrar, EventSchemaRegistrar>();
-        services.AddSingleton<IEventConverter, EventConverter>();
-        services.AddSingleton<IEventTypeConverter, EventTypeConverter>();
+        services.AddScoped<IEventSchemaRegistrar, EventSchemaRegistrar>();
+        services.AddScoped<IEventConverter, EventConverter>();
+        services.AddScoped<IEventTypeConverter, EventTypeConverter>();
         services.AddTransient(typeof(IReplayService<>), typeof(ReplayService<>));
 
         services.AddSingleton<IEventStoreObserver, EventStoreObserver>();
@@ -58,3 +58,4 @@ public static class ServiceCollectionExtensions
         return services;
     }
 }
+

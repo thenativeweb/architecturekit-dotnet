@@ -4,9 +4,9 @@ namespace Pulse.Projecting;
 ///   Projects events to identified projections, usually while observing the event store.
 /// </summary>
 public class InstanceProjector<T>(
-  IInstanceProjectionDataStore<T> dataStore,
-  IEnumerable<Type> relevantEventTypes
-) : IProjector where T : IInstanceProjection<T>, new()
+    IInstanceProjectionDataStore<T> dataStore,
+    IEnumerable<Type> relevantEventTypes
+) : IProjector where T : InstanceProjection<T>, new()
 {
     public async Task Project(Event @event, CancellationToken cancellationToken)
     {
@@ -15,12 +15,11 @@ public class InstanceProjector<T>(
             return;
         }
 
-        var lastChange = await dataStore.GetIfExisting(cancellationToken);
+        var projection = await dataStore.GetIfExisting(cancellationToken);
 
-        var change = lastChange is not null
-          ? lastChange.Apply(@event)
-          : new T().GetInitialProjectionChange(@event);
+        var updatedProjection = (projection ?? new T()).Project(@event);
 
-        await dataStore.Upsert(change, cancellationToken);
+        await dataStore.Upsert(updatedProjection, cancellationToken);
     }
 }
+

@@ -10,10 +10,10 @@ namespace Pulse.Store;
 ///   A convenient wrapper for the EventSourcingDb client
 /// </summary>
 public class EventStore(
-  IClient client,
-  IEventConverter eventConverter,
-  IEventTypeConverter eventTypeConverter,
-  IOptions<PulseOptions> options
+    IClient client,
+    IEventConverter eventConverter,
+    IEventTypeConverter eventTypeConverter,
+    IOptions<PulseOptions> options
 ) : IEventStore
 {
     private readonly PulseOptions _options = options.Value;
@@ -29,19 +29,19 @@ public class EventStore(
     }
 
     public async Task<IReadOnlyCollection<Event>> StoreEvents(
-      IEnumerable<EventCandidate> eventCandidates,
-      IEnumerable<Precondition>? preconditions = null,
-      CancellationToken cancellationToken = default
+        IEnumerable<EventCandidate> eventCandidates,
+        IEnumerable<Precondition>? preconditions = null,
+        CancellationToken cancellationToken = default
     )
     {
         var candidates = eventCandidates
-          .Select(c => new EventSourcingDb.Types.EventCandidate(
-              Subject: c.Subject.PrependPrefix(_options.SubjectPrefix),
-              Type: EventTypeHelper.GetTypeFor(c.Data),
-              Data: c.Data,
-              Source: _options.Source
-            )
-          );
+            .Select(c => new EventSourcingDb.Types.EventCandidate(
+                    Subject: c.Subject.PrependPrefix(_options.SubjectPrefix),
+                    Type: EventTypeHelper.GetTypeFor(c.Data),
+                    Data: c.Data,
+                    Source: _options.Source
+                )
+            );
 
         var events = await client.WriteEventsAsync(candidates, preconditions, cancellationToken);
 
@@ -49,15 +49,15 @@ public class EventStore(
     }
 
     public async IAsyncEnumerable<Event> GetEvents(
-      Subject subject,
-      ReadEventsOptions? readEventsOptions = null,
-      [EnumeratorCancellation] CancellationToken cancellationToken = default
+        Subject subject,
+        ReadEventsOptions? readEventsOptions = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
     {
         var events = client.ReadEventsAsync(
-          subject.PrependPrefix(_options.SubjectPrefix),
-          readEventsOptions ?? new ReadEventsOptions(true),
-          cancellationToken
+            subject.PrependPrefix(_options.SubjectPrefix),
+            readEventsOptions ?? new ReadEventsOptions(true),
+            cancellationToken
         );
 
         await foreach (var @event in events)
@@ -67,15 +67,15 @@ public class EventStore(
     }
 
     public async IAsyncEnumerable<Event> ObserveEvents(
-      Subject subject,
-      ObserveEventsOptions? observeEventsOptions = null,
-      [EnumeratorCancellation] CancellationToken cancellationToken = default
+        Subject subject,
+        ObserveEventsOptions? observeEventsOptions = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
     {
         var events = client.ObserveEventsAsync(
-          subject.PrependPrefix(_options.SubjectPrefix),
-          observeEventsOptions ?? new ObserveEventsOptions(true),
-          cancellationToken
+            subject.PrependPrefix(_options.SubjectPrefix),
+            observeEventsOptions ?? new ObserveEventsOptions(true),
+            cancellationToken
         );
 
         await foreach (var @event in events)
@@ -85,8 +85,8 @@ public class EventStore(
     }
 
     public async IAsyncEnumerable<T?> RunEventQlQuery<T>(
-      string query,
-      [EnumeratorCancellation] CancellationToken cancellationToken = default
+        string query,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
     {
         if (typeof(T) == typeof(Event))
@@ -94,8 +94,8 @@ public class EventStore(
             await foreach (var @event in client.RunEventQlQueryAsync<T>(query, cancellationToken))
             {
                 yield return (T)(object)eventConverter.Convert(
-                  (EventSourcingDb.Types.Event)(object)@event!,
-                  _options.SubjectPrefix is not null
+                    (EventSourcingDb.Types.Event)(object)@event!,
+                    _options.SubjectPrefix is not null
                 );
             }
         }
@@ -109,22 +109,22 @@ public class EventStore(
     }
 
     public async Task RegisterEventSchema(
-      string eventType,
-      JsonElement schema,
-      CancellationToken token = default
+        string eventType,
+        JsonElement schema,
+        CancellationToken token = default
     )
     {
         await client.RegisterEventSchemaAsync(eventType, schema, token);
     }
 
     public async IAsyncEnumerable<Subject> GetSubjects(
-      Subject baseSubject,
-      [EnumeratorCancellation] CancellationToken token = default
+        Subject baseSubject,
+        [EnumeratorCancellation] CancellationToken token = default
     )
     {
         var subjects = client.ReadSubjectsAsync(
-          baseSubject.PrependPrefix(_options.SubjectPrefix),
-          token
+            baseSubject.PrependPrefix(_options.SubjectPrefix),
+            token
         );
         await foreach (var subject in subjects)
         {
@@ -133,7 +133,7 @@ public class EventStore(
     }
 
     public async IAsyncEnumerable<EventType> GetEventTypes(
-      [EnumeratorCancellation] CancellationToken token = default
+        [EnumeratorCancellation] CancellationToken token = default
     )
     {
         var eventTypes = client.ReadEventTypesAsync(token);
@@ -144,8 +144,8 @@ public class EventStore(
     }
 
     public async Task<EventType> GetEventType(
-      string type,
-      CancellationToken token = default
+        string type,
+        CancellationToken token = default
     )
     {
         var eventType = await client.ReadEventTypeAsync(type, token);
@@ -153,3 +153,4 @@ public class EventStore(
         return eventTypeConverter.Convert(eventType);
     }
 }
+

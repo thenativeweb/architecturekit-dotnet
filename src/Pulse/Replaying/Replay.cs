@@ -6,7 +6,9 @@ internal class Replay<T> where T : IReplayable<T>, new()
 {
     private readonly IList<StateChange<T>> _auditTrail = [];
 
-    private Replay() { }
+    private Replay()
+    {
+    }
 
     public static Replay<T> New() => new();
 
@@ -21,8 +23,8 @@ internal class Replay<T> where T : IReplayable<T>, new()
         await foreach (var @event in events)
         {
             var newState = _auditTrail.LastOrDefault() is StateChange<T> lastChange
-              ? lastChange.Apply(@event)
-              : new T().GetInitialChange(@event);
+                ? lastChange.Apply(@event)
+                : new T().GetInitialChange(@event);
 
             _auditTrail.Add(newState);
         }
@@ -32,3 +34,4 @@ internal class Replay<T> where T : IReplayable<T>, new()
 
     public AuditTrailCollection<T> GetAuditTrail() => new(_auditTrail);
 }
+

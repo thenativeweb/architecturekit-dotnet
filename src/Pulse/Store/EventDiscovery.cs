@@ -6,8 +6,8 @@ using Pulse.Annotations;
 namespace Pulse.Store;
 
 public record DiscoveredEvent(
-  Type Type,
-  JsonElement? Schema
+    Type Type,
+    JsonElement? Schema
 );
 
 internal class EventDiscovery : IEventDiscovery
@@ -18,21 +18,23 @@ internal class EventDiscovery : IEventDiscovery
     public IReadOnlyDictionary<string, DiscoveredEvent> EventTypes { get; }
 
     public EventDiscovery(
-      ILogger<EventDiscovery> logger,
-      IReadOnlyCollection<Assembly> assemblies
+        ILogger<EventDiscovery> logger,
+        IReadOnlyCollection<Assembly> assemblies
     )
     {
         var eventTypes = assemblies
-          .SelectMany(a => a.GetTypes())
-          .Where(t => EventDataType.IsAssignableFrom(t) && t != EventDataType && t is { IsClass: true, IsAbstract: false })
-          .ToDictionary(EventTypeHelper.GetTypeFor);
+            .SelectMany(a => a.GetTypes())
+            .Where(t => EventDataType.IsAssignableFrom(t) && t != EventDataType &&
+                        t is { IsClass: true, IsAbstract: false }
+            )
+            .ToDictionary(EventTypeHelper.GetTypeFor);
 
         var jsonSchemaResources = assemblies
-          .GroupBy(
-            a => a,
-            a => a.GetManifestResourceNames()
-              .Where(r => r.EndsWith(JsonSchemaResourceSuffix, StringComparison.OrdinalIgnoreCase))
-          );
+            .GroupBy(
+                a => a,
+                a => a.GetManifestResourceNames()
+                    .Where(r => r.EndsWith(JsonSchemaResourceSuffix, StringComparison.OrdinalIgnoreCase))
+            );
 
         var schemas = new Dictionary<string, JsonElement>();
         foreach (var schemaResource in jsonSchemaResources)
@@ -64,8 +66,8 @@ internal class EventDiscovery : IEventDiscovery
             logger.LogDebug("Discovered event {EventType}, has schema {HasSchema}", eventType.Key, schemaDiscovered);
 
             var discoveredEvent = new DiscoveredEvent(
-              eventType.Value,
-              schemaDiscovered ? schema : null
+                eventType.Value,
+                schemaDiscovered ? schema : null
             );
             events.Add(eventType.Key, discoveredEvent);
             if (schemaDiscovered)
@@ -82,3 +84,4 @@ internal class EventDiscovery : IEventDiscovery
         }
     }
 }
+

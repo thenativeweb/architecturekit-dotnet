@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Observing;
+using Pulse.Utils;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
@@ -17,7 +18,7 @@ public class Fixture : TestBedFixture, IAsyncLifetime
 
     public Fixture(IMessageSink _)
     {
-        _testContainer = EventSourcingDbContainer.FromConfiguration(Configuration!);
+        _testContainer = EventSourcingDbContainer.FromConfiguration(Configuration!, true);
     }
 
     public async ValueTask InitializeAsync() => await _testContainer.Start();
@@ -31,11 +32,11 @@ public class Fixture : TestBedFixture, IAsyncLifetime
     public Task WaitForProjections() => Task.Delay(250);
 
     public T Get<T>(ITestOutputHelper testOutputHelper)
-      => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}.");
+        => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}.");
 
     protected override void AddServices(
-      IServiceCollection services,
-      IConfiguration? configuration
+        IServiceCollection services,
+        IConfiguration? configuration
     )
     {
         if (configuration is null)
@@ -61,3 +62,4 @@ public class Fixture : TestBedFixture, IAsyncLifetime
         }
     }
 }
+

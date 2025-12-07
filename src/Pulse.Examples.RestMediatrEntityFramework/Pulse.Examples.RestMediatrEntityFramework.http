@@ -1,0 +1,16 @@
+@baseUrl = http://localhost:5298
+
+POST {{baseUrl}}/books/register
+Accept: application/json
+Content-Type: application/json
+
+{
+  "title": "Sample Book",
+  "author": "John Doe"
+}
+
+###
+
+GET {{baseUrl}}/books
+Accept: application/json
+

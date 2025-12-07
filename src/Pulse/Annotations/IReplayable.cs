@@ -7,3 +7,4 @@ public interface IReplayable<T>
 {
     public T Apply(IEventData @event);
 }
+

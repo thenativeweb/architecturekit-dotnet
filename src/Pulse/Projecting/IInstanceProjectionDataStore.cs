@@ -4,14 +4,15 @@ namespace Pulse.Projecting;
 ///   Implementations provide access to instance projections
 ///   making use of a persistence mechanism of choice.
 /// </summary>
-public interface IInstanceProjectionDataStore<T> where T : IInstanceProjection<T>, new()
+public interface IInstanceProjectionDataStore<T> where T : InstanceProjection<T>, new()
 {
-    public Task<ProjectionChange<T>?> GetIfExisting(
-      CancellationToken cancellationToken = default
+    public Task<T?> GetIfExisting(
+        CancellationToken cancellationToken
     );
 
     public Task Upsert(
-      ProjectionChange<T> change,
-      CancellationToken cancellationToken = default
+        T projection,
+        CancellationToken cancellationToken
     );
 }
+

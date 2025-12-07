@@ -1,9 +1,9 @@
 using EventSourcingDb.Types;
 using FluentAssertions;
-using Pulse.LibraryDomain.Events;
-using Pulse.LibraryDomain.Projections;
 using Pulse.Store;
 using Pulse.Tests.Repositories;
+using Pulse.Tests.TestDomain.Events;
+using Pulse.Tests.TestDomain.Projections;
 using Pulse.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
@@ -11,83 +11,91 @@ using Xunit.Microsoft.DependencyInjection.Abstracts;
 namespace Pulse.Tests.Projecting;
 
 public class ProjectionsTests(
-  ITestOutputHelper testOutputHelper,
-  Fixture fixture
+    ITestOutputHelper testOutputHelper,
+    Fixture fixture
 ) : TestBed<Fixture>(testOutputHelper, fixture)
 {
     [Fact]
     public async Task Projections()
     {
         var eventStore = fixture.Get<IEventStore>(testOutputHelper);
-        var userBookHistoryRepo = fixture.Get<InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
+        var userBookHistoryRepo = fixture.Get<ICollectionProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
+        var bookRepo = fixture.Get<ICollectionProjectionRepository<Book, Guid>>(testOutputHelper);
         var libraryStatsRepo = fixture.Get<InMemoryInstanceProjectionRepository<LibraryStats>>(testOutputHelper);
 
         await fixture.StartObserver(testOutputHelper);
 
         var bookId = Guid.CreateVersion7();
-        var bookRegistered = new BookRegisteredEventV1(
-          bookId,
-          "The Great Book",
-          "John Doe"
+        var bookRegisteredEvent = new BookRegisteredEventV1(
+            bookId,
+            "The Great Book",
+            "John Doe"
         );
-        var bookRegisteredCandidate = new EventCandidate(
-          Subject: new Subject($"/books/{bookRegistered.BookId}"),
-          Data: bookRegistered
+        var bookRegisteredEventCandidate = new EventCandidate(
+            Subject: new Subject($"/books/{bookRegisteredEvent.BookId}"),
+            Data: bookRegisteredEvent
         );
         await eventStore.StoreEvents(
-          [bookRegisteredCandidate],
-          [Precondition.IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
-          TestContext.Current.CancellationToken
+            [bookRegisteredEventCandidate],
+            [Precondition.IsSubjectPristinePrecondition(bookRegisteredEventCandidate.Subject)],
+            TestContext.Current.CancellationToken
         );
 
+        await fixture.WaitForProjections();
+
+        var book = await bookRepo.GetById(bookId, TestContext.Current.CancellationToken);
+        book.Should().NotBeNull();
+        book.Author.Should().Be(bookRegisteredEvent.Author);
+        book.Title.Should().Be(bookRegisteredEvent.Title);
+
         var userId = Guid.NewGuid();
-        var bookCheckedOut = new BookCheckedOutEventV1(
-          bookId,
-          userId
+        var bookCheckedOutEvent = new BookCheckedOutEventV1(
+            bookId,
+            userId
         );
-        var bookCheckedOutCandidate = new EventCandidate(
-          Subject: new Subject($"/books/{bookCheckedOut.BookId}"),
-          Data: bookCheckedOut
+        var bookCheckedOutEventCandidate = new EventCandidate(
+            Subject: new Subject($"/books/{bookCheckedOutEvent.BookId}"),
+            Data: bookCheckedOutEvent
         );
         await eventStore.StoreEvents(
-          [bookCheckedOutCandidate],
-          cancellationToken: TestContext.Current.CancellationToken
+            [bookCheckedOutEventCandidate],
+            cancellationToken: TestContext.Current.CancellationToken
         );
 
         await fixture.WaitForProjections();
 
         var userBookHistory = await userBookHistoryRepo.GetById(userId, TestContext.Current.CancellationToken);
         userBookHistory.Should().NotBeNull();
-        userBookHistory.State.Id.Should().Be(userId);
-        userBookHistory.State.CheckedOutBooksCount.Should().Be(1);
-
+        userBookHistory.Id.Should().Be(userId);
+        userBookHistory.CheckedOutBooksCount.Should().Be(1);
 
         var libraryStats = await libraryStatsRepo.GetIfExisting(TestContext.Current.CancellationToken);
-        libraryStats!.State.TotalBooksAvailable.Should().Be(0);
-        libraryStats.State.TotalBooksCheckedOut.Should().Be(1);
+        libraryStats!.TotalBooksAvailable.Should().Be(0);
+        libraryStats.TotalBooksCheckedOut.Should().Be(1);
 
-        var bookReturned = new BookReturnedEventV1(
-          bookId,
-          userId
+        var bookReturnedEvent = new BookReturnedEventV1(
+            bookId,
+            userId
         );
-        var bookReturnedCandidate = new EventCandidate(
-          Subject: new Subject($"/books/{bookReturned.BookId}"),
-          Data: bookReturned
+        var bookReturnedEventCandidate = new EventCandidate(
+            Subject: new Subject($"/books/{bookReturnedEvent.BookId}"),
+            Data: bookReturnedEvent
         );
         await eventStore.StoreEvents(
-          [bookReturnedCandidate],
-          cancellationToken: TestContext.Current.CancellationToken
+            [bookReturnedEventCandidate],
+            cancellationToken: TestContext.Current.CancellationToken
         );
 
         await fixture.WaitForProjections();
 
         userBookHistory = await userBookHistoryRepo.GetById(userId, TestContext.Current.CancellationToken);
 
-        userBookHistory.State.CheckedOutBooksCount.Should().Be(0);
+        userBookHistory.CheckedOutBooksCount.Should().Be(0);
 
         libraryStats = await libraryStatsRepo.GetIfExisting(TestContext.Current.CancellationToken);
-        libraryStats!.State.TotalBooksAvailable.Should().Be(1);
-        libraryStats.State.TotalBooksCheckedOut.Should().Be(0);
+        libraryStats!.TotalBooksAvailable.Should().Be(1);
+        libraryStats.TotalBooksCheckedOut.Should().Be(0);
         libraryStats.EventMetadata.Id.Should().Be(2);
     }
 }
+

@@ -40,3 +40,4 @@ public sealed class PulseOptions
     /// </summary>
     public required bool AutoRegisterEventSchemas { get; set; }
 }
+

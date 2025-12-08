@@ -45,7 +45,7 @@ internal class EventConverter(
                 convertedEvent = convertedEvent with { HashVerified = true };
                 break;
             case EventVerificationPolicy.VerifySignature:
-                @event.VerifySignature(eventVerificationOptionsProvider.Key);
+                @event.VerifySignature(eventVerificationOptionsProvider.Key!);
                 convertedEvent = convertedEvent with { HashVerified = true, SignatureVerified = true };
                 break;
             case EventVerificationPolicy.None:
@@ -55,4 +55,3 @@ internal class EventConverter(
         return convertedEvent;
     }
 }
-

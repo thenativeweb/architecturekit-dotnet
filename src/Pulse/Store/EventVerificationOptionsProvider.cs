@@ -4,7 +4,7 @@ namespace Pulse.Store;
 
 public class EventVerificationOptionsProvider : IEventVerificationOptionsProvider
 {
-    public byte[] Key { get; }
+    public byte[]? Key { get; }
     public EventVerificationPolicy Policy { get; }
 
     public EventVerificationOptionsProvider(

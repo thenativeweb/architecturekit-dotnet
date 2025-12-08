@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Pulse.Defaults;
 
 namespace Pulse.Observing;
 

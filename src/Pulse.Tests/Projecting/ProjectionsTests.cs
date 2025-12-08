@@ -1,7 +1,7 @@
 using EventSourcingDb.Types;
 using FluentAssertions;
+using Pulse.Defaults;
 using Pulse.Store;
-using Pulse.Tests.Repositories;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.Projections;
 using Pulse.Tests.TestSetup;

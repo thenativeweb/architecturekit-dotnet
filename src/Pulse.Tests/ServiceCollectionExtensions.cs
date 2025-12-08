@@ -3,9 +3,9 @@ using System.Text.Json.Serialization;
 using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Pulse.Defaults;
 using Pulse.Observing;
 using Pulse.Projecting;
-using Pulse.Tests.Repositories;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.Projections;
 using Pulse.Utils;
@@ -48,4 +48,3 @@ public static class ServiceCollectionExtensions
             .AddInstanceProjection<LibraryStats, InMemoryInstanceProjectionRepository<LibraryStats>>(lifetime);
     }
 }
-

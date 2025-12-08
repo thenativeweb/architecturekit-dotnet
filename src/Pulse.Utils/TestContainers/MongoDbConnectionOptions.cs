@@ -1,4 +1,4 @@
-﻿namespace Pulse.Utils.TestContainers;
+namespace Pulse.Utils.TestContainers;
 
 public sealed class MongoDbConnectionOptions
 {

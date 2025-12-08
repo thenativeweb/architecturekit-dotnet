@@ -1,4 +1,4 @@
-﻿using DotNet.Testcontainers.Configurations;
+using DotNet.Testcontainers.Configurations;
 using DotNet.Testcontainers.Containers;
 
 namespace Pulse.Utils.TestContainers;

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Observing;
-using Pulse.Utils;
+using Pulse.Utils.TestContainers;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
@@ -18,10 +18,10 @@ public class Fixture : TestBedFixture, IAsyncLifetime
 
     public Fixture(IMessageSink _)
     {
-        _testContainer = EventSourcingDbContainer.FromConfiguration(Configuration!, true);
+        _testContainer = new EventSourcingDbContainer(Configuration!);
     }
 
-    public async ValueTask InitializeAsync() => await _testContainer.Start();
+    public async ValueTask InitializeAsync() => await _testContainer.Start(TestContext.Current.CancellationToken);
 
     public async Task StartObserver(ITestOutputHelper testOutputHelper)
     {
@@ -39,12 +39,7 @@ public class Fixture : TestBedFixture, IAsyncLifetime
         IConfiguration? configuration
     )
     {
-        if (configuration is null)
-        {
-            throw new Exception("Configuration is null.");
-        }
-
-        services.AddServices(configuration, _testContainer, _testId);
+        services.AddServices(configuration!, _testContainer, _testId);
     }
 
     protected override IEnumerable<TestAppSettings> GetTestAppSettings()
@@ -62,4 +57,3 @@ public class Fixture : TestBedFixture, IAsyncLifetime
         }
     }
 }
-

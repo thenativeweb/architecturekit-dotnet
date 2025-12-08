@@ -4,11 +4,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse", "Pulse\Pulse.csproj
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.Tests", "Pulse.Tests\Pulse.Tests.csproj", "{D29EC8F6-46B8-4676-891A-A2FE3D6C4973}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.Examples.RestMediatrEntityFramework", "Pulse.Examples.RestMediatrEntityFramework\Pulse.Examples.RestMediatrEntityFramework.csproj", "{D7B11557-00C0-419A-9993-640B288CD6A8}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.Examples.RestMediatrPostgres", "Pulse.Examples.RestMediatrPostgres\Pulse.Examples.RestMediatrPostgres.csproj", "{D7B11557-00C0-419A-9993-640B288CD6A8}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.Utils", "Pulse.Utils\Pulse.Utils.csproj", "{69ED42CC-B7EB-46D3-AFE9-3570FAA3F289}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.Examples.RestMediatrEntityFramework.Tests", "Pulse.Examples.RestMediatrEntityFramework.Tests\Pulse.Examples.RestMediatrEntityFramework.Tests.csproj", "{24445A0F-87B6-41FB-A195-848958457F9D}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.Examples.RestMediatrPostgres.Tests", "Pulse.Examples.RestMediatrPostgres.Tests\Pulse.Examples.RestMediatrPostgres.Tests.csproj", "{24445A0F-87B6-41FB-A195-848958457F9D}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

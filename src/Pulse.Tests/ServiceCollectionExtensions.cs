@@ -9,6 +9,7 @@ using Pulse.Projecting;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.Projections;
 using Pulse.Utils;
+using Pulse.Utils.TestContainers;
 
 namespace Pulse.Tests;
 

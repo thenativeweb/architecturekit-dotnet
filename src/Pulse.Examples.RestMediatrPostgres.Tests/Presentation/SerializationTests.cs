@@ -1,0 +1,58 @@
+using System.Text;
+using System.Text.Json;
+using FluentAssertions;
+using Pulse.Examples.RestMediatrPostgres.Application.Books.Events;
+using Pulse.Examples.RestMediatrPostgres.Application.Books.Projections;
+using Pulse.Examples.RestMediatrPostgres.Presentation.Books;
+using Pulse.Examples.RestMediatrPostgres.Presentation.Books.Dtos;
+using Pulse.Utils;
+using Xunit;
+
+namespace Pulse.Examples.RestMediatrPostgres.Tests.Presentation;
+
+public class SerializationTests
+{
+    [Fact]
+    public async Task JsonSerializationWorksForBookProjection()
+    {
+        var bookId = Guid.NewGuid();
+        var bookRegisteredEventData = new BookRegisteredEventV1(
+            bookId,
+            "Brave New World",
+            "Aldous Huxley"
+        );
+        var bookRegisteredEvent = new EventDataBuilder()
+            .WithData(bookRegisteredEventData)
+            .Build();
+        var book = new Book().Project(bookRegisteredEvent).ToDto();
+
+        var json = JsonSerializer.Serialize(book);
+
+        using var singleBookJsonStream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+
+        var deserializedBook = (await JsonSerializer.DeserializeAsync<BookDto>(
+            singleBookJsonStream,
+            cancellationToken: TestContext.Current.CancellationToken
+        ))!;
+
+        deserializedBook.Id.Should().Be(bookId);
+        deserializedBook.Author.Should().Be(bookRegisteredEventData.Author);
+        deserializedBook.Title.Should().Be(bookRegisteredEventData.Title);
+
+        var books = new List<BookDto> { book };
+        var jsonArray = JsonSerializer.Serialize(books);
+
+        using var bookArrayJsonStream = new MemoryStream(Encoding.UTF8.GetBytes(jsonArray));
+
+        var deserializedBooks = (await JsonSerializer.DeserializeAsync<IReadOnlyCollection<BookDto>>(
+            bookArrayJsonStream,
+            cancellationToken: TestContext.Current.CancellationToken
+        ))!;
+
+        deserializedBooks.Count.Should().Be(1);
+        deserializedBooks.First().Id.Should().Be(bookId);
+        deserializedBooks.First().Author.Should().Be(bookRegisteredEventData.Author);
+        deserializedBooks.First().Title.Should().Be(bookRegisteredEventData.Title);
+    }
+}
+

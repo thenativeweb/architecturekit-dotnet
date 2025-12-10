@@ -31,7 +31,7 @@ public class DbFixture(
 
     protected override void AddServices(IServiceCollection services, IConfiguration? configuration)
     {
-        services.AddPostgreSql(configuration!, _postgreSqlContainer!.ConfigureOptions);
+        services.AddInfrastructure(configuration!, _postgreSqlContainer!.ConfigureOptions);
         services.AddScoped<ICollectionProjectionDataStore<Book, Guid>, CollectionProjectionRepository<Book, Guid>>();
         services.AddScoped<ICollectionProjectionRepository<Book, Guid>, CollectionProjectionRepository<Book, Guid>>();
     }

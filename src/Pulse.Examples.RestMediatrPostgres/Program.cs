@@ -1,8 +1,9 @@
 using EventSourcingDb.DependencyInjection;
-using MediatR;
 using Pulse;
+using Pulse.Examples.RestMediatrPostgres.Application;
 using Pulse.Examples.RestMediatrPostgres.Application.Books.Projections;
 using Pulse.Examples.RestMediatrPostgres.Infrastructure;
+using Pulse.Examples.RestMediatrPostgres.Presentation;
 using Pulse.Examples.RestMediatrPostgres.Shared;
 using Pulse.Observing;
 using Pulse.Projecting;
@@ -19,12 +20,9 @@ if (builder.Environment.IsDevelopment())
     builder.Services.AddHostedService<DbInitializationService>();
 }
 
-builder.Services.AddControllers();
-
-builder.Services.AddEventSourcingDb(builder.Configuration);
-
 var assembly = typeof(Pulse.Examples.RestMediatrPostgres.Program).Assembly;
 
+builder.Services.AddEventSourcingDb(builder.Configuration);
 builder.Services.AddPulse(
         builder.Configuration,
         [assembly]
@@ -34,10 +32,10 @@ builder.Services.AddPulse(
     .AddCollectionProjection<Book, Guid, CollectionProjectionRepository<Book, Guid>,
         ICollectionProjectionRepository<Book, Guid>>();
 
-builder.Services.AddPostgreSql(builder.Configuration);
 
-builder.Services.AddMediatR(c => c.RegisterServicesFromAssembly(assembly));
-builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
+builder.Services.AddPresentation();
+builder.Services.AddApplication(assembly);
+builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 

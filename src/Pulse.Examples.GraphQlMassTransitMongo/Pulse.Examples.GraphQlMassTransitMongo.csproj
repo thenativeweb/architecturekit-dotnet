@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>Pulse.Examples.GraphQlMassTransitMongo</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="MassTransit"/>
+    </ItemGroup>
+    
+    <ItemGroup>
+        <ProjectReference Include="..\Pulse.Utils\Pulse.Utils.csproj"/>
+        <ProjectReference Include="..\Pulse\Pulse.csproj"/>
+    </ItemGroup>
+
+</Project>

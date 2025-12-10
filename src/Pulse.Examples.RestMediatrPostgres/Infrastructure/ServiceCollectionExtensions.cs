@@ -6,7 +6,7 @@ namespace Pulse.Examples.RestMediatrPostgres.Infrastructure;
 
 public static class ServiceCollectionExtensions
 {
-    public static void AddPostgreSql(
+    public static void AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration,
         Action<PostgreSqlConnectionOptions>? configureOptions = null

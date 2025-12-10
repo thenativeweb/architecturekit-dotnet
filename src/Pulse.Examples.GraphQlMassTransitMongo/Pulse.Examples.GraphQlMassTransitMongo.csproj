@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
     <PropertyGroup>
-        <TargetFrameworks>net9.0;net10.0</TargetFrameworks>
+        <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>Pulse.Examples.GraphQlMassTransitMongo</RootNamespace>
@@ -9,6 +9,7 @@
 
     <ItemGroup>
         <PackageReference Include="MassTransit"/>
+        <PackageReference Include="MongoDB.Driver" />
     </ItemGroup>
     
     <ItemGroup>

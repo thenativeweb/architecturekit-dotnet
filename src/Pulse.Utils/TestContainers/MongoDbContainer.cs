@@ -14,6 +14,8 @@ public class MongoDbContainer : TestContainer<PostgreSqlConnectionOptions>
         Container = new ContainerBuilder()
             .WithImage("mongo:8")
             .WithPortBinding(Port, RandomizeHostPort)
+            .WithEnvironment("MONGO_INITDB_ROOT_USERNAME", "mongodb")
+            .WithEnvironment("MONGO_INITDB_ROOT_PASSWORD", "secret4")
             .WithCleanUp(true)
             .Build();
     }

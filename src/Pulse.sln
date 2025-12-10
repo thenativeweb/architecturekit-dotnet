@@ -12,6 +12,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.Examples.RestMediatrP
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.Examples.GraphQlMassTransitMongo", "Pulse.Examples.GraphQlMassTransitMongo\Pulse.Examples.GraphQlMassTransitMongo.csproj", "{7A8BD4AC-0395-4483-ACDA-10DAB02C122A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulse.Examples.GraphQlMassTransitMongo.Tests", "Pulse.Examples.GraphQlMassTransitMongo.Tests\Pulse.Examples.GraphQlMassTransitMongo.Tests.csproj", "{1CD714F5-4830-4B7B-A67F-A5497CC66808}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -42,5 +44,9 @@ Global
 		{7A8BD4AC-0395-4483-ACDA-10DAB02C122A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{7A8BD4AC-0395-4483-ACDA-10DAB02C122A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{7A8BD4AC-0395-4483-ACDA-10DAB02C122A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1CD714F5-4830-4B7B-A67F-A5497CC66808}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1CD714F5-4830-4B7B-A67F-A5497CC66808}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1CD714F5-4830-4B7B-A67F-A5497CC66808}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1CD714F5-4830-4B7B-A67F-A5497CC66808}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

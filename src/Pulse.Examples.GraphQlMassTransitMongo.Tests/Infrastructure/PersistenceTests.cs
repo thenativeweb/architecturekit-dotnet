@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Pulse.Defaults;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Events;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Projections;

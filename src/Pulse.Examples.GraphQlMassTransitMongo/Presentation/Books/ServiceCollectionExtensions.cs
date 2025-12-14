@@ -1,4 +1,4 @@
-﻿namespace Pulse.Examples.GraphQlMassTransitMongo.Presentation.Books;
+namespace Pulse.Examples.GraphQlMassTransitMongo.Presentation.Books;
 
 public static class ServiceCollectionExtensions
 {

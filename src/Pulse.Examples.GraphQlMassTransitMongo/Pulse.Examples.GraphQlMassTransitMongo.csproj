@@ -8,6 +8,8 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="HotChocolate.AspNetCore" />
+        <PackageReference Include="HotChocolate.AspNetCore.CommandLine" />
         <PackageReference Include="MassTransit"/>
         <PackageReference Include="MongoDB.Driver" />
     </ItemGroup>

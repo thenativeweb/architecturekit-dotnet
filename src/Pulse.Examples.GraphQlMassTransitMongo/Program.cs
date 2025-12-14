@@ -1,11 +1,8 @@
 using EventSourcingDb.DependencyInjection;
-using MassTransit;
 using Pulse;
-using Pulse.Defaults;
-using Pulse.Examples.GraphQlMassTransitMongo;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.CommandHandlers;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Commands;
-using Pulse.Examples.GraphQlMassTransitMongo.Shared;
+using Pulse.Examples.GraphQlMassTransitMongo.Application;
+using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
+using Pulse.Examples.GraphQlMassTransitMongo.Presentation;
 using Pulse.Observing;
 using Pulse.Utils.TestContainers;
 
@@ -30,24 +27,13 @@ builder.Services.AddPulse(
     )
     .WithDefaultCheckpointStore();
 
+builder.Services.AddPresentation(builder.Environment);
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
 
-builder.Services.AddMediator(cfg =>
-{
-    cfg.AddConsumer<RegisterBookCommandHandler>();
-});
+app.MapGraphQL();
 
-builder.Services.AddMassTransit(x =>
-{
-    x.AddConsumer<RegisterBookCommandHandler>();
-    x.AddRequestClient<RegisterBookCommandHandler>();
-
-    x.UsingInMemory((context, cfg) =>
-    {
-        cfg.UseConsumeFilter(typeof(LoggerFilter<>), context);
-    });
-});
-
-app.Run();
+app.RunWithGraphQLCommands(args);
 
 // Not needed from .NET 10 onwards, but we target .NET 9 as well
 namespace Pulse.Examples.GraphQlMassTransitMongo

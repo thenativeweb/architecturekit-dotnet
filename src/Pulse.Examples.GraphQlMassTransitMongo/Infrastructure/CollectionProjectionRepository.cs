@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using MongoDB.Driver;
 using Pulse.Defaults;
 using Pulse.Projecting;
+using KeyNotFoundException = System.Collections.Generic.KeyNotFoundException;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 
@@ -33,6 +34,21 @@ public class CollectionProjectionRepository<T, TId>(
             .Find(filter)
             .Project(projectionExpression)
             .ToEnumerable(cancellationToken: cancellationToken);
+    }
+
+    public async Task<IEnumerable<T>> GetManyById(
+        IEnumerable<TId> ids,
+        CancellationToken cancellationToken
+    )
+    {
+        var documentIds = ids.ToList();
+        var filter = Builders<T>.Filter.In(d => d.Id, documentIds.Select(id => id));
+        var documentsCursor = await _collection.FindAsync(filter, cancellationToken: cancellationToken);
+        var documents = await documentsCursor.ToListAsync(cancellationToken: cancellationToken);
+
+        return documentIds.Count != documents.Count
+            ? throw new KeyNotFoundException("One or more documents have not been found in the database.")
+            : documents;
     }
 
     public async Task<IEnumerable<T>> GetAll(CancellationToken cancellationToken)

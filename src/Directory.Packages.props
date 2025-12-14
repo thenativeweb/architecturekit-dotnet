@@ -5,6 +5,8 @@
   <ItemGroup>
     <PackageVersion Include="FluentAssertions" Version="6.7.0" />
     <PackageVersion Include="EventSourcingDb" Version="1.3.0" />
+    <PackageVersion Include="HotChocolate.AspNetCore" Version="15.1.11" />
+    <PackageVersion Include="HotChocolate.AspNetCore.CommandLine" Version="15.1.11" />
     <PackageVersion Include="MassTransit" Version="8.5.7" />
     <PackageVersion Include="MediatR" Version="13.1.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Http" Version="2.3.0" />

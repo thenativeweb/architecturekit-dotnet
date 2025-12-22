@@ -8,4 +8,3 @@ public record RegisterBookCommand(
 public record RegisterBookCommandResult(
     Guid BookId
 );
-

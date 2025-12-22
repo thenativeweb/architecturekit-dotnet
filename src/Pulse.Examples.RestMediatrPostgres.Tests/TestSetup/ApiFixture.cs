@@ -31,15 +31,12 @@ public class ApiFixture : TestBedFixture, IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    protected override void AddServices(IServiceCollection services, IConfiguration? configuration)
+    protected override void AddServices(IServiceCollection services, IConfiguration configuration)
     {
     }
-
-    protected override IEnumerable<TestAppSettings> GetTestAppSettings() => [];
 
     protected override async ValueTask DisposeAsyncCore()
     {
         await Factory.DisposeAsync();
     }
 }
-

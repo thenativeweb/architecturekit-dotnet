@@ -1,13 +1,14 @@
 using EventSourcingDb.DependencyInjection;
 using Pulse;
 using Pulse.Examples.GraphQlMassTransitMongo.Application;
+using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Projections;
 using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 using Pulse.Examples.GraphQlMassTransitMongo.Presentation;
 using Pulse.Observing;
+using Pulse.Projecting;
 using Pulse.Utils.TestContainers;
 
 var builder = WebApplication.CreateBuilder(args);
-
 
 var app = builder.Build();
 
@@ -25,7 +26,9 @@ builder.Services.AddPulse(
         builder.Configuration,
         [assembly]
     )
-    .WithDefaultCheckpointStore();
+    .WithDefaultCheckpointStore()
+    .AddCollectionProjection<Book, Guid, CollectionProjectionRepository<Book, Guid>,
+        ICollectionProjectionRepository<Book, Guid>>();
 
 builder.Services.AddPresentation(builder.Environment);
 builder.Services.AddApplication();

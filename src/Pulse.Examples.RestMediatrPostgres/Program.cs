@@ -32,7 +32,6 @@ builder.Services.AddPulse(
     .AddCollectionProjection<Book, Guid, CollectionProjectionRepository<Book, Guid>,
         ICollectionProjectionRepository<Book, Guid>>();
 
-
 builder.Services.AddPresentation();
 builder.Services.AddApplication(assembly);
 builder.Services.AddInfrastructure(builder.Configuration);

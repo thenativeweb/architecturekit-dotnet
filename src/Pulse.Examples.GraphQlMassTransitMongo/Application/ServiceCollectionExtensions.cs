@@ -24,7 +24,6 @@ public static class ServiceCollectionExtensions
             x.UsingInMemory((context, cfg) =>
             {
                 cfg.UseConsumeFilter(typeof(LoggerFilter<>), context);
-                cfg.AutoStart = true;
             });
         });
     }

@@ -1,6 +1,6 @@
 ﻿using FluentAssertions;
 using MassTransit;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.CommandHandlers;
+using Microsoft.Extensions.DependencyInjection;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Commands;
 using Pulse.Examples.GraphQlMassTransitMongo.Tests.TestSetup;
 using Xunit;
@@ -16,13 +16,16 @@ public class CommandHandlingTests(
     [Fact]
     public async Task RegisterBookCommandHandling()
     {
-        var client = _fixture.Get<IRequestClient<RegisterBookCommand>>(testOutputHelper);
+        var harness = await _fixture.StartTestHarness(testOutputHelper);
+
+        var client = harness.Provider.GetRequiredService<IRequestClient<RegisterBookCommand>>();
         var command = new RegisterBookCommand(
             "Test Book",
             "Test Author"
         );
         var response = await client.GetResponse<RegisterBookCommandResult>(
-            command, TestContext.Current.CancellationToken
+            command,
+            TestContext.Current.CancellationToken
         );
 
         response.Message.BookId.Should().NotBeEmpty();

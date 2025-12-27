@@ -11,7 +11,7 @@ using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Tests.TestSetup;
 
-public class DbFixture: TestBedFixture
+public class DbFixture : TestBedFixture
 {
     public T Get<T>(ITestOutputHelper testOutputHelper)
         => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}.");

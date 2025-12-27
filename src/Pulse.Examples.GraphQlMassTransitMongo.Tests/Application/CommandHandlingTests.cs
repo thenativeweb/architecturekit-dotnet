@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Commands;

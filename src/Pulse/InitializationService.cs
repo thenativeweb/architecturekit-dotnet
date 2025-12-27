@@ -22,13 +22,23 @@ public class InitializationService(
             var eventSchemaRegistrar = scope.ServiceProvider.GetRequiredService<IEventSchemaRegistrar>();
             var eventStoreObserver = scope.ServiceProvider.GetRequiredService<IEventStoreObserver>();
 
-            await eventStoreObserver.Start(cancellationToken);
             await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken);
+            await eventStoreObserver.Start(cancellationToken);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "An error occured during initialization");
         }
     }
-}
 
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        logger.LogInformation("Stopping Pulse...");
+
+        using var scope = serviceProvider.CreateScope();
+
+        var eventStoreObserver = scope.ServiceProvider.GetRequiredService<IEventStoreObserver>();
+
+        await eventStoreObserver.Stop(cancellationToken);
+    }
+}

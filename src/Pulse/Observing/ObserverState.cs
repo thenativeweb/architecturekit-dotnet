@@ -9,7 +9,7 @@ public record NotStartedYetState : ObserverState;
 
 public record ObservingState : ObserverState;
 
-public record CancelledState : ObserverState;
+public record StoppedState : ObserverState;
 
 // This will never happen with the ESDB as the connection is kept alive indefinitely
 public record CompletedState : ObserverState;

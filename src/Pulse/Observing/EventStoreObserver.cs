@@ -22,6 +22,8 @@ public class EventStoreObserver(
     public Task Completion => _taskCompletionSource?.Task ??
                               throw new InvalidOperationException("Observer has not been started yet.");
 
+    private readonly CancellationTokenSource _cancellationTokenSource = new();
+
     public async Task Start(CancellationToken cancellationToken)
     {
         if (_states.Last() is ObservingState)
@@ -60,23 +62,22 @@ public class EventStoreObserver(
                     var bound = new Bound(lastEventId, BoundType.Inclusive);
                     var subject = new Subject("/");
 
-                    logger.LogDebug("Observing from event id: {EventId} on {subject}", lastEventId, subject);
+                    logger.LogDebug("Observing from event id {EventId} on {subject}.", lastEventId, subject);
 
                     var events = eventStore.ObserveEvents(
                         subject,
                         new ObserveEventsOptions(true, bound),
-                        cancellationToken
+                        _cancellationTokenSource.Token
                     );
                     await foreach (var @event in events)
                     {
-                        logger.LogDebug("Processing event {EventId}", @event.Id);
-                        await ProcessEvent(@event, cancellationToken);
+                        logger.LogDebug("Processing event {EventId}.", @event.Id);
+                        await ProcessEvent(@event, _cancellationTokenSource.Token);
                     }
 
-                    if (cancellationToken.IsCancellationRequested)
+                    if (_cancellationTokenSource.IsCancellationRequested)
                     {
                         _taskCompletionSource.TrySetCanceled(cancellationToken);
-                        _states.Add(new CancelledState());
                     }
                     else
                     {
@@ -84,9 +85,14 @@ public class EventStoreObserver(
                         _states.Add(new CompletedState());
                     }
                 }
-                catch (Exception ex) when (ex is not TaskCanceledException)
+                catch (TaskCanceledException)
                 {
-                    logger.LogError("Error while processing events: {Message}", ex.Message);
+                    logger.LogDebug("Processing events was stopped.");
+                    _states.Add(new StoppedState());
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError("Error while processing events: {Message}.", ex.Message);
                     _taskCompletionSource.TrySetException(ex);
                     _states.Add(new FailedState(ex));
                 }
@@ -140,5 +146,18 @@ public class EventStoreObserver(
 
         return genericEvent;
     }
-}
 
+    public async Task Stop(CancellationToken cancellationToken)
+    {
+        if (_states.Last() is not ObservingState)
+        {
+            return;
+        }
+
+        logger.LogDebug("Stopping event observation");
+
+        await _cancellationTokenSource.CancelAsync();
+
+        await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+    }
+}

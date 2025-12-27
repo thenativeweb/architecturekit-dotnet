@@ -11,7 +11,7 @@ namespace Pulse.Tests.TestSetup;
 
 public class Fixture : TestBedFixture
 {
-    private EventSourcingDbContainer _testContainer;
+    private EventSourcingDbContainer? _testContainer;
     private IEventStoreObserver? _observer;
     private readonly string _testId = Guid.NewGuid().ToString();
     private readonly CancellationTokenSource _cancellationTokenSource = new();
@@ -45,7 +45,10 @@ public class Fixture : TestBedFixture
 
     protected override async ValueTask DisposeAsyncCore()
     {
-        await _testContainer.DisposeAsync();
+        if (_testContainer is not null)
+        {
+            await _testContainer.DisposeAsync();
+        }
 
         if (_observer is not null)
         {

@@ -1,13 +1,16 @@
+using System.Text;
 using DotNet.Testcontainers.Builders;
-using DotNet.Testcontainers.Containers;
 using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
+using NSec.Cryptography;
 
 namespace Pulse.Utils.TestContainers;
 
 public class EventSourcingDbContainer : TestContainer<EventSourcingDbOptions>
 {
     private readonly string _apiToken;
+    private const string PrivateKeyFileName = "private-key.pem";
+    private const string PublicKeyFileName = "public-key.pem";
 
     public EventSourcingDbContainer(
         IConfiguration configuration
@@ -16,10 +19,12 @@ public class EventSourcingDbContainer : TestContainer<EventSourcingDbOptions>
         _apiToken = Options.ApiToken;
         Port = (ushort)Options.BaseUrl.Port;
 
+        CreateKeyPairIfNotExists();
+
         Container = new ContainerBuilder()
             .WithImage("thenativeweb/eventsourcingdb:1.2.0")
             .WithPortBinding(Port, RandomizeHostPort)
-            .WithResourceMapping("private-key.pem", "/")
+            .WithResourceMapping(PrivateKeyFileName, "/")
             .WithCommand(
                 "run",
                 $"--api-token={_apiToken}",
@@ -28,7 +33,7 @@ public class EventSourcingDbContainer : TestContainer<EventSourcingDbOptions>
                 "--http-enabled",
                 "--https-enabled=false",
                 "--with-ui",
-                "--signing-key-file=/private-key.pem"
+                $"--signing-key-file=/{PrivateKeyFileName}"
             )
             .WithWaitStrategy(
                 Wait.ForUnixContainer()
@@ -39,6 +44,36 @@ public class EventSourcingDbContainer : TestContainer<EventSourcingDbOptions>
             )
             .WithCleanUp(true)
             .Build();
+    }
+
+    private static readonly Lock @lock = new();
+
+    private static void CreateKeyPairIfNotExists()
+    {
+        lock (@lock)
+        {
+            if (Directory.Exists($"./{PrivateKeyFileName}") && Directory.Exists($"./{PublicKeyFileName}"))
+            {
+                return;
+            }
+
+            var key = Key.Create(
+                SignatureAlgorithm.Ed25519,
+                new KeyCreationParameters { ExportPolicy = KeyExportPolicies.AllowPlaintextExport }
+            );
+
+            new List<(KeyBlobFormat, string)>
+            {
+                (KeyBlobFormat.PkixPrivateKeyText, PrivateKeyFileName),
+                (KeyBlobFormat.PkixPublicKeyText, PublicKeyFileName)
+            }.ForEach(keyPart =>
+                {
+                    var keyBlog = key.Export(keyPart.Item1);
+                    var keyString = Encoding.UTF8.GetString(keyBlog);
+                    File.WriteAllText($"./{keyPart.Item2}", keyString);
+                }
+            );
+        }
     }
 
     public Action<EventSourcingDbOptions> ConfigureOptions =>

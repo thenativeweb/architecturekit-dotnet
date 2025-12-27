@@ -9,21 +9,17 @@
     <ItemGroup>
         <PackageReference Include="EventSourcingDb"/>
         <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions"/>
+        <PackageReference Include="NSec.Cryptography" />
         <PackageReference Include="Testcontainers"/>
         <PackageReference Include="xunit.v3.extensibility.core"/>
     </ItemGroup>
 
     <ItemGroup>
-        <Content Include="private-key.pem">
-            <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-        </Content>
-        <Content Include="public-key.pem">
-            <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-        </Content>
+        <ProjectReference Include="..\Pulse\Pulse.csproj"/>
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Pulse\Pulse.csproj"/>
+      <Folder Include="obj\" />
     </ItemGroup>
 
 </Project>

@@ -9,19 +9,12 @@ using Xunit.Sdk;
 
 namespace Pulse.Tests.TestSetup;
 
-public class Fixture : TestBedFixture, IAsyncLifetime
+public class Fixture : TestBedFixture
 {
-    private readonly EventSourcingDbContainer _testContainer;
+    private EventSourcingDbContainer _testContainer;
     private IEventStoreObserver? _observer;
     private readonly string _testId = Guid.NewGuid().ToString();
     private readonly CancellationTokenSource _cancellationTokenSource = new();
-
-    public Fixture(IMessageSink _)
-    {
-        _testContainer = new EventSourcingDbContainer(Configuration!);
-    }
-
-    public async ValueTask InitializeAsync() => await _testContainer.Start(TestContext.Current.CancellationToken);
 
     public async Task StartObserver(ITestOutputHelper testOutputHelper)
     {
@@ -36,10 +29,13 @@ public class Fixture : TestBedFixture, IAsyncLifetime
 
     protected override void AddServices(
         IServiceCollection services,
-        IConfiguration? configuration
+        IConfiguration configuration
     )
     {
-        services.AddServices(configuration!, _testContainer, _testId);
+        _testContainer = new EventSourcingDbContainer(configuration);
+        _testContainer.Start(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+
+        services.AddServices(configuration, _testContainer, _testId);
     }
 
     protected override IEnumerable<TestAppSettings> GetTestAppSettings()

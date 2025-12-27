@@ -16,6 +16,9 @@ __generated__
 
 wwwroot
 
+public-key.pem
+private-key.pem
+
 *.bkp
 *.dtmp
 

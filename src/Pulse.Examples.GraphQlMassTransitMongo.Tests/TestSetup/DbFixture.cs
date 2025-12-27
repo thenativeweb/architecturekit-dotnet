@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Pulse.Defaults;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Projections;
 using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 using Pulse.Projecting;

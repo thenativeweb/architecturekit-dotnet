@@ -1,8 +1,8 @@
 using EventSourcingDb.Types;
 using MediatR;
 using Pulse.Examples.RestMediatrPostgres.Application.Books.Commands;
+using Pulse.Examples.RestMediatrPostgres.Application.Books.Events;
 using Pulse.Store;
-using BookRegisteredEventV1 = Pulse.Examples.RestMediatrPostgres.Application.Books.Events.BookRegisteredEventV1;
 
 namespace Pulse.Examples.RestMediatrPostgres.Application.Books.CommandHandlers;
 

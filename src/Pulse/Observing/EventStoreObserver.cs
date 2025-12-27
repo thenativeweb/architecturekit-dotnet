@@ -58,15 +58,18 @@ public class EventStoreObserver(
                 {
                     var lastEventId = lastCheckpoint.EventId.ToString(CultureInfo.InvariantCulture);
                     var bound = new Bound(lastEventId, BoundType.Inclusive);
+                    var subject = new Subject("/");
+
+                    logger.LogDebug("Observing from event id: {EventId} on {subject}", lastEventId, subject);
 
                     var events = eventStore.ObserveEvents(
-                        new Subject("/"),
+                        subject,
                         new ObserveEventsOptions(true, bound),
                         cancellationToken
                     );
                     await foreach (var @event in events)
                     {
-                        logger.LogTrace("Processing event {EventId}", @event.Id);
+                        logger.LogDebug("Processing event {EventId}", @event.Id);
                         await ProcessEvent(@event, cancellationToken);
                     }
 

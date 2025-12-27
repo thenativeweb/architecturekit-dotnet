@@ -13,6 +13,8 @@ public class InitializationService(
 {
     protected override async Task ExecuteAsync(CancellationToken cancellationToken)
     {
+        logger.LogInformation("Initializing Pulse...");
+
         try
         {
             using var scope = serviceProvider.CreateScope();

@@ -1,0 +1,14 @@
+@baseUrl = http://localhost:3001
+
+POST {{baseUrl}}/api/v1/observe-events
+authorization: Bearer secret1
+Content-Type: application/json
+
+{
+  "subject": "/example",
+  "options": {
+    "recursive": true
+  }
+}
+
+###

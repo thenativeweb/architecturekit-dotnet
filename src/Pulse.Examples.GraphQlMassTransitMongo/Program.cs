@@ -10,11 +10,10 @@ using Pulse.Utils.TestContainers;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var app = builder.Build();
-
-if (app.Environment.IsDevelopment())
+if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddSingleton<ITestContainer>(new EventSourcingDbContainer(builder.Configuration));
+    builder.Services.AddSingleton<ITestContainer>(new MongoDbContainer(builder.Configuration));
     builder.Services.AddHostedService<TestContainerService>();
 }
 
@@ -33,6 +32,8 @@ builder.Services.AddPulse(
 builder.Services.AddPresentation(builder.Environment);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+var app = builder.Build();
 
 app.MapGraphQL();
 

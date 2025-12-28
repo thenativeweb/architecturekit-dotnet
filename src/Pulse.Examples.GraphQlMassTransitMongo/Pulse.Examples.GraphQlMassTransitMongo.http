@@ -1,6 +1,19 @@
-@Pulse.Examples.GraphQlMassTransitMongo_HostAddress = http://localhost:5003
+@baseUrl = http://localhost:5003
 
-GET {{Pulse.Examples.GraphQlMassTransitMongo_HostAddress}}/weatherforecast/
+POST {{baseUrl}}/graphql
+Content-Type: application/json
 Accept: application/json
 
+{
+    "query": "mutation { registerBook(input: { author: \"Foo\", title: \"Bar\" }) }"
+}
+
 ###
+
+POST {{baseUrl}}/graphql
+Content-Type: application/json
+Accept: application/json
+
+{
+    "query": "{ getBooks { id, author, title } }"
+}

@@ -1,7 +1,4 @@
 using MassTransit;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.CommandHandlers;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Commands;
-using Pulse.Examples.GraphQlMassTransitMongo.Shared;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Application;
 
@@ -11,20 +8,6 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services
     )
     {
-        services.AddMediator(cfg =>
-        {
-            cfg.AddConsumer<RegisterBookCommandHandler>();
-        });
-
-        services.AddMassTransit(x =>
-        {
-            x.AddConsumer<RegisterBookCommandHandler>();
-            x.AddRequestClient<RegisterBookCommand>();
-
-            x.UsingInMemory((context, cfg) =>
-            {
-                cfg.UseConsumeFilter(typeof(LoggerFilter<>), context);
-            });
-        });
+        services.AddMassTransit(c => { c.AddPresentation(); });
     }
 }

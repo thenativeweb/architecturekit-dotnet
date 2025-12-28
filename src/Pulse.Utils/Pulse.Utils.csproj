@@ -18,9 +18,5 @@
         <ProjectReference Include="..\Pulse\Pulse.csproj"/>
     </ItemGroup>
 
-    <ItemGroup>
-      <Folder Include="obj\" />
-    </ItemGroup>
-
 </Project>
 

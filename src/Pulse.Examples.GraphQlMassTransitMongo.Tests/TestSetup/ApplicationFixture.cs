@@ -4,8 +4,7 @@ using MassTransit.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Defaults;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.CommandHandlers;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Commands;
+using Pulse.Examples.GraphQlMassTransitMongo.Application;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Projections;
 using Pulse.Observing;
 using Pulse.Projecting;
@@ -45,22 +44,7 @@ public class ApplicationFixture : TestBedFixture
         var eventSourcingDbContainer = new EventSourcingDbContainer(configuration);
         eventSourcingDbContainer.Start(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
 
-        services.AddMassTransitTestHarness(x =>
-            {
-                x.AddConsumer<RegisterBookCommandHandler>();
-                x.AddRequestClient<RegisterBookCommand>();
-
-                x.AddDelayedMessageScheduler();
-
-                x.UsingInMemory((context, cfg) =>
-                    {
-                        cfg.UseDelayedMessageScheduler();
-
-                        cfg.ConfigureEndpoints(context);
-                    }
-                );
-            }
-        );
+        services.AddMassTransitTestHarness(c => { c.AddPresentation(); });
         services.AddEventSourcingDb(configuration, eventSourcingDbContainer.ConfigureOptions);
         services.AddPulse(
                 configuration,

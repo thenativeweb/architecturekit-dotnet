@@ -1,5 +1,5 @@
-using Pulse.Defaults;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Presentation.Books;
 

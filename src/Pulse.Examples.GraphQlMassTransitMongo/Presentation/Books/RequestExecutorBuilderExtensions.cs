@@ -10,6 +10,8 @@ public static class RequestExecutorBuilderExtensions
     {
         return builder
             .AddTypeExtension<BookModuleQueryType>()
-            .AddType<BookType>();
+            .AddTypeExtension<BookModuleMutationType>()
+            .AddType<BookType>()
+            .AddType<RegisterBookCommandType>();
     }
 }

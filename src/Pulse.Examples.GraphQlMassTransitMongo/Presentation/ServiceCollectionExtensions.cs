@@ -14,6 +14,8 @@ public static class ServiceCollectionExtensions
         services
             .AddGraphQLServer()
             .AddGlobalObjectIdentification()
+            .AddQueryType<Query>()
+            .AddMutationType<Mutation>()
             .AddBookModule()
             .ModifyRequestOptions(o => o.IncludeExceptionDetails = environment.IsDevelopment());
 

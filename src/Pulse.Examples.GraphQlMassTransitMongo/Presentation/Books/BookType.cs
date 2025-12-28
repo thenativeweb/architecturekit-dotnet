@@ -14,5 +14,8 @@ public class BookType : ObjectType<Book>
             .ResolveNode((context, id) =>
                 context.Service<BookDataLoader>().LoadAsync(id, context.RequestAborted)
             );
+
+        descriptor.Field(b => b.Author);
+        descriptor.Field(b => b.Title);
     }
 }

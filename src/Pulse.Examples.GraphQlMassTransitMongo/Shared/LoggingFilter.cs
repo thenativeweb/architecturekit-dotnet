@@ -16,7 +16,7 @@ public class LoggerFilter<T>(
     {
         var requestName = context.Message.GetType().Name;
 
-        logger.LogDebug($"Start handling {requestName}");
+        logger.LogDebug("Start handling {requestName}", requestName);
 
         var stopwatch = new Stopwatch();
 
@@ -24,6 +24,6 @@ public class LoggerFilter<T>(
 
         stopwatch.Stop();
 
-        logger.LogInformation($"Finished handling {requestName} in {stopwatch.ElapsedMilliseconds} ms");
+        logger.LogInformation("Finished handling {requestName} in {ms} ms", requestName, stopwatch.ElapsedMilliseconds);
     }
 }

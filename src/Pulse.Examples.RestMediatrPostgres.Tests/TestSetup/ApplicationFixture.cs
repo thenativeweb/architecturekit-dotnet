@@ -38,7 +38,7 @@ public class ApplicationFixture : TestBedFixture
 
     protected override IEnumerable<TestAppSettings> GetTestAppSettings()
     {
-        yield return new TestAppSettings { Filename = "appsettings.json", IsOptional = false };
+        yield return new TestAppSettings { Filename = "appsettings.Tests.json", IsOptional = false };
     }
 
     protected override ValueTask DisposeAsyncCore() => ValueTask.CompletedTask;

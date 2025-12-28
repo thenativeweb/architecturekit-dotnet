@@ -62,13 +62,14 @@ public class EventStoreObserver(
                     var bound = new Bound(lastEventId, BoundType.Inclusive);
                     var subject = new Subject("/");
 
-                    logger.LogDebug("Observing from event id {EventId} on {subject}.", lastEventId, subject);
-
                     var events = eventStore.ObserveEvents(
                         subject,
                         new ObserveEventsOptions(true, bound),
                         _cancellationTokenSource.Token
                     );
+
+                    logger.LogDebug("Observing from event id {EventId} on {subject}.", lastEventId, subject);
+
                     await foreach (var @event in events)
                     {
                         logger.LogDebug("Processing event {EventId}.", @event.Id);
@@ -84,6 +85,8 @@ public class EventStoreObserver(
                         _taskCompletionSource.TrySetResult(null);
                         _states.Add(new CompletedState());
                     }
+
+                    logger.LogDebug("Observation completed.");
                 }
                 catch (TaskCanceledException)
                 {

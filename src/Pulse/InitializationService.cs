@@ -6,39 +6,44 @@ using Pulse.Store;
 
 namespace Pulse;
 
-public class InitializationService(
-    ILogger<InitializationService> logger,
-    IServiceProvider serviceProvider
-) : BackgroundService
+public class InitializationService : BackgroundService
 {
+    private readonly ILogger<InitializationService> _logger;
+    private readonly IEventStoreObserver _eventStoreObserver;
+    private readonly IEventSchemaRegistrar _eventSchemaRegistrar;
+
+    public InitializationService(
+        ILogger<InitializationService> logger,
+        IServiceProvider serviceProvider
+    )
+    {
+        _logger = logger;
+
+        using var scope = serviceProvider.CreateScope();
+
+        _eventStoreObserver = scope.ServiceProvider.GetRequiredService<IEventStoreObserver>();
+        _eventSchemaRegistrar = scope.ServiceProvider.GetRequiredService<IEventSchemaRegistrar>();
+    }
+
     protected override async Task ExecuteAsync(CancellationToken cancellationToken)
     {
-        logger.LogInformation("Initializing Pulse...");
+        _logger.LogInformation("Initializing Pulse...");
 
         try
         {
-            using var scope = serviceProvider.CreateScope();
-
-            var eventSchemaRegistrar = scope.ServiceProvider.GetRequiredService<IEventSchemaRegistrar>();
-            var eventStoreObserver = scope.ServiceProvider.GetRequiredService<IEventStoreObserver>();
-
-            await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken);
-            await eventStoreObserver.Start(cancellationToken);
+            await _eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken);
+            await _eventStoreObserver.Start(cancellationToken);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "An error occured during initialization");
+            _logger.LogError(ex, "An error occured during initialization");
         }
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        logger.LogInformation("Stopping Pulse...");
+        _logger.LogInformation("Stopping Pulse...");
 
-        using var scope = serviceProvider.CreateScope();
-
-        var eventStoreObserver = scope.ServiceProvider.GetRequiredService<IEventStoreObserver>();
-
-        await eventStoreObserver.Stop(cancellationToken);
+        await _eventStoreObserver.Stop(cancellationToken);
     }
 }

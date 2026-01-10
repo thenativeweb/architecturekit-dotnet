@@ -1,4 +1,4 @@
-﻿using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Commands;
+using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Commands;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Presentation.Books;
 

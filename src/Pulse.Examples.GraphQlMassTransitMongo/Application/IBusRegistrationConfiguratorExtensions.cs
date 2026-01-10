@@ -1,8 +1,7 @@
-﻿using MassTransit;
+using MassTransit;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.CommandHandlers;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Commands;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.EventHandlers;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Events;
 using Pulse.Examples.GraphQlMassTransitMongo.Shared;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Application;

@@ -3,8 +3,8 @@
   "documents": "**/*.graphql",
   "extensions": {
     "strawberryShake": {
-      "name": "ApiClient",
-      "namespace": "Pulse.Examples.GraphQlMassTransitMongo.Tests.TestClient",
+      "name": "GraphQlClient",
+      "namespace": "Pulse.Examples.GraphQlMassTransitMongo.Tests",
       "url": "http://localhost:3001/graphql/",
       "dependencyInjection": true,
       "records": {

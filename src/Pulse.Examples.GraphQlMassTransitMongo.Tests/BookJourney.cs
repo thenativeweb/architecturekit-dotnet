@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Pulse.Examples.GraphQlMassTransitMongo.Tests.TestClient;
 using Pulse.Examples.GraphQlMassTransitMongo.Tests.TestSetup;
 using Pulse.Utils;
 using StrawberryShake;
@@ -14,7 +13,7 @@ public class BookJourney(
     ApiFixture fixture
 ) : TestBed<ApiFixture>(testOutputHelper, fixture)
 {
-    private readonly IApiClient _client = fixture.Get<IApiClient>(testOutputHelper);
+    private readonly IGraphQlClient _client = fixture.Get<IGraphQlClient>(testOutputHelper);
 
     [Fact, TestSequence(1)]
     public async Task NoBooksAvailableInitially()

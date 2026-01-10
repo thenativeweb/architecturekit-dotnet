@@ -10,8 +10,6 @@ tmp
 .DS_Store
 AppData
 
-*.graphql
-
 __generated__
 
 wwwroot

@@ -36,7 +36,7 @@ public class ApiFixture : TestBedFixture, IAsyncLifetime
     protected override void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IHttpClientFactory>(_ => new WebApplicationHttpClientFactory<Program>(Factory));
-        services.AddApiClient();
+        services.AddGraphQlClient();
     }
 
     protected override async ValueTask DisposeAsyncCore()

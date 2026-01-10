@@ -36,9 +36,7 @@ public class ApiFixture : TestBedFixture, IAsyncLifetime
     protected override void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IHttpClientFactory>(_ => new WebApplicationHttpClientFactory<Program>(Factory));
-        services
-            .AddApiClient()
-            .ConfigureHttpClient(client => client.BaseAddress = new Uri(client.BaseAddress!, "graphql"));
+        services.AddApiClient();
     }
 
     protected override async ValueTask DisposeAsyncCore()
@@ -51,5 +49,11 @@ public class WebApplicationHttpClientFactory<T>(
     WebApplicationFactory<T> appFactory
 ) : IHttpClientFactory where T : class
 {
-    public HttpClient CreateClient(string name) => appFactory.CreateClient();
+    public HttpClient CreateClient(string name)
+    {
+        var client = appFactory.CreateClient();
+        client.BaseAddress = new Uri(client.BaseAddress!, "graphql");
+
+        return client;
+    }
 }

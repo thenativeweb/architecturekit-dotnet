@@ -22,6 +22,6 @@ public class BookJourney(
         var result = await _client.GetBooks.ExecuteAsync(TestContext.Current.CancellationToken);
         result.EnsureNoErrors();
 
-        result.Data.GetBooks.Should().BeEmpty();
+        result.Data!.GetBooks.Should().BeEmpty();
     }
 }

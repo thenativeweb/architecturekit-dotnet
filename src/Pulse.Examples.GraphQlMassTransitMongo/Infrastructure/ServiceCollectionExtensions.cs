@@ -28,6 +28,32 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(database);
         services.AddSingleton<CollectionNames>();
 
-        BsonSerializer.RegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
+        MongoSetup.Run();
     }
 }
+
+public static class MongoSetup
+{
+    // This workaround is necessary for integration tests where the app runs
+    // multiple times within the same process. If we'd register the serializers
+    // twice, an exception is thrown by MongoDB.
+    private static bool _hasMongoSetupRun;
+
+    private static readonly Lock Lock = new();
+
+    public static void Run()
+    {
+        lock (Lock)
+        {
+            if (_hasMongoSetupRun)
+            {
+                return;
+            }
+
+            BsonSerializer.RegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
+
+            _hasMongoSetupRun = true;
+        }
+    }
+}
+

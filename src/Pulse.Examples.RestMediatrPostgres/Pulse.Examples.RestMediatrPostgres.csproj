@@ -18,4 +18,9 @@
         <ProjectReference Include="..\Pulse\Pulse.csproj"/>
     </ItemGroup>
 
+    <ItemGroup>
+      <Folder Include="Domain\ReadModel\" />
+      <Folder Include="Domain\WriteModel\" />
+    </ItemGroup>
+
 </Project>

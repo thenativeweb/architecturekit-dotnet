@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections;
 using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 using Pulse.Projecting;
 using Pulse.Utils.TestContainers;

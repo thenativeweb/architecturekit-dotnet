@@ -1,7 +1,7 @@
 using FluentAssertions;
 using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Commands;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Commands;
 using Pulse.Examples.GraphQlMassTransitMongo.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;

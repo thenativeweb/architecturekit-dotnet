@@ -1,9 +1,9 @@
 using EventSourcingDb.DependencyInjection;
 using Pulse;
-using Pulse.Examples.GraphQlMassTransitMongo.Application;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Api;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections;
 using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
-using Pulse.Examples.GraphQlMassTransitMongo.Presentation;
 using Pulse.Examples.GraphQlMassTransitMongo.Shared;
 using Pulse.Observing;
 using Pulse.Projecting;

@@ -1,6 +1,6 @@
 using FluentAssertions;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Events;
-using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Events;
 using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 using Pulse.Examples.GraphQlMassTransitMongo.Tests.TestSetup;
 using Pulse.Projecting;

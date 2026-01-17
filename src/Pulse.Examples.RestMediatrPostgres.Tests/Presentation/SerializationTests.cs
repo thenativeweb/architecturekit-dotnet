@@ -1,10 +1,10 @@
 using System.Text;
 using System.Text.Json;
 using FluentAssertions;
-using Pulse.Examples.RestMediatrPostgres.Application.Books.Events;
-using Pulse.Examples.RestMediatrPostgres.Application.Books.Projections;
-using Pulse.Examples.RestMediatrPostgres.Presentation.Books;
-using Pulse.Examples.RestMediatrPostgres.Presentation.Books.Dtos;
+using Pulse.Examples.RestMediatrPostgres.Api.Books;
+using Pulse.Examples.RestMediatrPostgres.Api.Books.Dtos;
+using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
+using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
 using Pulse.Utils;
 using Xunit;
 

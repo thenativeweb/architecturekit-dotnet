@@ -1,6 +1,6 @@
 using FluentAssertions;
 using MediatR;
-using Pulse.Examples.RestMediatrPostgres.Application.Books.Commands;
+using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Commands;
 using Pulse.Examples.RestMediatrPostgres.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;

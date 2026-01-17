@@ -1,6 +1,6 @@
 using FluentAssertions;
-using Pulse.Examples.RestMediatrPostgres.Application.Books.Events;
-using Pulse.Examples.RestMediatrPostgres.Application.Books.Projections;
+using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
+using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
 using Pulse.Examples.RestMediatrPostgres.Infrastructure;
 using Pulse.Examples.RestMediatrPostgres.Tests.TestSetup;
 using Pulse.Projecting;

@@ -1,9 +1,9 @@
 using EventSourcingDb.DependencyInjection;
 using Pulse;
-using Pulse.Examples.RestMediatrPostgres.Application;
-using Pulse.Examples.RestMediatrPostgres.Application.Books.Projections;
+using Pulse.Examples.RestMediatrPostgres.Api;
+using Pulse.Examples.RestMediatrPostgres.Domain;
+using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
 using Pulse.Examples.RestMediatrPostgres.Infrastructure;
-using Pulse.Examples.RestMediatrPostgres.Presentation;
 using Pulse.Examples.RestMediatrPostgres.Shared;
 using Pulse.Observing;
 using Pulse.Projecting;

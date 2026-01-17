@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Pulse.Examples.RestMediatrPostgres.Application.Books.Projections;
+using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
 using Pulse.Examples.RestMediatrPostgres.Infrastructure;
 using Pulse.Projecting;
 using Pulse.Utils.TestContainers;

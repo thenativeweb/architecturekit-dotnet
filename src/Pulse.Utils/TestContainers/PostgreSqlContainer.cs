@@ -16,7 +16,7 @@ public class PostgreSqlContainer : TestContainer<PostgreSqlConnectionOptions>
             .WithPortBinding(Port, RandomizeHostPort)
             .WithEnvironment("POSTGRES_USER", "user")
             .WithEnvironment("POSTGRES_PASSWORD", "secret3")
-            .WithWaitStrategy(Wait.ForUnixContainer().AddCustomWaitStrategy(new WaitUntilSecondsElapsed(2000)))
+            .WithWaitStrategy(Wait.ForUnixContainer().AddCustomWaitStrategy(new WaitUntilSecondsElapsed(3000)))
             .WithCleanUp(true)
             .Build();
     }

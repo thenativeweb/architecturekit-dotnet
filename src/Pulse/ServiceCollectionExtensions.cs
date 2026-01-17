@@ -50,7 +50,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEventSchemaRegistrar, EventSchemaRegistrar>();
         services.AddScoped<IEventConverter, EventConverter>();
         services.AddScoped<IEventTypeConverter, EventTypeConverter>();
-        services.AddTransient(typeof(IReplayService<>), typeof(ReplayService<>));
 
         services.AddSingleton<IEventStoreObserver, EventStoreObserver>();
         services.AddHostedService<InitializationService>();

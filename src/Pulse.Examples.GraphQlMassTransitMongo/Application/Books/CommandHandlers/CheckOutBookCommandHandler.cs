@@ -3,14 +3,12 @@ using MassTransit;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Commands;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Events;
 using Pulse.Examples.GraphQlMassTransitMongo.Application.Books.Models;
-using Pulse.Replaying;
 using Pulse.Store;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Application.Books.CommandHandlers;
 
 public class CheckOutBookCommandHandler(
-    IEventStore eventStore,
-    IReplayService<Book> replayService
+    IEventStore eventStore
 ) : IConsumer<CheckOutBookCommand>
 {
     public async Task Consume(ConsumeContext<CheckOutBookCommand> context)
@@ -18,7 +16,7 @@ public class CheckOutBookCommandHandler(
         var command = context.Message;
 
         var subject = new Subject($"/books/{command.BookId}");
-        var book = await replayService.GetCurrentState(subject, context.CancellationToken);
+        var book = await eventStore.GetCurrentState<Book>(subject, context.CancellationToken);
 
         switch (book.State)
         {

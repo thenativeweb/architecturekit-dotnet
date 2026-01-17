@@ -1,16 +1,15 @@
 using EventSourcingDb.Types;
+using MediatR;
 using Pulse.Examples.RestMediatrPostgres.Application.Books.Commands;
 using Pulse.Examples.RestMediatrPostgres.Application.Books.Events;
 using Pulse.Examples.RestMediatrPostgres.Application.Books.Models;
-using Pulse.Replaying;
 using Pulse.Store;
 
 namespace Pulse.Examples.RestMediatrPostgres.Application.Books.CommandHandlers;
 
 public class CheckOutBookCommandHandler(
-    IEventStore eventStore,
-    IReplayService<Book> replayService
-)
+    IEventStore eventStore
+) : IRequestHandler<CheckOutBookCommand>
 {
     public async Task Handle(
         CheckOutBookCommand command,
@@ -18,7 +17,7 @@ public class CheckOutBookCommandHandler(
     )
     {
         var subject = new Subject($"/books/{command.BookId}");
-        var book = await replayService.GetCurrentState(subject, cancellationToken);
+        var book = await eventStore.GetCurrentState<Book>(subject, cancellationToken);
 
         switch (book.State)
         {
@@ -46,4 +45,3 @@ public class CheckOutBookCommandHandler(
         );
     }
 }
-

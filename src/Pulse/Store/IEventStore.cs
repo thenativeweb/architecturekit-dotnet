@@ -1,5 +1,7 @@
 using System.Text.Json;
 using EventSourcingDb.Types;
+using Pulse.Annotations;
+using Pulse.Replaying;
 
 namespace Pulse.Store;
 
@@ -51,5 +53,14 @@ public interface IEventStore
         string type,
         CancellationToken token = default
     );
-}
 
+    public Task<AuditTrailCollection<T>> GetAuditTrail<T>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where T : IReplayable<T>, new();
+
+    public Task<T> GetCurrentState<T>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where T : IReplayable<T>, new();
+}

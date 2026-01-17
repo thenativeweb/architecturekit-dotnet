@@ -3,6 +3,8 @@ using System.Text.Json;
 using EventSourcingDb;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.Options;
+using Pulse.Annotations;
+using Pulse.Replaying;
 
 namespace Pulse.Store;
 
@@ -152,5 +154,32 @@ public class EventStore(
 
         return eventTypeConverter.Convert(eventType);
     }
-}
 
+    public async Task<AuditTrailCollection<T>> GetAuditTrail<T>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where T : IReplayable<T>, new()
+    {
+        var events = GetEvents(
+            subject,
+            new ReadEventsOptions(true),
+            cancellationToken
+        );
+
+        var replay = await Replay<T>.New().ApplyEventStream(events);
+
+        return replay.GetAuditTrail();
+    }
+
+    public Task<T> GetCurrentState<T>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where T : IReplayable<T>, new()
+    {
+        return GetAuditTrail<T>(subject, cancellationToken)
+            .ContinueWith(
+                auditTrail => auditTrail.Result.CurrentState,
+                cancellationToken
+            );
+    }
+}

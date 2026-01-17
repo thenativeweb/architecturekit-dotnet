@@ -56,9 +56,7 @@ public class StoreAndReplayEventsTests(
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        var replayService = fixture.Get<IReplayService<Book>>(testOutputHelper);
-
-        var auditTrail = await replayService.GetAuditTrail(
+        var auditTrail = await eventStore.GetAuditTrail<Book>(
             new Subject($"/books/{bookId}"),
             TestContext.Current.CancellationToken
         );
@@ -70,7 +68,7 @@ public class StoreAndReplayEventsTests(
         auditTrail.CurrentState.Author.Should().Be(bookRegistered.Author);
         auditTrail.CurrentState.Title.Should().Be(bookRegistered.Title);
 
-        var book = await replayService.GetCurrentState(
+        var book = await eventStore.GetCurrentState<Book>(
             new Subject($"/books/{bookId}"),
             TestContext.Current.CancellationToken
         );

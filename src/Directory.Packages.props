@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="FluentAssertions" Version="6.7.0" />
-    <PackageVersion Include="EventSourcingDb" Version="1.6.0" />
+    <PackageVersion Include="EventSourcingDb" Version="1.7.1" />
     <PackageVersion Include="HotChocolate.AspNetCore" Version="15.1.11" />
     <PackageVersion Include="HotChocolate.AspNetCore.CommandLine" Version="15.1.11" />
     <PackageVersion Include="MassTransit" Version="8.5.7" />
@@ -33,7 +33,7 @@
     <PackageVersion Include="NSec.Cryptography" Version="25.4.0" />
     <PackageVersion Include="StrawberryShake.Server" Version="15.1.11" />
     <PackageVersion Include="System.Linq.Async" Version="6.0.1" />
-    <PackageVersion Include="Testcontainers" Version="4.8.1" />
+    <PackageVersion Include="Testcontainers" Version="4.10.0" />
     <PackageVersion Include="xunit.v3" Version="3.2.0" />
     <PackageVersion Include="xunit.v3.extensibility.core" Version="3.2.0" />
     <PackageVersion Include="Xunit.Microsoft.DependencyInjection" Version="10.0.2" />

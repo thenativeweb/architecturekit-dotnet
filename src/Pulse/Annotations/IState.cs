@@ -1,4 +1,4 @@
-﻿namespace Pulse.Annotations;
+namespace Pulse.Annotations;
 
 /// <summary>
 ///   Marks state that is rebuilt from the event store by replaying events.

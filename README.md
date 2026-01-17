@@ -56,20 +56,21 @@ public record BookCheckedOutEventV1(
 ) : IEventData;
 ```
 
-#### 2.2 Models
+#### 2.2 State
 
-Models are used on the write side of the app, they are replayed by synchronously replaying events.
-Implement the `IReplayable<T>` interface:
+States are used on the write side of the app, they are replayed by synchronously replaying events.
+By implementing the `IState<T>` interface, you specify how to obtain your state from the event stream.
+However, the name and shape of your record is up to you.
 
 ```csharp
-public record Book : IReplayable<Book>
+public record BookState : IState<BookState>
 {
   public uint Id { get; private init; }
   public string Title { get; private init; } = null!;
   public BookState State { get; private init; }
   public Guid? UserId { get; private init; }
 
-  public Book Apply(IEventData @event)
+  public BookState Apply(IEventData @event)
   {
     return @event switch
     {
@@ -79,14 +80,14 @@ public record Book : IReplayable<Book>
     };
   }
 
-  private Book Apply(BookRegisteredEventV1 @event) => this with
+  private BookState Apply(BookRegisteredEventV1 @event) => this with
   {
     Id = @event.BookId,
     Title = @event.Title,
     Author = @event.Author
   };
-  
-  private Book Apply(BookCheckedOutEventV1 @event) => this with
+
+  private BookState Apply(BookCheckedOutEventV1 @event) => this with
   {
     State = BookState.CheckedOut,
     UserId = @event.UserId
@@ -94,20 +95,27 @@ public record Book : IReplayable<Book>
 }
 ```
 
+In your command handlers, services or whatever style you prefer, you can use the `IEventStore` interface to get either the current state or the full autit trail:
+
+```csharp
+var subject = new Subject($"/books/{command.BookId}");
+var bookState = await eventStore.GetCurrentState<BookState>(subject, cancellationToken);
+var bookStateAuditTrail = await eventStore.GetAuditTrail<BookState>(subject, cancellationToken);
+```
+
 #### 2.3 Projections
 
 Projections are used on the read side of the app, they are updated by continuously and asynchronously observing events.
-Implement the `ICollectionProjection<T, TId>` and `IInstanceProjection<T>` interfaces:
+Implement the `CollectionProjection<T, TId>` and `InstanceProjection<T>` abstract records.
+Notice how projections work very similar to states.
+The big difference is that projections don't belong to a single subject, but are built from events across multiple subjects.
+Therefore, projections need two know:
+- Which events to use for replaying. This is done under the hood using reflection: Relevant event types are deduced from public or private methods with a single argument of type `IEventData`.
+- For instance projections: How to Need to get the instance id from a given event. This is what the `GetId` method is for.
 
 ```csharp
 public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
 {
-  public record UserBookAction(
-    uint BookId,
-    DateTime TimeStamp,
-    UserAction Action
-  );
-  
   public Guid Id { get; private init; }
   public IList<UserBookAction> Actions { get; private init; } = [];
 
@@ -154,6 +162,12 @@ public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
       BookReturnedEventV1 bookReturnedEventV1 => bookReturnedEventV1.UserId,
       _ => throw new InvalidOperationException($"Unknown event for {nameof(UserBookHistory)}")
     };
+
+  public record UserBookAction(
+    uint BookId,
+    DateTime TimeStamp,
+    UserAction Action
+  );
 }
 ```
 
@@ -163,9 +177,9 @@ This is done by implementing and registering the `ICollectionProjectionDataStore
 `IInstanceProjectionDataStore<T>` interfaces, which are used by Pulse to load and save projections.
 Add your own methods (Filter, GetAll, etc.) as you like.
 Use interface segregation if possible to ensure the upsert method is only used by Pulse and not your code.
-Check out `InMemoryCollectionProjectionRepository<T, TId>` in the test project to get started quickly.
+Check out `InMemoryCollectionProjectionRepository<T, TId>` in the `Pulse.Defaulrs` to get started quickly.
 
-#### 2.5 Data store to persist checkpoint
+#### 2.5 Data store to persist checkpoints
 
 If you wish to resume event observation and projecting after disconnects (e.g. transient errors or container restarts), you need to implement and register
 the `ICheckpointStore` interface, which is used by Pulse to load and save the last processed event id.
@@ -216,7 +230,7 @@ You can register JSON schemas for your event types by embedding the files into y
     <EmbeddedResource Include="TestDomain\EventSchemas\BookCheckedOutEventV1.schema.json"/>
   </ItemGroup>
 ```
-For the schemas to be discovered correctly, the file name must start with the name of the C# type and end with `.schema.json`. 
+For the schemas to be discovered correctly, the file name must start with the name of the C# type and end with `.schema.json`.
 However, it can be located in any folder.
 
 Opt in to schema registration by setting `AutoRegisterEventSchemas` to `true` in the configuration.

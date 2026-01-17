@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using MongoDB.Driver;
+using Pulse.Annotations;
 using Pulse.Projecting;
 using KeyNotFoundException = System.Collections.Generic.KeyNotFoundException;
 

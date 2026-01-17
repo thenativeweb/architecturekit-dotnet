@@ -1,3 +1,5 @@
+using Pulse.Annotations;
+
 namespace Pulse.Projecting;
 
 /// <summary>

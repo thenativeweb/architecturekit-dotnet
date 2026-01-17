@@ -6,7 +6,7 @@ namespace Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Users.State;
 /// <summary>
 ///   This model could be used on the writing (or command) side to protect invariants.
 /// </summary>
-public record UserState : IReplayable<UserState>
+public record UserState : IState<UserState>
 {
     public Guid Id { get; private init; }
     public string Name { get; private init; } = null!;

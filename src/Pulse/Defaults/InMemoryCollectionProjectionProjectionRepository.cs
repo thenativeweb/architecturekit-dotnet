@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
+using Pulse.Annotations;
 using Pulse.Projecting;
 
 namespace Pulse.Defaults;

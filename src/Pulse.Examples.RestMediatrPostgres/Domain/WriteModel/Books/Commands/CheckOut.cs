@@ -21,13 +21,13 @@ public class CheckOutBookCommandHandler(
     )
     {
         var subject = new Subject($"/books/{command.BookId}");
-        var book = await eventStore.GetCurrentState<BookState>(subject, cancellationToken);
+        var bookState = await eventStore.GetCurrentState<BookState>(subject, cancellationToken);
 
-        switch (book.Status)
+        switch (bookState.Status)
         {
             case BookStatus.CheckedOut:
                 throw new InvalidOperationException("Book is already checked out.");
-            case BookStatus.Reserved when book.UserId != command.UserId:
+            case BookStatus.Reserved when bookState.UserId != command.UserId:
                 throw new InvalidOperationException("Book is reserved by another user and cannot be checked out.");
             case BookStatus.Lost:
                 throw new InvalidOperationException("Book is not available.");

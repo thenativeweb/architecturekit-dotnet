@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Pulse.Annotations;
 using Pulse.Projecting;
 
 namespace Pulse.Examples.RestMediatrPostgres.Infrastructure;

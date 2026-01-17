@@ -5,7 +5,7 @@ using Pulse.Examples.RestMediatrPostgres.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
 
-namespace Pulse.Examples.RestMediatrPostgres.Tests.Application;
+namespace Pulse.Examples.RestMediatrPostgres.Tests.Domain;
 
 public class CommandHandlingTests(
     ITestOutputHelper testOutputHelper,

@@ -1,5 +1,4 @@
 using Pulse.Annotations;
-using Pulse.Projecting;
 using Pulse.Tests.TestDomain.Events;
 
 namespace Pulse.Tests.TestDomain.Projections;
@@ -9,12 +8,12 @@ namespace Pulse.Tests.TestDomain.Projections;
 /// </summary>
 public record LibraryStats : InstanceProjection<LibraryStats>
 {
-    private Dictionary<Guid, BookState> _states = [];
+    private Dictionary<Guid, BookStatus> _states = [];
 
     public int TotalBooksRegistered => _states.Count;
-    public int TotalBooksAvailable => _states.Count(b => b.Value is BookState.Available);
-    public int TotalBooksReserved => _states.Count(b => b.Value is BookState.Reserved);
-    public int TotalBooksCheckedOut => _states.Count(b => b.Value is BookState.CheckedOut);
+    public int TotalBooksAvailable => _states.Count(b => b.Value is BookStatus.Available);
+    public int TotalBooksReserved => _states.Count(b => b.Value is BookStatus.Reserved);
+    public int TotalBooksCheckedOut => _states.Count(b => b.Value is BookStatus.CheckedOut);
 
     protected override LibraryStats Apply(IEventData @event)
     {
@@ -30,22 +29,22 @@ public record LibraryStats : InstanceProjection<LibraryStats>
 
     private LibraryStats Apply(BookRegisteredEventV1 @event) => this with
     {
-        _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.Available }
+        _states = new Dictionary<Guid, BookStatus>(_states) { [@event.BookId] = BookStatus.Available }
     };
 
     private LibraryStats Apply(BookReservedEventV1 @event) => this with
     {
-        _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.Reserved }
+        _states = new Dictionary<Guid, BookStatus>(_states) { [@event.BookId] = BookStatus.Reserved }
     };
 
     private LibraryStats Apply(BookCheckedOutEventV1 @event) => this with
     {
-        _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.CheckedOut }
+        _states = new Dictionary<Guid, BookStatus>(_states) { [@event.BookId] = BookStatus.CheckedOut }
     };
 
     private LibraryStats Apply(BookReturnedEventV1 @event) => this with
     {
-        _states = new Dictionary<Guid, BookState>(_states) { [@event.BookId] = BookState.Available }
+        _states = new Dictionary<Guid, BookStatus>(_states) { [@event.BookId] = BookStatus.Available }
     };
 }
 

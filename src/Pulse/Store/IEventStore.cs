@@ -1,6 +1,5 @@
 using System.Text.Json;
 using EventSourcingDb.Types;
-using Pulse.Annotations;
 using Pulse.Replaying;
 
 namespace Pulse.Store;
@@ -13,6 +12,12 @@ public interface IEventStore
 
     public Task<IReadOnlyCollection<Event>> StoreEvents(
         IEnumerable<EventCandidate> eventCandidates,
+        IEnumerable<Precondition>? preconditions = null,
+        CancellationToken cancellationToken = default
+    );
+
+    public Task<Event> StoreEvent(
+        EventCandidate eventCandidate,
         IEnumerable<Precondition>? preconditions = null,
         CancellationToken cancellationToken = default
     );

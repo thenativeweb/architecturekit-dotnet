@@ -1,6 +1,5 @@
 using Pulse.Annotations;
 using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
-using Pulse.Projecting;
 
 namespace Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
 

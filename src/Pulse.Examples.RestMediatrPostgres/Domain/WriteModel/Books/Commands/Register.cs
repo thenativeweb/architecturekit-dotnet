@@ -1,4 +1,3 @@
-using EventSourcingDb.Types;
 using MediatR;
 using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
 using Pulse.Store;
@@ -9,7 +8,6 @@ public record RegisterBookCommand(
     string Title,
     string Author
 ) : IRequest<Guid>;
-
 
 public class RegisterBookCommandHandler(
     IEventStore eventStore
@@ -34,11 +32,10 @@ public class RegisterBookCommandHandler(
 
         await eventStore.StoreEvents(
             [bookRegisteredEventCandidate],
-            [Precondition.IsSubjectPristinePrecondition(subject)],
+            [new IsSubjectPristinePrecondition(subject)],
             cancellationToken
         );
 
         return bookId;
     }
 }
-

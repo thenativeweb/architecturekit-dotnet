@@ -1,4 +1,3 @@
-using EventSourcingDb.Types;
 using MediatR;
 using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
 using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.State;
@@ -44,7 +43,7 @@ public class CheckOutBookCommandHandler(
 
         await eventStore.StoreEvents(
             [bookCheckedOutEventCandidate],
-            [Precondition.IsSubjectPopulatedPrecondition(subject)],
+            [new IsSubjectPopulatedPrecondition(subject)],
             cancellationToken
         );
     }

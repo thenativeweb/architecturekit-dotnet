@@ -1,4 +1,3 @@
-using EventSourcingDb.Types;
 using MassTransit;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Events;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.State;
@@ -44,7 +43,7 @@ public class CheckOutBookCommandHandler(
 
         await eventStore.StoreEvents(
             [bookCheckedOutEventCandidate],
-            [Precondition.IsSubjectPopulatedPrecondition(subject)],
+            [new IsSubjectPopulatedPrecondition(subject)],
             context.CancellationToken
         );
     }

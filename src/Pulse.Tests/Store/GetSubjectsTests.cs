@@ -1,4 +1,3 @@
-using EventSourcingDb.Types;
 using FluentAssertions;
 using Pulse.Store;
 using Pulse.Tests.TestDomain.Events;
@@ -27,9 +26,9 @@ public class GetSubjectsTests(
             Subject: new Subject($"/books/{bookRegistered.BookId}"),
             Data: bookRegistered
         );
-        await eventStore.StoreEvents(
-            [bookRegisteredCandidate],
-            [Precondition.IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
+        await eventStore.StoreEvent(
+            bookRegisteredCandidate,
+            [new IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
             TestContext.Current.CancellationToken
         );
 
@@ -40,4 +39,3 @@ public class GetSubjectsTests(
         subjects.Should().ContainSingle(s => s.ToString() == "/books");
     }
 }
-

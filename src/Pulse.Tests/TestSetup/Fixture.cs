@@ -5,7 +5,6 @@ using Pulse.Utils.TestContainers;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
-using Xunit.Sdk;
 
 namespace Pulse.Tests.TestSetup;
 

@@ -1,10 +1,8 @@
-using EventSourcingDb.Types;
 using FluentAssertions;
-using Pulse.Replaying;
 using Pulse.Store;
 using Pulse.Tests.TestDomain;
 using Pulse.Tests.TestDomain.Events;
-using Pulse.Tests.TestDomain.Models;
+using Pulse.Tests.TestDomain.State;
 using Pulse.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
@@ -33,7 +31,7 @@ public class StoreAndReplayEventsTests(
         );
         var events = await eventStore.StoreEvents(
             [bookRegisteredCandidate],
-            [Precondition.IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
+            [new IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
             TestContext.Current.CancellationToken
         );
 
@@ -56,19 +54,19 @@ public class StoreAndReplayEventsTests(
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        var auditTrail = await eventStore.GetAuditTrail<Book>(
+        var auditTrail = await eventStore.GetAuditTrail<BookState>(
             new Subject($"/books/{bookId}"),
             TestContext.Current.CancellationToken
         );
 
         auditTrail.Count.Should().Be(2);
         auditTrail.CurrentState.Id.Should().Be(bookId);
-        auditTrail.CurrentState.State.Should().Be(BookState.Reserved);
+        auditTrail.CurrentState.Status.Should().Be(BookStatus.Reserved);
         auditTrail.CurrentState.UserId.Should().Be(bookReserved.UserId);
         auditTrail.CurrentState.Author.Should().Be(bookRegistered.Author);
         auditTrail.CurrentState.Title.Should().Be(bookRegistered.Title);
 
-        var book = await eventStore.GetCurrentState<Book>(
+        var book = await eventStore.GetCurrentState<BookState>(
             new Subject($"/books/{bookId}"),
             TestContext.Current.CancellationToken
         );

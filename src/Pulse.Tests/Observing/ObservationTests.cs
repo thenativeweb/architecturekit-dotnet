@@ -1,4 +1,3 @@
-using EventSourcingDb.Types;
 using FluentAssertions;
 using Pulse.Observing;
 using Pulse.Store;
@@ -33,7 +32,7 @@ public class ObservationTests(
         );
         await eventStore.StoreEvents(
             [bookRegisteredCandidate],
-            [Precondition.IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
+            [new IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
             TestContext.Current.CancellationToken
         );
 
@@ -58,4 +57,3 @@ public class ObservationTests(
         checkpoint.EventId.Should().Be(1);
     }
 }
-

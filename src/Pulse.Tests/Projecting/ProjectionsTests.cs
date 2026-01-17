@@ -1,4 +1,3 @@
-using EventSourcingDb.Types;
 using FluentAssertions;
 using Pulse.Defaults;
 using Pulse.Store;
@@ -37,7 +36,7 @@ public class ProjectionsTests(
         );
         await eventStore.StoreEvents(
             [bookRegisteredEventCandidate],
-            [Precondition.IsSubjectPristinePrecondition(bookRegisteredEventCandidate.Subject)],
+            [new IsSubjectPristinePrecondition(bookRegisteredEventCandidate.Subject)],
             TestContext.Current.CancellationToken
         );
 

@@ -1,4 +1,3 @@
-using EventSourcingDb.Types;
 using MassTransit;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Events;
 using Pulse.Store;
@@ -35,7 +34,7 @@ public class RegisterBookCommandHandler(
 
         await eventStore.StoreEvents(
             [bookRegisteredEventCandidate],
-            [Precondition.IsSubjectPristinePrecondition(subject)],
+            [new IsSubjectPristinePrecondition(subject)],
             context.CancellationToken
         );
 

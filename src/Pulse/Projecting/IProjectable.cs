@@ -1,5 +1,3 @@
-using Pulse.Annotations;
-
 namespace Pulse.Projecting;
 
 public interface IProjectable<T>

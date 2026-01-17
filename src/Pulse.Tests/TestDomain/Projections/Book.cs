@@ -1,5 +1,4 @@
 using Pulse.Annotations;
-using Pulse.Projecting;
 using Pulse.Tests.TestDomain.Events;
 
 namespace Pulse.Tests.TestDomain.Projections;

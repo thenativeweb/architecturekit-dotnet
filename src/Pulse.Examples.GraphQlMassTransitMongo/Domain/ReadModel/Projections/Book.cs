@@ -1,6 +1,5 @@
 using Pulse.Annotations;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Events;
-using Pulse.Projecting;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections;
 

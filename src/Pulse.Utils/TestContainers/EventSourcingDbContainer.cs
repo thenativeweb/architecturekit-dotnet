@@ -21,8 +21,7 @@ public class EventSourcingDbContainer : TestContainer<EventSourcingDbOptions>
 
         CreateKeyPairIfNotExists();
 
-        Container = new ContainerBuilder()
-            .WithImage("thenativeweb/eventsourcingdb:1.2.0")
+        Container = new ContainerBuilder("thenativeweb/eventsourcingdb:1.2.0")
             .WithPortBinding(Port, RandomizeHostPort)
             .WithResourceMapping(PrivateKeyFileName, "/")
             .WithCommand(
@@ -52,7 +51,7 @@ public class EventSourcingDbContainer : TestContainer<EventSourcingDbOptions>
     {
         lock (@lock)
         {
-            if (Directory.Exists($"./{PrivateKeyFileName}") && Directory.Exists($"./{PublicKeyFileName}"))
+            if (Directory.Exists($"./{PrivateKeyFileName}") || Directory.Exists($"./{PublicKeyFileName}"))
             {
                 return;
             }

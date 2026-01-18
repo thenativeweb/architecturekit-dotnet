@@ -11,12 +11,11 @@ public class PostgreSqlContainer : TestContainer<PostgreSqlConnectionOptions>
     {
         Port = (ushort)new Uri(Options.Url).Port;
 
-        Container = new ContainerBuilder()
-            .WithImage("postgres:17")
+        Container = new ContainerBuilder("postgres:17")
             .WithPortBinding(Port, RandomizeHostPort)
             .WithEnvironment("POSTGRES_USER", "user")
             .WithEnvironment("POSTGRES_PASSWORD", "secret3")
-            .WithWaitStrategy(Wait.ForUnixContainer().AddCustomWaitStrategy(new WaitUntilSecondsElapsed(3000)))
+            .WithWaitStrategy(Wait.ForUnixContainer().AddCustomWaitStrategy(new WaitUntilSecondsElapsed(5000)))
             .WithCleanUp(true)
             .Build();
     }

@@ -20,5 +20,5 @@ public class NoopTestOutputHelper : ITestOutputHelper
     {
     }
 
-    public string Output { get; }
+    public string Output { get; } = null!;
 }

@@ -1,4 +1,4 @@
-﻿namespace Pulse;
+namespace Pulse;
 
 public abstract record Precondition;
 

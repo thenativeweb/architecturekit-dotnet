@@ -1,5 +1,3 @@
-using Pulse.Annotations;
-
 namespace Pulse.Replaying;
 
 public static class ReplayableExtensions

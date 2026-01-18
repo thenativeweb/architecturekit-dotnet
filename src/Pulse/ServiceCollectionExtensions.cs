@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Pulse.Observing;
-using Pulse.Replaying;
 using Pulse.Store;
 
 namespace Pulse;
@@ -50,7 +49,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEventSchemaRegistrar, EventSchemaRegistrar>();
         services.AddScoped<IEventConverter, EventConverter>();
         services.AddScoped<IEventTypeConverter, EventTypeConverter>();
-        services.AddTransient(typeof(IReplayService<>), typeof(ReplayService<>));
 
         services.AddSingleton<IEventStoreObserver, EventStoreObserver>();
         services.AddHostedService<InitializationService>();

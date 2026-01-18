@@ -3,6 +3,7 @@ using System.Text.Json;
 using EventSourcingDb;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.Options;
+using Pulse.Replaying;
 
 namespace Pulse.Store;
 
@@ -43,9 +44,39 @@ public class EventStore(
                 )
             );
 
-        var events = await client.WriteEventsAsync(candidates, preconditions, cancellationToken);
+        var conditions = preconditions?
+            .Select(p => p switch
+                {
+                    IsSubjectPristinePrecondition pristine =>
+                        EventSourcingDb.Types.Precondition.IsSubjectPristinePrecondition(pristine.Subject),
+                    IsSubjectPopulatedPrecondition populated =>
+                        EventSourcingDb.Types.Precondition.IsSubjectPopulatedPrecondition(populated.Subject),
+                    IsSubjectOnEventIdPrecondition eventId =>
+                        EventSourcingDb.Types.Precondition.IsSubjectOnEventIdPrecondition(eventId.Subject, eventId.EventId.ToString()),
+                    IsEventQlQueryTruePrecondition eventQl =>
+                        EventSourcingDb.Types.Precondition.IsEventQlQueryTruePrecondition(eventQl.Query),
+                    _ => throw new ArgumentOutOfRangeException(nameof(p), p, null)
+                }
+            );
+
+        var events = await client.WriteEventsAsync(candidates, conditions, cancellationToken);
 
         return [.. events.Select(e => eventConverter.Convert(e, _options.SubjectPrefix is not null))];
+    }
+
+    public async Task<Event> StoreEvent(
+        EventCandidate eventCandidate,
+        IEnumerable<Precondition>? preconditions = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var events = await StoreEvents(
+            [eventCandidate],
+            preconditions,
+            cancellationToken
+        );
+
+        return events.Single();
     }
 
     public async IAsyncEnumerable<Event> GetEvents(
@@ -152,5 +183,32 @@ public class EventStore(
 
         return eventTypeConverter.Convert(eventType);
     }
-}
 
+    public async Task<AuditTrailCollection<T>> GetAuditTrail<T>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where T : IReplayable<T>, new()
+    {
+        var events = GetEvents(
+            subject,
+            new ReadEventsOptions(true),
+            cancellationToken
+        );
+
+        var replay = await Replay<T>.New().ApplyEventStream(events);
+
+        return replay.GetAuditTrail();
+    }
+
+    public Task<T> GetCurrentState<T>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where T : IReplayable<T>, new()
+    {
+        return GetAuditTrail<T>(subject, cancellationToken)
+            .ContinueWith(
+                auditTrail => auditTrail.Result.CurrentState,
+                cancellationToken
+            );
+    }
+}

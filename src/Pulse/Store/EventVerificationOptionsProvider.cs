@@ -4,7 +4,7 @@ namespace Pulse.Store;
 
 public class EventVerificationOptionsProvider : IEventVerificationOptionsProvider
 {
-    public byte[] Key { get; }
+    public byte[]? Key { get; }
     public EventVerificationPolicy Policy { get; }
 
     public EventVerificationOptionsProvider(
@@ -24,9 +24,16 @@ public class EventVerificationOptionsProvider : IEventVerificationOptionsProvide
             throw new FileNotFoundException("Public key file not found.", keyFilePath);
         }
 
+        byte[] bytes;
+        using (var stream = new FileStream(keyFilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            bytes = new byte[stream.Length];
+            stream.ReadExactly(bytes, 0, bytes.Length);
+        }
+
         var publicKey = PublicKey.Import(
             SignatureAlgorithm.Ed25519,
-            File.ReadAllBytes(keyFilePath),
+            bytes,
             KeyBlobFormat.PkixPublicKeyText
         );
 

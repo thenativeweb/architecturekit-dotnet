@@ -3,6 +3,7 @@ using EventSourcingDb.Types;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using Pulse.Defaults;
 using Pulse.Observing;
 using Pulse.Projecting;
 using Pulse.Store;

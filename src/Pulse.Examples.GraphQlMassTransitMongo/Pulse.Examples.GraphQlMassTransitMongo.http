@@ -1,0 +1,19 @@
+@baseUrl = http://localhost:5003
+
+POST {{baseUrl}}/graphql
+Content-Type: application/json
+Accept: application/json
+
+{
+    "query": "mutation { registerBook(input: { author: \"Foo\", title: \"Bar\" }) }"
+}
+
+###
+
+POST {{baseUrl}}/graphql
+Content-Type: application/json
+Accept: application/json
+
+{
+    "query": "{ getBooks { id, author, title } }"
+}

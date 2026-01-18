@@ -1,0 +1,41 @@
+using MediatR;
+using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
+using Pulse.Store;
+
+namespace Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Commands;
+
+public record RegisterBookCommand(
+    string Title,
+    string Author
+) : IRequest<Guid>;
+
+public class RegisterBookCommandHandler(
+    IEventStore eventStore
+) : IRequestHandler<RegisterBookCommand, Guid>
+{
+    public async Task<Guid> Handle(
+        RegisterBookCommand command,
+        CancellationToken cancellationToken
+    )
+    {
+        var bookId = Guid.CreateVersion7();
+        var bookRegisteredEvent = new BookRegisteredEventV1(
+            bookId,
+            command.Title,
+            command.Author
+        );
+        var subject = new Subject($"/books/{bookRegisteredEvent.BookId}");
+        var bookRegisteredEventCandidate = new EventCandidate(
+            subject,
+            bookRegisteredEvent
+        );
+
+        await eventStore.StoreEvents(
+            [bookRegisteredEventCandidate],
+            [new IsSubjectPristinePrecondition(subject)],
+            cancellationToken
+        );
+
+        return bookId;
+    }
+}

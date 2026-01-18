@@ -1,5 +1,3 @@
-using Pulse.Annotations;
-
 namespace Pulse.Replaying;
 
 internal class Replay<T> where T : IReplayable<T>, new()
@@ -34,4 +32,3 @@ internal class Replay<T> where T : IReplayable<T>, new()
 
     public AuditTrailCollection<T> GetAuditTrail() => new(_auditTrail);
 }
-

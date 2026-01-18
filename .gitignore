@@ -10,11 +10,12 @@ tmp
 .DS_Store
 AppData
 
-*.graphql
-
 __generated__
 
 wwwroot
+
+public-key.pem
+private-key.pem
 
 *.bkp
 *.dtmp

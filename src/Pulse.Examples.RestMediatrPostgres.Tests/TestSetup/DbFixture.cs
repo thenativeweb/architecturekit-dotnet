@@ -1,0 +1,40 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
+using Pulse.Examples.RestMediatrPostgres.Infrastructure;
+using Pulse.Projecting;
+using Pulse.Utils.TestContainers;
+using Xunit;
+using Xunit.Microsoft.DependencyInjection;
+using Xunit.Microsoft.DependencyInjection.Abstracts;
+
+namespace Pulse.Examples.RestMediatrPostgres.Tests.TestSetup;
+
+public class DbFixture : TestBedFixture
+{
+    public T Get<T>(ITestOutputHelper testOutputHelper)
+        => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}.");
+
+    private PostgreSqlContainer? _postgreSqlContainer;
+
+
+    protected override void AddServices(
+        IServiceCollection services,
+        IConfiguration configuration
+    )
+    {
+        _postgreSqlContainer = new PostgreSqlContainer(configuration);
+        _postgreSqlContainer.Start(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+
+        services.AddInfrastructure(configuration, _postgreSqlContainer.ConfigureOptions);
+        services.AddScoped<ICollectionProjectionDataStore<Book, Guid>, CollectionProjectionRepository<Book, Guid>>();
+        services.AddScoped<ICollectionProjectionRepository<Book, Guid>, CollectionProjectionRepository<Book, Guid>>();
+    }
+
+    protected override IEnumerable<TestAppSettings> GetTestAppSettings()
+    {
+        yield return new TestAppSettings { Filename = "appsettings.Tests.json", IsOptional = false };
+    }
+
+    protected override ValueTask DisposeAsyncCore() => ValueTask.CompletedTask;
+}

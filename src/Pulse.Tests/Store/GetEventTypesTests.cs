@@ -1,4 +1,3 @@
-using EventSourcingDb.Types;
 using FluentAssertions;
 using Pulse.Store;
 using Pulse.Tests.TestDomain.Events;
@@ -29,7 +28,7 @@ public class GetEventTypesTests(
         );
         await eventStore.StoreEvents(
             [bookRegisteredCandidate],
-            [Precondition.IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
+            [new IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
             TestContext.Current.CancellationToken
         );
 
@@ -54,4 +53,3 @@ public class GetEventTypesTests(
         eventType.Should().Be(expectedType);
     }
 }
-

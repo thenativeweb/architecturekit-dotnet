@@ -1,5 +1,4 @@
 using System.Collections;
-using Pulse.Annotations;
 
 namespace Pulse.Replaying;
 

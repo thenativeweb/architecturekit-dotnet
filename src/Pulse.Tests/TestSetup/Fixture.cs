@@ -1,27 +1,19 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Observing;
-using Pulse.Utils;
+using Pulse.Utils.TestContainers;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
-using Xunit.Sdk;
 
 namespace Pulse.Tests.TestSetup;
 
-public class Fixture : TestBedFixture, IAsyncLifetime
+public class Fixture : TestBedFixture
 {
-    private readonly EventSourcingDbContainer _testContainer;
+    private EventSourcingDbContainer? _testContainer;
     private IEventStoreObserver? _observer;
     private readonly string _testId = Guid.NewGuid().ToString();
     private readonly CancellationTokenSource _cancellationTokenSource = new();
-
-    public Fixture(IMessageSink _)
-    {
-        _testContainer = EventSourcingDbContainer.FromConfiguration(Configuration!, true);
-    }
-
-    public async ValueTask InitializeAsync() => await _testContainer.Start();
 
     public async Task StartObserver(ITestOutputHelper testOutputHelper)
     {
@@ -36,13 +28,11 @@ public class Fixture : TestBedFixture, IAsyncLifetime
 
     protected override void AddServices(
         IServiceCollection services,
-        IConfiguration? configuration
+        IConfiguration configuration
     )
     {
-        if (configuration is null)
-        {
-            throw new Exception("Configuration is null.");
-        }
+        _testContainer = new EventSourcingDbContainer(configuration);
+        _testContainer.Start(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
 
         services.AddServices(configuration, _testContainer, _testId);
     }
@@ -54,7 +44,10 @@ public class Fixture : TestBedFixture, IAsyncLifetime
 
     protected override async ValueTask DisposeAsyncCore()
     {
-        await _testContainer.DisposeAsync();
+        if (_testContainer is not null)
+        {
+            await _testContainer.DisposeAsync();
+        }
 
         if (_observer is not null)
         {
@@ -62,4 +55,3 @@ public class Fixture : TestBedFixture, IAsyncLifetime
         }
     }
 }
-

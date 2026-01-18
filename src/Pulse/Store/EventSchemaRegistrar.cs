@@ -58,7 +58,8 @@ internal class EventSchemaRegistrar(
         var eventTypeLookup = eventTypes.ToDictionary(t => t.Type);
 
         var typesWithSchema = eventDiscovery.EventTypes
-            .Where(t => t.Value.Schema is not null);
+            .Where(t => t.Value.Schema is not null)
+            .ToList();
 
         foreach (var eventType in typesWithSchema)
         {
@@ -67,6 +68,8 @@ internal class EventSchemaRegistrar(
                 await eventStore.RegisterEventSchema(eventType.Key, eventType.Value.Schema.Value, cancellationToken);
             }
         }
+
+        logger.LogDebug("Registered schemas for {Count} event types.", typesWithSchema.Count);
     }
 }
 

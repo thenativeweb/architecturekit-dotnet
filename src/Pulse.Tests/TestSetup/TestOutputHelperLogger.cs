@@ -7,7 +7,7 @@ public class TestOutputLogger<T>(
     ITestOutputHelper testOutputHelper
 ) : ILogger<T>
 {
-    public IDisposable BeginScope<TState>(TState state) => null;
+    public IDisposable BeginScope<TState>(TState state) => null!;
 
     public bool IsEnabled(LogLevel logLevel) => true;
 

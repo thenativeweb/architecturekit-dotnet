@@ -5,7 +5,7 @@ namespace Pulse.Examples.RestMediatrPostgres.Infrastructure;
 
 public class PostgreSqlDbContext : DbContext
 {
-    public DbSet<Book> Books { get; set; }
+    public DbSet<Book> Books { get; set; } = null!;
 
     public PostgreSqlDbContext(DbContextOptions<PostgreSqlDbContext> options)
         : base(options)

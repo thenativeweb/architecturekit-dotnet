@@ -1,0 +1,5 @@
+<NsDepCopConfig IsEnabled="true" ChildCanDependOnParentImplicitly="true" InheritanceDepth="1">
+    <Allowed From="Pulse.Examples.RestMediatrPostgres.*" To="MediatR.*" />
+    <Allowed From="Pulse.Examples.RestMediatrPostgres.*" To="Npgsql.*" />
+    <Allowed From="Pulse.Examples.RestMediatrPostgres.*" To="EventSourcingDb.*" />
+</NsDepCopConfig>

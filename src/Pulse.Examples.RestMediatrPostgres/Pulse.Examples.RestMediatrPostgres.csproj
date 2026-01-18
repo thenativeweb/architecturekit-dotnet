@@ -5,22 +5,20 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>Pulse.Examples.RestMediatrPostgres</RootNamespace>
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+        <WarningsAsErrors>NSDEPCOP01</WarningsAsErrors>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="MediatR"/>
         <PackageReference Include="Microsoft.EntityFrameworkCore"/>
         <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL"/>
+        <PackageReference Include="NsDepCop"/>
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\Pulse.Utils\Pulse.Utils.csproj"/>
         <ProjectReference Include="..\Pulse\Pulse.csproj"/>
-    </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="Domain\ReadModel\" />
-      <Folder Include="Domain\WriteModel\" />
     </ItemGroup>
 
 </Project>

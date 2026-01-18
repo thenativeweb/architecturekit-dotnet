@@ -37,8 +37,7 @@ public class EventSourcingDbContainer : TestContainer<EventSourcingDbOptions>
             .WithWaitStrategy(
                 Wait.ForUnixContainer()
                     .UntilHttpRequestIsSucceeded(request =>
-                        request.ForPort(Port)
-                            .ForPath("/api/v1/ping")
+                        request.ForPort(Port).ForPath("/api/v1/ping")
                     )
             )
             .WithCleanUp(true)
@@ -51,7 +50,7 @@ public class EventSourcingDbContainer : TestContainer<EventSourcingDbOptions>
     {
         lock (@lock)
         {
-            if (Directory.Exists($"./{PrivateKeyFileName}") || Directory.Exists($"./{PublicKeyFileName}"))
+            if (File.Exists($"./{PrivateKeyFileName}") && File.Exists($"./{PublicKeyFileName}"))
             {
                 return;
             }
@@ -67,8 +66,9 @@ public class EventSourcingDbContainer : TestContainer<EventSourcingDbOptions>
                 (KeyBlobFormat.PkixPublicKeyText, PublicKeyFileName)
             }.ForEach(keyPart =>
                 {
-                    var keyBlog = key.Export(keyPart.Item1);
-                    var keyString = Encoding.UTF8.GetString(keyBlog);
+                    var keyBlob = key.Export(keyPart.Item1);
+                    var keyString = Encoding.UTF8.GetString(keyBlob);
+
                     File.WriteAllText($"./{keyPart.Item2}", keyString);
                 }
             );

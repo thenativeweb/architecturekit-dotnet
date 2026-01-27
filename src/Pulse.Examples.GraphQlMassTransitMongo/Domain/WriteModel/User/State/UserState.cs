@@ -12,9 +12,9 @@ public record UserState : IState<UserState>
     public string Name { get; private init; } = null!;
     public string Email { get; private init; } = null!;
 
-    public UserState Apply(IEventData @event)
+    public UserState Apply(Event @event)
     {
-        return @event switch
+        return @event.Data switch
         {
             UserSignedUpEventV1 userSignedUpEventV1 => Apply(userSignedUpEventV1),
             _ => throw new InvalidOperationException($"Unknown event for {nameof(UserState)}."),

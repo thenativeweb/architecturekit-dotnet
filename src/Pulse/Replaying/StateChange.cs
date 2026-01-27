@@ -21,7 +21,7 @@ public static class StateChangeExtensions
             return stateChange;
         }
 
-        var newState = stateChange.State.Apply(@event.Data);
+        var newState = stateChange.State.Apply(@event);
 
         return new StateChange<T>(@event, newState);
     }

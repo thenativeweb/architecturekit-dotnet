@@ -15,9 +15,9 @@ public record LibraryStats : InstanceProjection<LibraryStats>
     public int TotalBooksReserved => _states.Count(b => b.Value is BookStatus.Reserved);
     public int TotalBooksCheckedOut => _states.Count(b => b.Value is BookStatus.CheckedOut);
 
-    protected override LibraryStats Apply(IEventData @event)
+    protected override LibraryStats Apply(Event @event)
     {
-        return @event switch
+        return @event.Data switch
         {
             BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
             BookReservedEventV1 bookReservedEventV1 => Apply(bookReservedEventV1),

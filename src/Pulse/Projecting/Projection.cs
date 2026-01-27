@@ -6,7 +6,7 @@ public abstract record Projection<T> : IProjectable<T> where T : class
 {
     public EventMetadata EventMetadata { get; private set; } = null!;
 
-    protected abstract T Apply(IEventData @event);
+    protected abstract T Apply(Event @event);
 
     public T Project(Event @event)
     {
@@ -17,6 +17,6 @@ public abstract record Projection<T> : IProjectable<T> where T : class
 
         EventMetadata = @event as EventMetadata ?? throw new InvalidOperationException("Event cast failed.");
 
-        return Apply(@event.Data);
+        return Apply(@event);
     }
 }

@@ -11,9 +11,9 @@ public record Book : CollectionProjection<Book, Guid>
     public string Title { get; private init; } = null!;
     public string Author { get; private init; } = null!;
 
-    protected override Book Apply(IEventData @event)
+    protected override Book Apply(Event @event)
     {
-        return @event switch
+        return @event.Data switch
         {
             BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
             _ => throw new InvalidOperationException($"Unknown event for {nameof(Book)}."),

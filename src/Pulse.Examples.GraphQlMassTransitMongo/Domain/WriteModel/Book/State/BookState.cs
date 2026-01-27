@@ -33,6 +33,7 @@ public record BookState : IState<BookState>
 
     private BookState Apply(BookCheckedOutEventV1 @event) => this with
     {
-        Status = BookStatus.CheckedOut, UserId = @event.UserId
+        Status = BookStatus.CheckedOut,
+        UserId = @event.UserId
     };
 }

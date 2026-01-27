@@ -5,23 +5,21 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>Pulse.Examples.GraphQlMassTransitMongo</RootNamespace>
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+        <WarningsAsErrors>NSDEPCOP01</WarningsAsErrors>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="HotChocolate.AspNetCore" />
         <PackageReference Include="HotChocolate.AspNetCore.CommandLine" />
         <PackageReference Include="MassTransit"/>
+        <PackageReference Include="NsDepCop"/>
         <PackageReference Include="MongoDB.Driver" />
     </ItemGroup>
-    
+
     <ItemGroup>
         <ProjectReference Include="..\Pulse.Utils\Pulse.Utils.csproj"/>
         <ProjectReference Include="..\Pulse\Pulse.csproj"/>
-    </ItemGroup>
-    
-    <ItemGroup>
-      <Folder Include="Domain\ReadModel\" />
-      <Folder Include="Domain\WriteModel\" />
     </ItemGroup>
 
 </Project>

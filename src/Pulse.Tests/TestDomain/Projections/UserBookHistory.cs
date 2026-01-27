@@ -22,9 +22,9 @@ public record UserBookHistory : CollectionProjection<UserBookHistory, Guid>
         .Select(a => a.First())
         .Count(a => a.Action is UserAction.CheckedOut);
 
-    protected override UserBookHistory Apply(IEventData @event)
+    protected override UserBookHistory Apply(Event @event)
     {
-        return @event switch
+        return @event.Data switch
         {
             BookReservedEventV1 bookReservedEventV1 => Apply(bookReservedEventV1),
             BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),

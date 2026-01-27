@@ -14,9 +14,9 @@ public record BookState : IState<BookState>
     public Guid? UserId { get; private init; }
     public BookStatus Status { get; private init; }
 
-    public BookState Apply(IEventData @event)
+    public BookState Apply(Event @event)
     {
-        return @event switch
+        return @event.Data switch
         {
             BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
             BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
@@ -33,8 +33,6 @@ public record BookState : IState<BookState>
 
     private BookState Apply(BookCheckedOutEventV1 @event) => this with
     {
-        Status = BookStatus.CheckedOut,
-        UserId = @event.UserId
+        Status = BookStatus.CheckedOut, UserId = @event.UserId
     };
 }
-

@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using EventSourcingDb;
@@ -14,7 +15,7 @@ internal class EventStore(
     IClient client,
     IEventConverter eventConverter,
     IEventTypeConverter eventTypeConverter,
-    IReducerDiscovery reducerDiscovery,
+    IReducerProvider reducerProvider,
     IOptions<PulseOptions> options
 ) : IEventStore
 {
@@ -201,7 +202,7 @@ internal class EventStore(
         return await GetAuditTrailFromEvents<TState>(events, cancellationToken);
     }
 
-    public Task<TState?> GetCurrentState<TState>(
+    public Task<TState> GetCurrentState<TState>(
         Subject subject,
         CancellationToken cancellationToken
     ) => GetAuditTrail<TState>(subject, cancellationToken)
@@ -228,7 +229,7 @@ internal class EventStore(
         return await GetAuditTrailFromEvents<TState>(events!, cancellationToken);
     }
 
-    public Task<TState?> GetCurrentState<TState>(
+    public Task<TState> GetCurrentState<TState>(
         string query,
         CancellationToken cancellationToken
     ) => GetAuditTrail<TState>(query, cancellationToken)
@@ -242,31 +243,47 @@ internal class EventStore(
         CancellationToken cancellationToken
     )
     {
-        TState? state = default;
         List<StateChange<TState>> stateChanges = [];
         await foreach (var @event in events.WithCancellation(cancellationToken))
         {
+            var lastStateChange = stateChanges.LastOrDefault();
+            var lastState = lastStateChange is not null ? lastStateChange.State : default;
             var genericEvent = @event.ToGenericEvent();
-            state = ApplyEvent(state, genericEvent);
 
-            stateChanges.Add(new StateChange<TState>(@event, state));
+            var method = typeof(EventStore).GetMethod(
+                nameof(ApplyEvent), BindingFlags.NonPublic | BindingFlags.Instance
+            );
+            var genericMethod = method!.MakeGenericMethod(typeof(TState), typeof(Guid), @event.Data.GetType());
+            var newState = (TState?)genericMethod.Invoke(this, [lastState, genericEvent]);
+
+            if (newState is null)
+            {
+                continue; // Skip events for which no reducer was found.
+            }
+
+            stateChanges.Add(new StateChange<TState>(@event, newState));
         }
 
         return new AuditTrailCollection<TState>(stateChanges);
     }
 
-    private TState ApplyEvent<TState, TId, TEvent>(
+    private TState? ApplyEvent<TState, TId, TEvent>(
         TState? state,
         Event<TEvent> @event
     ) where TState : State<TId> where TEvent : class, IEventData
     {
-        var reducer = reducerDiscovery.GetReducer<TState, TId>(@event.Data.GetType());
+        var reducer = reducerProvider.GetReducer<TState, TId, TEvent>();
+
+        if (reducer is null)
+        {
+            return null;
+        }
 
         switch (reducer)
         {
-            case ICreationReducer<TEvent, TState, TId> creationReducer:
+            case ICreationReducer<TState, TId, TEvent> creationReducer:
                 return creationReducer.Create(@event);
-            case IUpdateReducer<TEvent, TState, TId> updateReducer:
+            case IUpdateReducer<TState, TId, TEvent> updateReducer:
             {
                 if (state is null)
                 {
@@ -274,14 +291,14 @@ internal class EventStore(
                 }
 
                 var id = updateReducer.GetId(@event);
-                if (id is null || id.Equals(state.Id))
+                if (id is null || !id.Equals(state.Id))
                 {
                     throw new Exception("Id mismatch.");
                 }
 
-                return updateReducer.Update(@event, state);
+                return updateReducer.Update(state, @event);
             }
-            case IDeletionReducer<TEvent, TState, TId>:
+            case IDeletionReducer<TState, TId, TEvent>:
                 throw new Exception("Deletion is not supported on the write-side.");
             default:
                 throw new Exception();

@@ -7,7 +7,7 @@ namespace Pulse.Projecting;
 /// </summary>
 internal class Projector<TProjection, TId>(
     IProjectionDataStore<TProjection, TId> dataStore,
-    IReducerDiscovery reducerDiscovery
+    IReducerProvider reducerProvider
 ) : IProjector where TProjection : Projection<TId>, new()
 {
     public async Task Project<TEvent>(
@@ -15,11 +15,16 @@ internal class Projector<TProjection, TId>(
         CancellationToken cancellationToken
     ) where TEvent : class, IEventData
     {
-        var reducer = reducerDiscovery.GetReducer<TEvent, TProjection, TId>();
+        var reducer = reducerProvider.GetReducer<TProjection, TId, TEvent>();
+
+        if (reducer is null)
+        {
+            return;
+        }
 
         switch (reducer)
         {
-            case ICreationReducer<TEvent, TProjection, TId> creationReducer:
+            case ICreationReducer<TProjection, TId, TEvent> creationReducer:
             {
                 var projection = creationReducer.Create(@event) with { EventMetadata = @event };
 
@@ -27,7 +32,7 @@ internal class Projector<TProjection, TId>(
 
                 break;
             }
-            case IUpdateReducer<TEvent, TProjection, TId> updateReducer:
+            case IUpdateReducer<TProjection, TId, TEvent> updateReducer:
             {
                 var id = updateReducer.GetId(@event);
                 var projection = await dataStore.GetByIdExisting(id, cancellationToken);
@@ -37,13 +42,13 @@ internal class Projector<TProjection, TId>(
                     break; // Event was already reduced, skip.
                 }
 
-                var updated = updateReducer.Update(@event, projection) with { EventMetadata = @event };
+                var updated = updateReducer.Update(projection, @event) with { EventMetadata = @event };
 
                 await dataStore.Update(updated, cancellationToken);
 
                 break;
             }
-            case IDeletionReducer<TEvent, TProjection, TId> deletionReducer:
+            case IDeletionReducer<TProjection, TId, TEvent> deletionReducer:
             {
                 var id = deletionReducer.GetId(@event);
 

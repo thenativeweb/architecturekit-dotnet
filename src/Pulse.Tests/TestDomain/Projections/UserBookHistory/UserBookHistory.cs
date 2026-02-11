@@ -24,15 +24,15 @@ public record UserBookAction(
     UserAction Action
 );
 
-public class UserSignedUpEventV1Reducer : ICreationReducer<UserSignedUpEventV1, UserBookHistory, Guid>
+public class UserSignedUpEventV1Reducer : ICreationReducer<UserBookHistory, Guid, UserSignedUpEventV1>
 {
     public UserBookHistory Create(Event<UserSignedUpEventV1> @event)
         => new() { Id = @event.Data.UserId };
 }
 
-public class BookReservedEventV1Reducer : IUpdateReducer<BookReservedEventV1, UserBookHistory, Guid>
+public class BookReservedEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, BookReservedEventV1>
 {
-    public UserBookHistory Update(Event<BookReservedEventV1> @event, UserBookHistory state) =>
+    public UserBookHistory Update(UserBookHistory state, Event<BookReservedEventV1> @event) =>
         state with
         {
             Actions = state
@@ -43,9 +43,9 @@ public class BookReservedEventV1Reducer : IUpdateReducer<BookReservedEventV1, Us
     public Guid GetId(Event<BookReservedEventV1> @event) => @event.Data.UserId;
 }
 
-public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookCheckedOutEventV1, UserBookHistory, Guid>
+public class BookCheckedOutEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, BookCheckedOutEventV1>
 {
-    public UserBookHistory Update(Event<BookCheckedOutEventV1> @event, UserBookHistory state) =>
+    public UserBookHistory Update(UserBookHistory state, Event<BookCheckedOutEventV1> @event) =>
         state with
         {
             Actions = state
@@ -56,9 +56,9 @@ public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookCheckedOutEventV1
     public Guid GetId(Event<BookCheckedOutEventV1> @event) => @event.Data.UserId;
 }
 
-public class BookReturnedEventV1Reducer : IUpdateReducer<BookReturnedEventV1, UserBookHistory, Guid>
+public class BookReturnedEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, BookReturnedEventV1>
 {
-    public UserBookHistory Update(Event<BookReturnedEventV1> @event, UserBookHistory state) =>
+    public UserBookHistory Update(UserBookHistory state, Event<BookReturnedEventV1> @event) =>
         state with
         {
             Actions = state

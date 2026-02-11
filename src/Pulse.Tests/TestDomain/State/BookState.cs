@@ -14,7 +14,7 @@ public record BookState : State<Guid>
     public BookStatus Status { get; init; }
 }
 
-public class BookRegisteredEventV1Reducer : ICreationReducer<BookRegisteredEventV1, BookState, Guid>
+public class BookRegisteredEventV1Reducer : ICreationReducer<BookState, Guid, BookRegisteredEventV1>
 {
     public BookState Create(Event<BookRegisteredEventV1> @event)
         => new()
@@ -25,25 +25,25 @@ public class BookRegisteredEventV1Reducer : ICreationReducer<BookRegisteredEvent
         };
 }
 
-public class BookReservedEventV1Reducer : IUpdateReducer<BookReservedEventV1, BookState, Guid>
+public class BookReservedEventV1Reducer : IUpdateReducer<BookState, Guid, BookReservedEventV1>
 {
-    public BookState Update(Event<BookReservedEventV1> @event, BookState state) =>
+    public BookState Update(BookState state, Event<BookReservedEventV1> @event) =>
         state with { Status = BookStatus.Reserved, UserId = @event.Data.UserId };
 
     public Guid GetId(Event<BookReservedEventV1> @event) => @event.Subject.GuidFromLevel(1);
 }
 
-public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookCheckedOutEventV1, BookState, Guid>
+public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookState, Guid, BookCheckedOutEventV1>
 {
-    public BookState Update(Event<BookCheckedOutEventV1> @event, BookState state) =>
+    public BookState Update(BookState state, Event<BookCheckedOutEventV1> @event) =>
         state with { Status = BookStatus.CheckedOut, UserId = @event.Data.UserId };
 
     public Guid GetId(Event<BookCheckedOutEventV1> @event) => @event.Subject.GuidFromLevel(1);
 }
 
-public class BookReturnedEventV1Reducer : IUpdateReducer<BookReturnedEventV1, BookState, Guid>
+public class BookReturnedEventV1Reducer : IUpdateReducer<BookState, Guid, BookReturnedEventV1>
 {
-    public BookState Update(Event<BookReturnedEventV1> @event, BookState state) =>
+    public BookState Update(BookState state, Event<BookReturnedEventV1> @event) =>
         state with { Status = BookStatus.Available, UserId = null };
 
     public Guid GetId(Event<BookReturnedEventV1> @event) => @event.Subject.GuidFromLevel(1);

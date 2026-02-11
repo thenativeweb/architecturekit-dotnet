@@ -16,7 +16,7 @@ public record AuditTrailCollection<TState> : IReadOnlyCollection<StateChange<TSt
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public int Count => _auditTrail.Count;
-    public StateChange<TState>? CurrentChange => _auditTrail.LastOrDefault();
+    public StateChange<TState> CurrentChange => _auditTrail.Last();
 
-    public TState? CurrentState => CurrentChange.State;
+    public TState CurrentState => CurrentChange.State;
 }

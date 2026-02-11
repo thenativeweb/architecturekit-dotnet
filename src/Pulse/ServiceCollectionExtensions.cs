@@ -53,7 +53,51 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IEventStoreObserver, EventStoreObserver>();
         services.AddHostedService<InitializationService>();
 
+        services.AddReducers(assemblies);
+        services.AddScoped<IReducerProvider, ReducerProvider>();
+
         return services;
     }
-}
 
+    private static void AddReducers(
+        this IServiceCollection services,
+        IEnumerable<Assembly> assemblies,
+        ServiceLifetime lifetime = ServiceLifetime.Scoped
+    )
+    {
+        var reducerType = typeof(IReducer<,,>);
+        var reducers = GetTypesAssignableTo(assemblies, reducerType);
+
+        foreach (var reducer in reducers)
+        {
+            foreach (var implementation in reducer.ImplementedInterfaces)
+            {
+                if (!implementation.IsGenericType)
+                {
+                    continue;
+                }
+
+                var serviceType = implementation.ContainsGenericParameters
+                    ? reducerType
+                    : implementation;
+
+                services.Add(new ServiceDescriptor(serviceType, reducer, lifetime));
+            }
+        }
+    }
+
+    private static IEnumerable<TypeInfo> GetTypesAssignableTo(
+        IEnumerable<Assembly> assemblies,
+        Type type
+    )
+    {
+        return assemblies
+            .SelectMany(a => a.DefinedTypes)
+            .Where(t =>
+                t is { IsClass: true, IsAbstract: false }
+                && t != type
+                && t.GetInterfaces()
+                    .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == type)
+            );
+    }
+}

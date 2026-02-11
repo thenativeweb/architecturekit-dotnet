@@ -17,7 +17,7 @@ public record LibraryStats : Projection<string>
     public int TotalBooksCheckedOut => States.Count(b => b.Value is BookStatus.CheckedOut);
 }
 
-public class BookRegisteredEventV1Reducer : ICreationReducer<BookRegisteredEventV1, LibraryStats, string>
+public class BookRegisteredEventV1Reducer : ICreationReducer<LibraryStats, string, BookRegisteredEventV1>
 {
     public LibraryStats Create(Event<BookRegisteredEventV1> @event)
         => new()
@@ -28,25 +28,25 @@ public class BookRegisteredEventV1Reducer : ICreationReducer<BookRegisteredEvent
         };
 }
 
-public class BookReservedEventV1Reducer : IUpdateReducer<BookReservedEventV1, LibraryStats, string>
+public class BookReservedEventV1Reducer : IUpdateReducer<LibraryStats, string, BookReservedEventV1>
 {
-    public LibraryStats Update(Event<BookReservedEventV1> @event, LibraryStats state) =>
+    public LibraryStats Update(LibraryStats state, Event<BookReservedEventV1> @event) =>
         state with { States = state.States.Add(@event.Data.BookId, BookStatus.Reserved) };
 
     public string GetId(Event<BookReservedEventV1> @event) => "stats";
 }
 
-public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookCheckedOutEventV1, LibraryStats, string>
+public class BookCheckedOutEventV1Reducer : IUpdateReducer<LibraryStats, string, BookCheckedOutEventV1>
 {
-    public LibraryStats Update(Event<BookCheckedOutEventV1> @event, LibraryStats state) =>
+    public LibraryStats Update(LibraryStats state, Event<BookCheckedOutEventV1> @event) =>
         state with { States = state.States.Add(@event.Data.BookId, BookStatus.CheckedOut) };
 
     public string GetId(Event<BookCheckedOutEventV1> @event) => "stats";
 }
 
-public class BookReturnedEventV1Reducer : IUpdateReducer<BookReturnedEventV1, LibraryStats, string>
+public class BookReturnedEventV1Reducer : IUpdateReducer<LibraryStats, string, BookReturnedEventV1>
 {
-    public LibraryStats Update(Event<BookReturnedEventV1> @event, LibraryStats state) =>
+    public LibraryStats Update(LibraryStats state, Event<BookReturnedEventV1> @event) =>
         state with { States = state.States.Add(@event.Data.BookId, BookStatus.Available) };
 
     public string GetId(Event<BookReturnedEventV1> @event) => "stats";

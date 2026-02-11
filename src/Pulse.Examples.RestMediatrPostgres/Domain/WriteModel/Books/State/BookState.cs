@@ -1,40 +1,34 @@
-using Pulse.Annotations;
 using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
+using Pulse.Replaying;
 
 namespace Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.State;
 
 /// <summary>
 ///   This model could be used on the writing (or command) side to protect invariants.
 /// </summary>
-public record BookState : IState<BookState>
+public record BookState : State<Guid>
 {
-    public Guid Id { get; private init; }
-    public string Title { get; private init; } = null!;
-    public string Author { get; private init; } = null!;
-    public Guid? UserId { get; private init; }
-    public BookStatus Status { get; private init; }
-
-    public BookState Apply(Event @event)
-    {
-        return @event.Data switch
-        {
-            BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
-            BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
-            _ => throw new InvalidOperationException($"Unknown event for {nameof(BookState)}."),
-        };
-    }
-
-    private BookState Apply(BookRegisteredEventV1 @event) => this with
-    {
-        Id = @event.BookId,
-        Title = @event.Title,
-        Author = @event.Author
-    };
-
-    private BookState Apply(BookCheckedOutEventV1 @event) => this with
-    {
-        Status = BookStatus.CheckedOut,
-        UserId = @event.UserId
-    };
+    public string Title { get; init; } = null!;
+    public string Author { get; init; } = null!;
+    public Guid? UserId { get; init; }
+    public BookStatus Status { get; init; }
 }
 
+public class BookRegisteredEventV1Reducer : ICreationReducer<BookRegisteredEventV1, BookState, Guid>
+{
+    public BookState Create(Event<BookRegisteredEventV1> @event)
+        => new()
+        {
+            Id = @event.Data.BookId,
+            Title = @event.Data.Title,
+            Author = @event.Data.Author
+        };
+}
+
+public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookCheckedOutEventV1, BookState, Guid>
+{
+    public BookState Update(Event<BookCheckedOutEventV1> @event, BookState state) =>
+        state with { Status = BookStatus.Reserved, UserId = @event.Data.UserId };
+
+    public Guid GetId(Event<BookCheckedOutEventV1> @event) => @event.Subject.GuidFromLevel(1);
+}

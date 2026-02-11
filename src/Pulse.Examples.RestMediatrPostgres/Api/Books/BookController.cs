@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Pulse.Examples.RestMediatrPostgres.Api.Books.Dtos;
 using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
+using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Commands;
 using Pulse.Examples.RestMediatrPostgres.Infrastructure;
 
@@ -11,7 +12,7 @@ namespace Pulse.Examples.RestMediatrPostgres.Api.Books;
 [Route("/books")]
 public class BookController(
     IMediator mediator,
-    ICollectionProjectionRepository<Book, Guid> collectionProjectionRepository
+    IProjectionRepository<Book, Guid> projectionRepository
 ) : ControllerBase
 {
     [HttpGet("{id}")]
@@ -20,7 +21,7 @@ public class BookController(
         CancellationToken cancellationToken
     )
     {
-        var book = await collectionProjectionRepository.GetById(id, cancellationToken);
+        var book = await projectionRepository.GetById(id, cancellationToken);
 
         return book.ToDto();
     }
@@ -30,7 +31,7 @@ public class BookController(
         CancellationToken cancellationToken
     )
     {
-        var books = await collectionProjectionRepository.GetAll(cancellationToken);
+        var books = await projectionRepository.GetAll(cancellationToken);
 
         return books.Select(b => b.ToDto());
     }

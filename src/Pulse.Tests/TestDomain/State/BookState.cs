@@ -1,4 +1,4 @@
-using Pulse.Annotations;
+using Pulse.Replaying;
 using Pulse.Tests.TestDomain.Events;
 
 namespace Pulse.Tests.TestDomain.State;
@@ -6,41 +6,45 @@ namespace Pulse.Tests.TestDomain.State;
 /// <summary>
 ///   This model could be used on the writing (or command) side to protect invariants.
 /// </summary>
-public record BookState : IState<BookState>
+public record BookState : State<Guid>
 {
-    public Guid Id { get; private init; }
-    public string Title { get; private init; } = null!;
-    public string Author { get; private init; } = null!;
-    public Guid? UserId { get; private init; }
-    public BookStatus Status { get; private init; }
-
-    public BookState Apply(Event @event)
-    {
-        return @event.Data switch
-        {
-            BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
-            BookReservedEventV1 bookReservedEventV1 => Apply(bookReservedEventV1),
-            BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
-            BookReturnedEventV1 bookReturnedEventV1 => Apply(bookReturnedEventV1),
-            _ => throw new InvalidOperationException($"Unknown event for {nameof(BookState)}."),
-        };
-    }
-
-    private BookState Apply(BookRegisteredEventV1 @event) => this with
-    {
-        Id = @event.BookId,
-        Title = @event.Title,
-        Author = @event.Author
-    };
-
-    private BookState Apply(BookReservedEventV1 @event) => this with { Status = BookStatus.Reserved, UserId = @event.UserId };
-
-    private BookState Apply(BookCheckedOutEventV1 @event) => this with
-    {
-        Status = BookStatus.CheckedOut,
-        UserId = @event.UserId
-    };
-
-    private BookState Apply(BookReturnedEventV1 _) => this with { Status = BookStatus.Available, UserId = null };
+    public string Title { get; init; } = null!;
+    public string Author { get; init; } = null!;
+    public Guid? UserId { get; init; }
+    public BookStatus Status { get; init; }
 }
 
+public class BookRegisteredEventV1Reducer : ICreationReducer<BookRegisteredEventV1, BookState, Guid>
+{
+    public BookState Create(Event<BookRegisteredEventV1> @event)
+        => new()
+        {
+            Id = @event.Data.BookId,
+            Title = @event.Data.Title,
+            Author = @event.Data.Author
+        };
+}
+
+public class BookReservedEventV1Reducer : IUpdateReducer<BookReservedEventV1, BookState, Guid>
+{
+    public BookState Update(Event<BookReservedEventV1> @event, BookState state) =>
+        state with { Status = BookStatus.Reserved, UserId = @event.Data.UserId };
+
+    public Guid GetId(Event<BookReservedEventV1> @event) => @event.Subject.GuidFromLevel(1);
+}
+
+public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookCheckedOutEventV1, BookState, Guid>
+{
+    public BookState Update(Event<BookCheckedOutEventV1> @event, BookState state) =>
+        state with { Status = BookStatus.CheckedOut, UserId = @event.Data.UserId };
+
+    public Guid GetId(Event<BookCheckedOutEventV1> @event) => @event.Subject.GuidFromLevel(1);
+}
+
+public class BookReturnedEventV1Reducer : IUpdateReducer<BookReturnedEventV1, BookState, Guid>
+{
+    public BookState Update(Event<BookReturnedEventV1> @event, BookState state) =>
+        state with { Status = BookStatus.Available, UserId = null };
+
+    public Guid GetId(Event<BookReturnedEventV1> @event) => @event.Subject.GuidFromLevel(1);
+}

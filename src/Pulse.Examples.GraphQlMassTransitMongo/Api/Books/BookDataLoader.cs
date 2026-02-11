@@ -1,10 +1,11 @@
 using Pulse.Defaults;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections.Catalog;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Api.Books;
 
 public class BookDataLoader(
-    ICollectionProjectionRepository<Book, Guid> repository,
+    IProjectionRepository<Book, Guid> repository,
     IBatchScheduler batchScheduler,
     DataLoaderOptions options
 ) : BatchDataLoader<Guid, Book>(batchScheduler, options)

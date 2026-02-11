@@ -1,5 +1,4 @@
 using MassTransit;
-using Pulse.Annotations;
 using Pulse.Publishing;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Shared;

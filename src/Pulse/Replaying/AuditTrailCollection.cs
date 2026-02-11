@@ -2,22 +2,21 @@ using System.Collections;
 
 namespace Pulse.Replaying;
 
-public record AuditTrailCollection<T> : IReadOnlyCollection<StateChange<T>> where T : IReplayable<T>, new()
+public record AuditTrailCollection<TState> : IReadOnlyCollection<StateChange<TState>>
 {
-    private readonly IList<StateChange<T>> _auditTrail;
+    private readonly IList<StateChange<TState>> _auditTrail;
 
-    internal AuditTrailCollection(IEnumerable<StateChange<T>> stateChanges)
+    internal AuditTrailCollection(IEnumerable<StateChange<TState>> stateChanges)
     {
         _auditTrail = [.. stateChanges];
     }
 
-    public IEnumerator<StateChange<T>> GetEnumerator() => _auditTrail.GetEnumerator();
+    public IEnumerator<StateChange<TState>> GetEnumerator() => _auditTrail.GetEnumerator();
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public int Count => _auditTrail.Count;
-    public StateChange<T>? CurrentChange => _auditTrail.LastOrDefault();
+    public StateChange<TState>? CurrentChange => _auditTrail.LastOrDefault();
 
-    public T CurrentState => CurrentChange is not null ? CurrentChange.State : new T();
+    public TState? CurrentState => CurrentChange.State;
 }
-

@@ -10,7 +10,6 @@ public record CheckOutBookCommand(
     Guid UserId
 );
 
-
 public class CheckOutBookCommandHandler(
     IEventStore eventStore
 ) : IConsumer<CheckOutBookCommand>

@@ -1,5 +1,4 @@
 using MediatR;
-using Pulse.Annotations;
 using Pulse.Publishing;
 
 namespace Pulse.Examples.RestMediatrPostgres.Shared;

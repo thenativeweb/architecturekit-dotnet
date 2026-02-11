@@ -1,0 +1,22 @@
+namespace Pulse.Projecting;
+
+/// <summary>
+///   Implementations provide access to projections using a persistence mechanism of choice.
+/// </summary>
+public interface IProjectionDataStore<TProjection, TId> where TProjection : Projection<TId>, new()
+{
+    public Task<TProjection> GetByIdExisting(
+        TId id,
+        CancellationToken cancellationToken
+    );
+
+    public Task Update(
+        TProjection projection,
+        CancellationToken cancellationToken
+    );
+
+    public Task DeleteById(
+        TId id,
+        CancellationToken cancellationToken
+    );
+}

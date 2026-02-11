@@ -10,10 +10,11 @@ namespace Pulse.Store;
 /// <summary>
 ///   A convenient wrapper for the EventSourcingDb client
 /// </summary>
-public class EventStore(
+internal class EventStore(
     IClient client,
     IEventConverter eventConverter,
     IEventTypeConverter eventTypeConverter,
+    IReducerDiscovery reducerDiscovery,
     IOptions<PulseOptions> options
 ) : IEventStore
 {
@@ -52,7 +53,9 @@ public class EventStore(
                     IsSubjectPopulatedPrecondition populated =>
                         EventSourcingDb.Types.Precondition.IsSubjectPopulatedPrecondition(populated.Subject),
                     IsSubjectOnEventIdPrecondition eventId =>
-                        EventSourcingDb.Types.Precondition.IsSubjectOnEventIdPrecondition(eventId.Subject, eventId.EventId.ToString()),
+                        EventSourcingDb.Types.Precondition.IsSubjectOnEventIdPrecondition(
+                            eventId.Subject, eventId.EventId.ToString()
+                        ),
                     IsEventQlQueryTruePrecondition eventQl =>
                         EventSourcingDb.Types.Precondition.IsEventQlQueryTruePrecondition(eventQl.Query),
                     _ => throw new ArgumentOutOfRangeException(nameof(p), p, null)
@@ -184,10 +187,10 @@ public class EventStore(
         return eventTypeConverter.Convert(eventType);
     }
 
-    public async Task<AuditTrailCollection<T>> GetAuditTrail<T>(
+    public async Task<AuditTrailCollection<TState>> GetAuditTrail<TState>(
         Subject subject,
         CancellationToken cancellationToken
-    ) where T : IReplayable<T>, new()
+    )
     {
         var events = GetEvents(
             subject,
@@ -195,20 +198,93 @@ public class EventStore(
             cancellationToken
         );
 
-        var replay = await Replay<T>.New().ApplyEventStream(events);
-
-        return replay.GetAuditTrail();
+        return await GetAuditTrailFromEvents<TState>(events, cancellationToken);
     }
 
-    public Task<T> GetCurrentState<T>(
+    public Task<TState?> GetCurrentState<TState>(
         Subject subject,
         CancellationToken cancellationToken
-    ) where T : IReplayable<T>, new()
+    ) => GetAuditTrail<TState>(subject, cancellationToken)
+        .ContinueWith(
+            auditTrail => auditTrail.Result.CurrentState,
+            cancellationToken
+        );
+
+    public async Task<AuditTrailCollection<TState>> GetAuditTrail<TState>(
+        string query,
+        CancellationToken cancellationToken
+    )
     {
-        return GetAuditTrail<T>(subject, cancellationToken)
-            .ContinueWith(
-                auditTrail => auditTrail.Result.CurrentState,
-                cancellationToken
-            );
+        var events = RunEventQlQuery<Event>(
+            query,
+            cancellationToken
+        );
+
+        if (events is null)
+        {
+            throw new Exception("Query did not return any events.");
+        }
+
+        return await GetAuditTrailFromEvents<TState>(events!, cancellationToken);
+    }
+
+    public Task<TState?> GetCurrentState<TState>(
+        string query,
+        CancellationToken cancellationToken
+    ) => GetAuditTrail<TState>(query, cancellationToken)
+        .ContinueWith(
+            auditTrail => auditTrail.Result.CurrentState,
+            cancellationToken
+        );
+
+    private async Task<AuditTrailCollection<TState>> GetAuditTrailFromEvents<TState>(
+        IAsyncEnumerable<Event> events,
+        CancellationToken cancellationToken
+    )
+    {
+        TState? state = default;
+        List<StateChange<TState>> stateChanges = [];
+        await foreach (var @event in events.WithCancellation(cancellationToken))
+        {
+            var genericEvent = @event.ToGenericEvent();
+            state = ApplyEvent(state, genericEvent);
+
+            stateChanges.Add(new StateChange<TState>(@event, state));
+        }
+
+        return new AuditTrailCollection<TState>(stateChanges);
+    }
+
+    private TState ApplyEvent<TState, TId, TEvent>(
+        TState? state,
+        Event<TEvent> @event
+    ) where TState : State<TId> where TEvent : class, IEventData
+    {
+        var reducer = reducerDiscovery.GetReducer<TState, TId>(@event.Data.GetType());
+
+        switch (reducer)
+        {
+            case ICreationReducer<TEvent, TState, TId> creationReducer:
+                return creationReducer.Create(@event);
+            case IUpdateReducer<TEvent, TState, TId> updateReducer:
+            {
+                if (state is null)
+                {
+                    throw new Exception("Expected existing state for update event, but state was null.");
+                }
+
+                var id = updateReducer.GetId(@event);
+                if (id is null || id.Equals(state.Id))
+                {
+                    throw new Exception("Id mismatch.");
+                }
+
+                return updateReducer.Update(@event, state);
+            }
+            case IDeletionReducer<TEvent, TState, TId>:
+                throw new Exception("Deletion is not supported on the write-side.");
+            default:
+                throw new Exception();
+        }
     }
 }

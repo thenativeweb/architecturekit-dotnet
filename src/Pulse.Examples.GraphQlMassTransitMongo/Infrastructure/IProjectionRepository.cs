@@ -1,13 +1,13 @@
 namespace Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 
-public interface ICollectionProjectionRepository<T, TId>
+public interface IProjectionRepository<TProjection, TId>
 {
-    public Task<T> GetById(
+    public Task<TProjection> GetById(
         TId id,
         CancellationToken cancellationToken
     );
 
-    public Task<IEnumerable<T>> GetAll(
+    public Task<IEnumerable<TProjection>> GetAll(
         CancellationToken cancellationToken
     );
 }

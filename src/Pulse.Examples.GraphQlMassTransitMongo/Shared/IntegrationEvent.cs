@@ -1,5 +1,3 @@
-using Pulse.Annotations;
-
 namespace Pulse.Examples.GraphQlMassTransitMongo.Shared;
 
 /// <summary>

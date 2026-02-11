@@ -1,5 +1,3 @@
-using Pulse.Annotations;
-
 namespace Pulse;
 
 public record Event<T> : EventMetadata where T : class, IEventData
@@ -24,6 +22,20 @@ public record Event<T> : EventMetadata where T : class, IEventData
 public record Event : EventMetadata
 {
     public required IEventData Data { get; init; }
+
+    public dynamic ToGenericEvent()
+    {
+        var eventType = Data.GetType();
+        var genericEventType = typeof(Event<>).MakeGenericType(eventType);
+
+        var genericEvent = Activator.CreateInstance(genericEventType, this);
+        if (genericEvent is null)
+        {
+            throw new InvalidOperationException($"Could not create generic event of type {genericEventType.FullName}");
+        }
+
+        return genericEvent;
+    }
 }
 
 public record EventMetadata
@@ -43,4 +55,3 @@ public record EventCandidate(
     Subject Subject,
     IEventData Data
 );
-

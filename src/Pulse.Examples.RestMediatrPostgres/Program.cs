@@ -3,6 +3,7 @@ using Pulse;
 using Pulse.Examples.RestMediatrPostgres.Api;
 using Pulse.Examples.RestMediatrPostgres.Domain;
 using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
+using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.RestMediatrPostgres.Infrastructure;
 using Pulse.Examples.RestMediatrPostgres.Shared;
 using Pulse.Observing;
@@ -29,8 +30,7 @@ builder.Services.AddPulse(
     )
     .WithDefaultCheckpointStore()
     .AddEventPublisher<MediatorEventPublisher>()
-    .AddCollectionProjection<Book, Guid, CollectionProjectionRepository<Book, Guid>,
-        ICollectionProjectionRepository<Book, Guid>>();
+    .AddProjection<Book, Guid, ProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>();
 
 builder.Services.AddPresentation();
 builder.Services.AddApplication(assembly);

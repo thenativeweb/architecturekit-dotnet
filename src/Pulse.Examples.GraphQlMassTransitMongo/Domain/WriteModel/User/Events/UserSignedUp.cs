@@ -1,5 +1,3 @@
-using Pulse.Annotations;
-
 namespace Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.User.Events;
 
 [EventType("de.pulse.tests.user-signed-up.v1")]

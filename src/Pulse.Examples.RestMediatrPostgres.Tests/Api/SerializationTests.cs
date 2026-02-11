@@ -4,6 +4,7 @@ using FluentAssertions;
 using Pulse.Examples.RestMediatrPostgres.Api.Books;
 using Pulse.Examples.RestMediatrPostgres.Api.Books.Dtos;
 using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
+using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
 using Pulse.Utils;
 using Xunit;
@@ -21,10 +22,16 @@ public class SerializationTests
             "Brave New World",
             "Aldous Huxley"
         );
-        var bookRegisteredEvent = new EventDataBuilder()
+        var bookRegisteredEvent = new EventBuilder()
             .WithData(bookRegisteredEventData)
             .Build();
-        var book = new Book().Project(bookRegisteredEvent).ToDto();
+        var book = new Book
+        {
+            Id = bookRegisteredEventData.BookId,
+            Author = bookRegisteredEventData.Author,
+            Title = bookRegisteredEventData.Title,
+            EventMetadata = bookRegisteredEvent
+        }.ToDto();
 
         var json = JsonSerializer.Serialize(book);
 

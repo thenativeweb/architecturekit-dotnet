@@ -1,4 +1,5 @@
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections.Catalog;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 

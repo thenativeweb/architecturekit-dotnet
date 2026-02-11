@@ -1,12 +1,10 @@
-using Pulse.Annotations;
-
 namespace Pulse.Publishing;
 
 public interface IEventPublisher
 {
-    public Task PublishAsync<T>(
-        Event<T> @event,
+    public Task PublishAsync<TEvent>(
+        Event<TEvent> @event,
         CancellationToken cancellationToken
-    ) where T : class, IEventData;
+    ) where TEvent : class, IEventData;
 }
 

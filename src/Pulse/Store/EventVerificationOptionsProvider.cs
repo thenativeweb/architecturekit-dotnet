@@ -2,7 +2,7 @@ using NSec.Cryptography;
 
 namespace Pulse.Store;
 
-public class EventVerificationOptionsProvider : IEventVerificationOptionsProvider
+internal class EventVerificationOptionsProvider : IEventVerificationOptionsProvider
 {
     public byte[]? Key { get; }
     public EventVerificationPolicy Policy { get; }

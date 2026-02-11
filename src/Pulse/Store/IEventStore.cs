@@ -59,13 +59,23 @@ public interface IEventStore
         CancellationToken token = default
     );
 
-    public Task<AuditTrailCollection<T>> GetAuditTrail<T>(
+    public Task<AuditTrailCollection<TState>> GetAuditTrail<TState>(
         Subject subject,
         CancellationToken cancellationToken
-    ) where T : IReplayable<T>, new();
+    );
 
-    public Task<T> GetCurrentState<T>(
+    public Task<TState> GetCurrentState<TState>(
         Subject subject,
         CancellationToken cancellationToken
-    ) where T : IReplayable<T>, new();
+    );
+
+    public Task<AuditTrailCollection<TState>> GetAuditTrail<TState>(
+        string query,
+        CancellationToken cancellationToken
+    );
+
+    public Task<TState> GetCurrentState<TState>(
+        string query,
+        CancellationToken cancellationToken
+    );
 }

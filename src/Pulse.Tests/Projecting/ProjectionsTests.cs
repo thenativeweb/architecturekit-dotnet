@@ -3,6 +3,9 @@ using Pulse.Defaults;
 using Pulse.Store;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.Projections;
+using Pulse.Tests.TestDomain.Projections.Search;
+using Pulse.Tests.TestDomain.Projections.Stats;
+using Pulse.Tests.TestDomain.Projections.UserBookHistory;
 using Pulse.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
@@ -18,9 +21,9 @@ public class ProjectionsTests(
     public async Task Projections()
     {
         var eventStore = fixture.Get<IEventStore>(testOutputHelper);
-        var userBookHistoryRepo = fixture.Get<ICollectionProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
-        var bookRepo = fixture.Get<ICollectionProjectionRepository<Book, Guid>>(testOutputHelper);
-        var libraryStatsRepo = fixture.Get<InMemoryInstanceProjectionRepository<LibraryStats>>(testOutputHelper);
+        var userBookHistoryRepo = fixture.Get<IProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
+        var bookRepo = fixture.Get<IProjectionRepository<Book, Guid>>(testOutputHelper);
+        var libraryStatsRepo = fixture.Get<InMemoryProjectionRepository<LibraryStats, string>>(testOutputHelper);
 
         await fixture.StartObserver(testOutputHelper);
 
@@ -68,7 +71,7 @@ public class ProjectionsTests(
         userBookHistory.Id.Should().Be(userId);
         userBookHistory.CheckedOutBooksCount.Should().Be(1);
 
-        var libraryStats = await libraryStatsRepo.GetIfExisting(TestContext.Current.CancellationToken);
+        var libraryStats = await libraryStatsRepo.GetById("stats", TestContext.Current.CancellationToken);
         libraryStats!.TotalBooksAvailable.Should().Be(0);
         libraryStats.TotalBooksCheckedOut.Should().Be(1);
 
@@ -91,7 +94,7 @@ public class ProjectionsTests(
 
         userBookHistory.CheckedOutBooksCount.Should().Be(0);
 
-        libraryStats = await libraryStatsRepo.GetIfExisting(TestContext.Current.CancellationToken);
+        libraryStats = await libraryStatsRepo.GetById("stats", TestContext.Current.CancellationToken);
         libraryStats!.TotalBooksAvailable.Should().Be(1);
         libraryStats.TotalBooksCheckedOut.Should().Be(0);
         libraryStats.EventMetadata.Id.Should().Be(2);

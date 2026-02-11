@@ -1,6 +1,6 @@
 namespace Pulse.Store;
 
-public interface IEventDiscovery
+internal interface IEventDiscovery
 {
     public IReadOnlyDictionary<string, DiscoveredEvent> EventTypes { get; }
 }

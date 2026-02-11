@@ -4,26 +4,7 @@ namespace Pulse.Replaying;
 ///   Contains a state together with the event that led to this state.
 ///   To be used on the writing (or command) side, it contains the whole event.
 /// </summary>
-public record StateChange<T>(
+public record StateChange<TState>(
     Event Event,
-    T State
-) where T : IReplayable<T>, new();
-
-public static class StateChangeExtensions
-{
-    public static StateChange<T> Apply<T>(
-        this StateChange<T> stateChange,
-        Event @event
-    ) where T : IReplayable<T>, new()
-    {
-        if (@event.Id <= stateChange.Event.Id)
-        {
-            return stateChange;
-        }
-
-        var newState = stateChange.State.Apply(@event);
-
-        return new StateChange<T>(@event, newState);
-    }
-}
-
+    TState State
+);

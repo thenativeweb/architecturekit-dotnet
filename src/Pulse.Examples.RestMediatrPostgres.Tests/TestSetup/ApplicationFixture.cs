@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Pulse.Defaults;
 using Pulse.Examples.RestMediatrPostgres.Domain;
 using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
+using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
 using Pulse.Observing;
 using Pulse.Projecting;
 using Pulse.Utils.TestContainers;
@@ -32,8 +33,8 @@ public class ApplicationFixture : TestBedFixture
                 [assembly]
             )
             .WithDefaultCheckpointStore()
-            .AddCollectionProjection<Book, Guid, InMemoryCollectionProjectionProjectionRepository<Book, Guid>,
-                ICollectionProjectionRepository<Book, Guid>>();
+            .AddProjection<Book, Guid, InMemoryProjectionRepository<Book, Guid>,
+                IProjectionRepository<Book, Guid>>();
     }
 
     protected override IEnumerable<TestAppSettings> GetTestAppSettings()

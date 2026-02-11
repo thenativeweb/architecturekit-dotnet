@@ -6,7 +6,7 @@ using Pulse.Store;
 
 namespace Pulse;
 
-public class InitializationService : BackgroundService
+internal class InitializationService : BackgroundService
 {
     private readonly ILogger<InitializationService> _logger;
     private readonly IEventStoreObserver _eventStoreObserver;

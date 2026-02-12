@@ -1,9 +1,12 @@
 namespace Pulse.Replaying;
 
 /// <summary>
-///   Marks state that is rebuilt from the event store by replaying events.
+///   Marks write-side state that is rebuilt from the event store by replaying events.
 /// </summary>
-public abstract record State<TId>
+public abstract record State<TId> : Unique<TId>
 {
-    public TId Id { get; init; } = default!;
+    /// <summary>
+    ///   Metadata of the last replayed event.
+    /// </summary>
+    public Event Event { get; init; } = null!;
 }

@@ -188,10 +188,10 @@ internal class EventStore(
         return eventTypeConverter.Convert(eventType);
     }
 
-    public async Task<AuditTrailCollection<TState>> GetAuditTrail<TState>(
+    public async Task<IReadOnlyCollection<TState>> Replay<TState, TId>(
         Subject subject,
         CancellationToken cancellationToken
-    )
+    ) where TState : State<TId>
     {
         var events = GetEvents(
             subject,
@@ -199,22 +199,24 @@ internal class EventStore(
             cancellationToken
         );
 
-        return await GetAuditTrailFromEvents<TState>(events, cancellationToken);
+        return await GetAuditTrailFromEvents<TState, TId>(events, cancellationToken);
     }
 
-    public Task<TState> GetCurrentState<TState>(
+    public async Task<TState> ReplayToCurrentState<TState, TId>(
         Subject subject,
         CancellationToken cancellationToken
-    ) => GetAuditTrail<TState>(subject, cancellationToken)
-        .ContinueWith(
-            auditTrail => auditTrail.Result.CurrentState,
-            cancellationToken
-        );
+    ) where TState : State<TId>
+    {
+        var auditTrail = await Replay<TState, TId>(subject, cancellationToken);
 
-    public async Task<AuditTrailCollection<TState>> GetAuditTrail<TState>(
+        return auditTrail.Last();
+    }
+
+
+    public async Task<IReadOnlyCollection<TState>> Replay<TState, TId>(
         string query,
         CancellationToken cancellationToken
-    )
+    ) where TState : State<TId>
     {
         var events = RunEventQlQuery<Event>(
             query,
@@ -226,34 +228,34 @@ internal class EventStore(
             throw new Exception("Query did not return any events.");
         }
 
-        return await GetAuditTrailFromEvents<TState>(events!, cancellationToken);
+        return await GetAuditTrailFromEvents<TState, TId>(events, cancellationToken);
     }
 
-    public Task<TState> GetCurrentState<TState>(
+    public async Task<TState> ReplayToCurrentState<TState, TId>(
         string query,
         CancellationToken cancellationToken
-    ) => GetAuditTrail<TState>(query, cancellationToken)
-        .ContinueWith(
-            auditTrail => auditTrail.Result.CurrentState,
-            cancellationToken
-        );
+    ) where TState : State<TId>
+    {
+        var auditTrail = await Replay<TState, TId>(query, cancellationToken);
 
-    private async Task<AuditTrailCollection<TState>> GetAuditTrailFromEvents<TState>(
+        return auditTrail.Last();
+    }
+
+    private async Task<IReadOnlyCollection<TState>> GetAuditTrailFromEvents<TState, TId>(
         IAsyncEnumerable<Event> events,
         CancellationToken cancellationToken
-    )
+    ) where TState : State<TId>
     {
-        List<StateChange<TState>> stateChanges = [];
+        List<TState> states = [];
         await foreach (var @event in events.WithCancellation(cancellationToken))
         {
-            var lastStateChange = stateChanges.LastOrDefault();
-            var lastState = lastStateChange is not null ? lastStateChange.State : default;
+            var lastState = states.LastOrDefault();
             var genericEvent = @event.ToGenericEvent();
 
             var method = typeof(EventStore).GetMethod(
                 nameof(ApplyEvent), BindingFlags.NonPublic | BindingFlags.Instance
             );
-            var genericMethod = method!.MakeGenericMethod(typeof(TState), typeof(Guid), @event.Data.GetType());
+            var genericMethod = method!.MakeGenericMethod(typeof(TState), typeof(TId), @event.Data.GetType());
             var newState = (TState?)genericMethod.Invoke(this, [lastState, genericEvent]);
 
             if (newState is null)
@@ -261,10 +263,10 @@ internal class EventStore(
                 continue; // Skip events for which no reducer was found.
             }
 
-            stateChanges.Add(new StateChange<TState>(@event, newState));
+            states.Add(newState);
         }
 
-        return new AuditTrailCollection<TState>(stateChanges);
+        return states.AsReadOnly();
     }
 
     private TState? ApplyEvent<TState, TId, TEvent>(
@@ -282,7 +284,7 @@ internal class EventStore(
         switch (reducer)
         {
             case ICreationReducer<TState, TId, TEvent> creationReducer:
-                return creationReducer.Create(@event);
+                return creationReducer.Create(@event) with { Event = @event.ToEvent() };
             case IUpdateReducer<TState, TId, TEvent> updateReducer:
             {
                 if (state is null)
@@ -296,12 +298,10 @@ internal class EventStore(
                     throw new Exception("Id mismatch.");
                 }
 
-                return updateReducer.Update(state, @event);
+                return updateReducer.Update(state, @event) with { Event = @event.ToEvent() };
             }
-            case IDeletionReducer<TState, TId, TEvent>:
-                throw new Exception("Deletion is not supported on the write-side.");
             default:
-                throw new Exception();
+                throw new Exception("Deletion is not supported on the write-side.");
         }
     }
 }

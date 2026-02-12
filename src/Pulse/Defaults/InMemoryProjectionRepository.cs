@@ -58,6 +58,16 @@ public class InMemoryProjectionRepository<TProjection, TId>
         return Task.FromResult(result.AsEnumerable());
     }
 
+    public Task Create(
+        TProjection projection,
+        CancellationToken cancellationToken
+    )
+    {
+        _store[projection.Id] = projection;
+
+        return Task.CompletedTask;
+    }
+
     public Task Update(
         TProjection projection,
         CancellationToken cancellationToken

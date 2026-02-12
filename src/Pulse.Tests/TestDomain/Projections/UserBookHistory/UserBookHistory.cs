@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Pulse.Projecting;
 using Pulse.Tests.TestDomain.Events;
 
@@ -9,12 +8,12 @@ namespace Pulse.Tests.TestDomain.Projections.UserBookHistory;
 /// </summary>
 public record UserBookHistory : Projection<Guid>
 {
-    public ImmutableList<UserBookAction> Actions { get; init; } = [];
+    public IEnumerable<UserBookAction> Actions { get; init; } = [];
 
     public int CheckedOutBooksCount => Actions
-        .OrderByDescending(a => a.TimeStamp)
+        .OrderBy(a => a.TimeStamp)
         .GroupBy(a => a.BookId)
-        .Select(a => a.First())
+        .Select(a => a.Last())
         .Count(a => a.Action is UserAction.CheckedOut);
 }
 
@@ -35,9 +34,10 @@ public class BookReservedEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, 
     public UserBookHistory Update(UserBookHistory state, Event<BookReservedEventV1> @event) =>
         state with
         {
-            Actions = state
-                .Actions
-                .Add(new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.Reserved))
+            Actions =
+            [
+                ..state.Actions, new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.Reserved)
+            ]
         };
 
     public Guid GetId(Event<BookReservedEventV1> @event) => @event.Data.UserId;
@@ -48,9 +48,10 @@ public class BookCheckedOutEventV1Reducer : IUpdateReducer<UserBookHistory, Guid
     public UserBookHistory Update(UserBookHistory state, Event<BookCheckedOutEventV1> @event) =>
         state with
         {
-            Actions = state
-                .Actions
-                .Add(new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.CheckedOut))
+            Actions =
+            [
+                ..state.Actions, new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.CheckedOut)
+            ]
         };
 
     public Guid GetId(Event<BookCheckedOutEventV1> @event) => @event.Data.UserId;
@@ -61,9 +62,10 @@ public class BookReturnedEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, 
     public UserBookHistory Update(UserBookHistory state, Event<BookReturnedEventV1> @event) =>
         state with
         {
-            Actions = state
-                .Actions
-                .Add(new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.Returned))
+            Actions =
+            [
+                ..state.Actions, new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.Returned)
+            ]
         };
 
     public Guid GetId(Event<BookReturnedEventV1> @event) => @event.Data.UserId;

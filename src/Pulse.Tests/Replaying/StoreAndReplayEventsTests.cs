@@ -54,24 +54,25 @@ public class StoreAndReplayEventsTests(
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        var auditTrail = await eventStore.GetAuditTrail<BookState>(
+        var states = await eventStore.Replay<BookState, Guid>(
             new Subject($"/books/{bookId}"),
             TestContext.Current.CancellationToken
         );
 
-        auditTrail.Count.Should().Be(2);
-        auditTrail.CurrentState.Id.Should().Be(bookId);
-        auditTrail.CurrentState.Status.Should().Be(BookStatus.Reserved);
-        auditTrail.CurrentState.UserId.Should().Be(bookReserved.UserId);
-        auditTrail.CurrentState.Author.Should().Be(bookRegistered.Author);
-        auditTrail.CurrentState.Title.Should().Be(bookRegistered.Title);
+        states.Count.Should().Be(2);
 
-        var book = await eventStore.GetCurrentState<BookState>(
+        var currentState = states.Last();
+        currentState.Id.Should().Be(bookId);
+        currentState.Status.Should().Be(BookStatus.Reserved);
+        currentState.UserId.Should().Be(bookReserved.UserId);
+        currentState.Author.Should().Be(bookRegistered.Author);
+        currentState.Title.Should().Be(bookRegistered.Title);
+
+        var book = await eventStore.ReplayToCurrentState<BookState, Guid>(
             new Subject($"/books/{bookId}"),
             TestContext.Current.CancellationToken
         );
 
-        book.Should().Be(auditTrail.CurrentState);
+        book.Should().BeEquivalentTo(currentState);
     }
 }
-

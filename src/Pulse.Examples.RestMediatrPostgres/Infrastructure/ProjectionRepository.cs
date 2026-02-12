@@ -3,47 +3,57 @@ using Pulse.Projecting;
 
 namespace Pulse.Examples.RestMediatrPostgres.Infrastructure;
 
-public class ProjectionRepository<T, TId>(
+public class ProjectionRepository<TProjection, TId>(
     PostgreSqlDbContext dbContext
-) : IProjectionDataStore<T, TId>, IProjectionRepository<T, TId>
-    where T : Projection<TId>, new()
+) : IProjectionDataStore<TProjection, TId>, IProjectionRepository<TProjection, TId>
+    where TProjection : Projection<TId>, new()
 {
-    public async Task<T> GetById(
+    public async Task<TProjection> GetById(
         TId id,
         CancellationToken cancellationToken
     )
     {
-        var projectionChange = await dbContext.Set<T>()
+        var projectionChange = await dbContext.Set<TProjection>()
             .AsNoTracking()
             .SingleAsync(b => b.Id!.Equals(id), cancellationToken);
 
         return projectionChange;
     }
 
-    public async Task<IEnumerable<T>> GetAll(
+    public async Task<IEnumerable<TProjection>> GetAll(
         CancellationToken cancellationToken
     )
     {
-        return await dbContext.Set<T>()
+        return await dbContext.Set<TProjection>()
             .AsNoTracking()
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<T> GetByIdExisting(
+    public async Task<TProjection> GetByIdExisting(
         TId id,
         CancellationToken cancellationToken
     )
     {
-        return await dbContext.Set<T>()
+        return await dbContext.Set<TProjection>()
             .SingleAsync(b => b.Id!.Equals(id), cancellationToken);
     }
 
-    public async Task Update(
-        T projection,
+    public async Task Create(
+        TProjection projection,
         CancellationToken cancellationToken
     )
     {
-        dbContext.Set<T>().Update(projection);
+        dbContext.Set<TProjection>().Add(projection);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task Update(
+        TProjection projection,
+        CancellationToken cancellationToken
+    )
+    {
+        dbContext.Set<TProjection>().Update(projection);
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
@@ -53,11 +63,11 @@ public class ProjectionRepository<T, TId>(
         CancellationToken cancellationToken
     )
     {
-        var projectionChange = await dbContext.Set<T>()
+        var projectionChange = await dbContext.Set<TProjection>()
             .AsNoTracking()
             .SingleAsync(b => b.Id!.Equals(id), cancellationToken);
 
-        dbContext.Set<T>().Remove(projectionChange);
+        dbContext.Set<TProjection>().Remove(projectionChange);
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }

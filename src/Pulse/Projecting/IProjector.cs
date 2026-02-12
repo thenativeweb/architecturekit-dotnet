@@ -1,6 +1,6 @@
 namespace Pulse.Projecting;
 
-internal interface IProjector
+public interface IProjector
 {
     public Task Project<TEvent>(
         Event<TEvent> @event,

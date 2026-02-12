@@ -99,6 +99,17 @@ public class ProjectionRepository<TProjection, TId>(
         }
     }
 
+    public async Task Create(
+        TProjection document,
+        CancellationToken cancellationToken
+    )
+    {
+        await _collection.InsertOneAsync(
+            document,
+            cancellationToken: cancellationToken
+        );
+    }
+
     public async Task Update(
         TProjection document,
         CancellationToken cancellationToken

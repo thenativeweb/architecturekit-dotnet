@@ -17,6 +17,21 @@ public record Event<T> : EventMetadata where T : class, IEventData
         SignatureVerified = @event.SignatureVerified;
         HashVerified = @event.HashVerified;
     }
+
+    public Event ToEvent()
+        => new()
+        {
+            Data = Data,
+            Id = Id,
+            Time = Time,
+            Source = Source,
+            Type = Type,
+            Subject = Subject,
+            Signature = Signature,
+            Hash = Hash,
+            SignatureVerified = SignatureVerified,
+            HashVerified = HashVerified
+        };
 }
 
 public record Event : EventMetadata

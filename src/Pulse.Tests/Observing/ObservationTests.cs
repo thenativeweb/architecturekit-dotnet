@@ -20,6 +20,16 @@ public class ObservationTests(
 
         await fixture.StartObserver(testOutputHelper);
 
+        var userId = Guid.CreateVersion7();
+        var userSignedUpEvent = new UserSignedUpEventV1(
+            userId,
+            "Maya User",
+            "maya@example.com"
+        );
+        var userSignedUpEventCandidate = new EventCandidate(
+            Subject: new Subject($"/users/{userSignedUpEvent.UserId}"),
+            Data: userSignedUpEvent
+        );
         var bookId = Guid.CreateVersion7();
         var bookRegistered = new BookRegisteredEventV1(
             bookId,
@@ -31,12 +41,11 @@ public class ObservationTests(
             Data: bookRegistered
         );
         await eventStore.StoreEvents(
-            [bookRegisteredCandidate],
+            [userSignedUpEventCandidate, bookRegisteredCandidate],
             [new IsSubjectPristinePrecondition(bookRegisteredCandidate.Subject)],
             TestContext.Current.CancellationToken
         );
 
-        var userId = Guid.NewGuid();
         var bookCheckedOut = new BookCheckedOutEventV1(
             bookId,
             userId
@@ -54,6 +63,6 @@ public class ObservationTests(
         var checkpointStore = fixture.Get<ICheckpointStore>(testOutputHelper);
 
         var checkpoint = await checkpointStore.GetLastCheckpoint(TestContext.Current.CancellationToken);
-        checkpoint.EventId.Should().Be(1);
+        checkpoint.EventId.Should().Be(2);
     }
 }

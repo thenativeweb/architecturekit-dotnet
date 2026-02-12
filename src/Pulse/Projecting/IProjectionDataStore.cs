@@ -10,6 +10,11 @@ public interface IProjectionDataStore<TProjection, TId> where TProjection : Proj
         CancellationToken cancellationToken
     );
 
+    public Task Create(
+        TProjection projection,
+        CancellationToken cancellationToken
+    );
+
     public Task Update(
         TProjection projection,
         CancellationToken cancellationToken

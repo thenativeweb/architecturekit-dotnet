@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
 using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
 using Pulse.Examples.RestMediatrPostgres.Infrastructure;
@@ -41,7 +40,7 @@ public class PersistenceTests(
             EventMetadata = @event
         };
 
-        await projectionDataStore.Update(book, TestContext.Current.CancellationToken);
+        await projectionDataStore.Create(book, TestContext.Current.CancellationToken);
 
         var projectionRepository = fixture.Get<IProjectionRepository<Book, Guid>>(testOutputHelper);
 

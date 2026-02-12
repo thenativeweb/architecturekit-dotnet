@@ -59,23 +59,23 @@ public interface IEventStore
         CancellationToken token = default
     );
 
-    public Task<AuditTrailCollection<TState>> GetAuditTrail<TState>(
+    public Task<IReadOnlyCollection<TState>> Replay<TState, TId>(
         Subject subject,
         CancellationToken cancellationToken
-    );
+    )where TState : State<TId>;
 
-    public Task<TState> GetCurrentState<TState>(
+    public Task<TState> ReplayToCurrentState<TState, TId>(
         Subject subject,
         CancellationToken cancellationToken
-    );
+    ) where TState : State<TId>;
 
-    public Task<AuditTrailCollection<TState>> GetAuditTrail<TState>(
+    public Task<IReadOnlyCollection<TState>> Replay<TState, TId>(
         string query,
         CancellationToken cancellationToken
-    );
+    )where TState : State<TId>;
 
-    public Task<TState> GetCurrentState<TState>(
+    public Task<TState> ReplayToCurrentState<TState, TId>(
         string query,
         CancellationToken cancellationToken
-    );
+    )where TState : State<TId>;
 }

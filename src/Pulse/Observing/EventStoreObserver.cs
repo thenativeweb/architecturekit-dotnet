@@ -95,7 +95,11 @@ public class EventStoreObserver(
                 }
                 catch (Exception ex)
                 {
-                    logger.LogError("Error while processing events: {Message}.", ex.Message);
+                    logger.LogError(
+                        "Error while processing events: {Message}. {StackTrace}",
+                        ex.Message,
+                        ex.StackTrace
+                    );
                     _taskCompletionSource.TrySetException(ex);
                     _states.Add(new FailedState(ex));
                 }
@@ -118,9 +122,14 @@ public class EventStoreObserver(
 
         foreach (var projector in projectors)
         {
-            var projectorType = projector.GetType().FullName;
+            var projectorType = projector.GetType().GetGenericArguments().FirstOrDefault();
 
-            logger.LogInformation("Projecting event {EventId} with {ProjectorType}", @event.Id, projectorType);
+            logger.LogInformation(
+                "Projecting event {EventId} of type {EventType} with projector for {ProjectorType}",
+                @event.Id,
+                @event.Type,
+                projectorType
+            );
 
             await projector.Project(genericEvent, cancellationToken);
         }

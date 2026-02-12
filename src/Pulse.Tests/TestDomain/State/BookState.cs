@@ -4,7 +4,7 @@ using Pulse.Tests.TestDomain.Events;
 namespace Pulse.Tests.TestDomain.State;
 
 /// <summary>
-///   This model could be used on the writing (or command) side to protect invariants.
+///   This model could be used on the write-side to protect invariants.
 /// </summary>
 public record BookState : State<Guid>
 {

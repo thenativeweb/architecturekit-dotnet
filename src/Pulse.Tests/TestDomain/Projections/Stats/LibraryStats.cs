@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Pulse.Projecting;
 using Pulse.Tests.TestDomain.Events;
 
@@ -9,7 +8,7 @@ namespace Pulse.Tests.TestDomain.Projections.Stats;
 /// </summary>
 public record LibraryStats : Projection<string>
 {
-    public ImmutableDictionary<Guid, BookStatus> States { get; init; } = [];
+    public IReadOnlyDictionary<Guid, BookStatus> States { get; init; } = null!;
 
     public int TotalBooksRegistered => States.Count;
     public int TotalBooksAvailable => States.Count(b => b.Value is BookStatus.Available);
@@ -24,14 +23,18 @@ public class BookRegisteredEventV1Reducer : ICreationReducer<LibraryStats, strin
         {
             Id = "stats",
             States = new Dictionary<Guid, BookStatus> { [@event.Data.BookId] = BookStatus.Available }
-                .ToImmutableDictionary()
+                .AsReadOnly()
         };
 }
 
 public class BookReservedEventV1Reducer : IUpdateReducer<LibraryStats, string, BookReservedEventV1>
 {
     public LibraryStats Update(LibraryStats state, Event<BookReservedEventV1> @event) =>
-        state with { States = state.States.Add(@event.Data.BookId, BookStatus.Reserved) };
+        state with
+        {
+            States = new Dictionary<Guid, BookStatus>(state.States) { [@event.Data.BookId] = BookStatus.Reserved }
+                .AsReadOnly()
+        };
 
     public string GetId(Event<BookReservedEventV1> @event) => "stats";
 }
@@ -39,7 +42,11 @@ public class BookReservedEventV1Reducer : IUpdateReducer<LibraryStats, string, B
 public class BookCheckedOutEventV1Reducer : IUpdateReducer<LibraryStats, string, BookCheckedOutEventV1>
 {
     public LibraryStats Update(LibraryStats state, Event<BookCheckedOutEventV1> @event) =>
-        state with { States = state.States.Add(@event.Data.BookId, BookStatus.CheckedOut) };
+        state with
+        {
+            States = new Dictionary<Guid, BookStatus>(state.States) { [@event.Data.BookId] = BookStatus.CheckedOut }
+                .AsReadOnly()
+        };
 
     public string GetId(Event<BookCheckedOutEventV1> @event) => "stats";
 }
@@ -47,7 +54,11 @@ public class BookCheckedOutEventV1Reducer : IUpdateReducer<LibraryStats, string,
 public class BookReturnedEventV1Reducer : IUpdateReducer<LibraryStats, string, BookReturnedEventV1>
 {
     public LibraryStats Update(LibraryStats state, Event<BookReturnedEventV1> @event) =>
-        state with { States = state.States.Add(@event.Data.BookId, BookStatus.Available) };
+        state with
+        {
+            States = new Dictionary<Guid, BookStatus>(state.States) { [@event.Data.BookId] = BookStatus.Available }
+                .AsReadOnly()
+        };
 
     public string GetId(Event<BookReturnedEventV1> @event) => "stats";
 }

@@ -28,7 +28,7 @@ internal class Projector<TProjection, TId>(
             {
                 var projection = creationReducer.Create(@event) with { EventMetadata = @event };
 
-                await dataStore.Update(projection, cancellationToken);
+                await dataStore.Create(projection, cancellationToken);
 
                 break;
             }

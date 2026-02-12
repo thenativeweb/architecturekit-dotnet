@@ -6,7 +6,6 @@ namespace Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalo
 public record Book : Projection<Guid>
 {
     public string Title { get; init; } = null!;
-
     public string Author { get; init; } = null!;
 }
 

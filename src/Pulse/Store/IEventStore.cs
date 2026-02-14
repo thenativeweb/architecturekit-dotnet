@@ -59,23 +59,43 @@ public interface IEventStore
         CancellationToken token = default
     );
 
-    public Task<IReadOnlyCollection<TState>> Replay<TState, TId>(
+    public IAsyncEnumerable<TState> Replay<TState, TId>(
         Subject subject,
         CancellationToken cancellationToken
-    )where TState : State<TId>;
+    ) where TState : State<TId>;
+
+    public IAsyncEnumerable<TState> Replay<TState>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where TState : State;
 
     public Task<TState> ReplayToCurrentState<TState, TId>(
         Subject subject,
         CancellationToken cancellationToken
     ) where TState : State<TId>;
 
-    public Task<IReadOnlyCollection<TState>> Replay<TState, TId>(
+    public Task<TState> ReplayToCurrentState<TState>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where TState : State;
+
+    public IAsyncEnumerable<TState> Replay<TState, TId>(
         string query,
         CancellationToken cancellationToken
-    )where TState : State<TId>;
+    ) where TState : State<TId>;
+
+    public IAsyncEnumerable<TState> Replay<TState>(
+        string query,
+        CancellationToken cancellationToken
+    ) where TState : State;
 
     public Task<TState> ReplayToCurrentState<TState, TId>(
         string query,
         CancellationToken cancellationToken
-    )where TState : State<TId>;
+    ) where TState : State<TId>;
+
+    public Task<TState> ReplayToCurrentState<TState>(
+        string query,
+        CancellationToken cancellationToken
+    ) where TState : State;
 }

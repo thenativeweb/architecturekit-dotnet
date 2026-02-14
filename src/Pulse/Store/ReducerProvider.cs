@@ -10,4 +10,9 @@ public class ReducerProvider(
     {
         return serviceProvider.GetService<IReducer<T, TId, TEvent>>();
     }
+
+    public IReducer<T, TEvent>? GetReducer<T, TEvent>()
+    {
+        return serviceProvider.GetService<IReducer<T, TEvent>>();
+    }
 }

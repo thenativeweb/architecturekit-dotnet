@@ -1,6 +1,6 @@
 ﻿namespace Pulse;
 
-public abstract record Unique<TId>
+public interface IUnique<TId>
 {
-    public TId Id { get; init; } = default!;
+    public TId Id { get; }
 }

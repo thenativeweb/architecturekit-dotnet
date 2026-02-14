@@ -15,7 +15,7 @@ public class StoreAndReplayEventsTests(
 ) : TestBed<Fixture>(testOutputHelper, fixture)
 {
     [Fact]
-    public async Task StoreAndReplayEvents()
+    public async Task StoreAndReplayEventsIntoUniqueState()
     {
         var eventStore = fixture.Get<IEventStore>(testOutputHelper);
 
@@ -40,7 +40,7 @@ public class StoreAndReplayEventsTests(
         events.First().Data.Should().Be(bookRegistered);
         events.First().SignatureVerified.Should().Be(true);
 
-        var userId = Guid.NewGuid();
+        var userId = Guid.CreateVersion7();
         var bookReserved = new BookReservedEventV1(
             bookId,
             userId
@@ -57,7 +57,7 @@ public class StoreAndReplayEventsTests(
         var states = await eventStore.Replay<BookState, Guid>(
             new Subject($"/books/{bookId}"),
             TestContext.Current.CancellationToken
-        );
+        ).ToListAsync(TestContext.Current.CancellationToken);
 
         states.Count.Should().Be(2);
 
@@ -74,5 +74,49 @@ public class StoreAndReplayEventsTests(
         );
 
         book.Should().BeEquivalentTo(currentState);
+    }
+
+    [Fact]
+    public async Task StoreAndReplayEventsIntoState()
+    {
+        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+
+        IEnumerable<UserSignedUpEventV1> userSignedUpEvents =
+        [
+            new(
+                Guid.CreateVersion7(),
+                "Alice",
+                "alice@example.com"
+            ),
+            new(
+                Guid.CreateVersion7(),
+                "Bob",
+                "bob@example.com"
+            )
+        ];
+
+        var userSignedUpEventCandidates = userSignedUpEvents
+            .Select(e =>
+                new EventCandidate(
+                    Subject: new Subject($"/users/{e.UserId}"),
+                    Data: e
+                )
+            );
+        foreach (var candidate in userSignedUpEventCandidates)
+        {
+            await eventStore.StoreEvents(
+                [candidate],
+                [new IsSubjectPristinePrecondition(candidate.Subject)],
+                TestContext.Current.CancellationToken
+            );
+        }
+
+        var userSignedUpEventType = EventTypeHelper.GetTypeFor<UserSignedUpEventV1>();
+        var uniqueUserEmailState = await eventStore.ReplayToCurrentState<UniqueUserEmailState>(
+            $"FROM e IN events  WHERE e.type == \"{userSignedUpEventType}\" PROJECT INTO e",
+            TestContext.Current.CancellationToken
+        );
+
+        uniqueUserEmailState.Emails.Count.Should().Be(2);
     }
 }

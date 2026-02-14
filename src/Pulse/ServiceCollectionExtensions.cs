@@ -53,7 +53,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IEventStoreObserver, EventStoreObserver>();
         services.AddHostedService<InitializationService>();
 
-        services.AddReducers(assemblies);
+        services.AddReducers(assemblies, typeof(IReducer<,,>));
+        services.AddReducers(assemblies, typeof(IReducer<,>));
         services.AddScoped<IReducerProvider, ReducerProvider>();
 
         return services;
@@ -62,11 +63,11 @@ public static class ServiceCollectionExtensions
     private static void AddReducers(
         this IServiceCollection services,
         IEnumerable<Assembly> assemblies,
+        Type type,
         ServiceLifetime lifetime = ServiceLifetime.Scoped
     )
     {
-        var reducerType = typeof(IReducer<,,>);
-        var reducers = GetTypesAssignableTo(assemblies, reducerType);
+        var reducers = GetTypesAssignableTo(assemblies, type);
 
         foreach (var reducer in reducers)
         {
@@ -78,7 +79,7 @@ public static class ServiceCollectionExtensions
                 }
 
                 var serviceType = implementation.ContainsGenericParameters
-                    ? reducerType
+                    ? type
                     : implementation;
 
                 services.Add(new ServiceDescriptor(serviceType, reducer, lifetime));

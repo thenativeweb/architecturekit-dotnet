@@ -12,7 +12,10 @@ public record UniqueUserEmailState : Pulse.Replaying.State
 
 public class UserSignedUpEventV1Reducer : IUpsertReducer<UniqueUserEmailState, UserSignedUpEventV1>
 {
-    public UniqueUserEmailState Upsert(UniqueUserEmailState? state, Event<UserSignedUpEventV1> @event)
+    public UniqueUserEmailState Upsert(
+        UniqueUserEmailState? state,
+        Event<UserSignedUpEventV1> @event
+    )
     {
         var newState = state ?? new UniqueUserEmailState();
 

@@ -113,7 +113,7 @@ public class StoreAndReplayEventsTests(
 
         var userSignedUpEventType = EventTypeHelper.GetTypeFor<UserSignedUpEventV1>();
         var uniqueUserEmailState = await eventStore.ReplayToCurrentState<UniqueUserEmailState>(
-            $"FROM e IN events  WHERE e.type == \"{userSignedUpEventType}\" PROJECT INTO e",
+            $"FROM e IN events WHERE e.type == \"{userSignedUpEventType}\" PROJECT INTO e",
             TestContext.Current.CancellationToken
         );
 

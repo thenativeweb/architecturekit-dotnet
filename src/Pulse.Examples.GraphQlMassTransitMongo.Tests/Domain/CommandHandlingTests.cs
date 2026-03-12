@@ -6,7 +6,7 @@ using Pulse.Examples.GraphQlMassTransitMongo.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
 
-namespace Pulse.Examples.GraphQlMassTransitMongo.Tests.Application;
+namespace Pulse.Examples.GraphQlMassTransitMongo.Tests.Domain;
 
 public class CommandHandlingTests(
     ITestOutputHelper testOutputHelper,

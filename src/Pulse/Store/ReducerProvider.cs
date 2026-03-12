@@ -6,13 +6,20 @@ public class ReducerProvider(
     IServiceProvider serviceProvider
 ) : IReducerProvider
 {
-    public IReducer<T, TId, TEvent>? GetReducer<T, TId, TEvent>()
+    public Projecting.IReducer<T, TId, TEvent>? GetProjectionReducer<T, TId, TEvent>()
+        where T : IUnique<TId> where TEvent : class, IEventData
     {
-        return serviceProvider.GetService<IReducer<T, TId, TEvent>>();
+        return serviceProvider.GetService<Projecting.IReducer<T, TId, TEvent>>();
     }
 
-    public IReducer<T, TEvent>? GetReducer<T, TEvent>()
+    public Replaying.IReducer<T, TId, TEvent>? GetStateReducer<T, TId, TEvent>()
+        where T : IUnique<TId> where TEvent : class, IEventData
     {
-        return serviceProvider.GetService<IReducer<T, TEvent>>();
+        return serviceProvider.GetService<Replaying.IReducer<T, TId, TEvent>>();
+    }
+
+    public Replaying.IReducer<T, TEvent>? GetStateReducer<T, TEvent>() where TEvent : class, IEventData
+    {
+        return serviceProvider.GetService<Replaying.IReducer<T, TEvent>>();
     }
 }

@@ -12,7 +12,7 @@ public record UserState : State<Guid>
     public string Email { get; init; } = null!;
 }
 
-public class UserSignedUpEventV1Reducer : ICreationReducer<UserState, Guid, UserSignedUpEventV1>
+public class UserSignedUpEventV1Reducer : ICreatingReducer<UserState, Guid, UserSignedUpEventV1>
 {
     public UserState Create(Event<UserSignedUpEventV1> @event)
         => new()

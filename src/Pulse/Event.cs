@@ -1,6 +1,6 @@
 namespace Pulse;
 
-public record Event<T> : EventMetadata where T : class, IEventData
+public sealed record Event<T> : EventMetadata where T : class, IEventData
 {
     public required T Data { get; init; }
 
@@ -34,7 +34,7 @@ public record Event<T> : EventMetadata where T : class, IEventData
         };
 }
 
-public record Event : EventMetadata
+public sealed record Event : EventMetadata
 {
     public required IEventData Data { get; init; }
 
@@ -66,7 +66,7 @@ public record EventMetadata
     public bool HashVerified { get; init; }
 }
 
-public record EventCandidate(
+public sealed record EventCandidate(
     Subject Subject,
     IEventData Data
 );

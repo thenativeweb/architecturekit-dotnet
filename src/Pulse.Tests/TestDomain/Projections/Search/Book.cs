@@ -12,10 +12,10 @@ public record Book : Projection<Guid>
     public string Author { get; init; } = null!;
 }
 
-public class BookRegisteredEventV1Reducer : ICreationReducer<Book, Guid, BookRegisteredEventV1>
+public class BookRegisteredEventV1Reducer : ICreatingReducer<Book, Guid, BookRegisteredEventV1>
 {
-    public Book Create(Event<BookRegisteredEventV1> @event)
-        => new()
+    public Book Create(Event<BookRegisteredEventV1> @event) =>
+        new()
         {
             Id = @event.Data.BookId,
             Title = @event.Data.Title,
@@ -23,7 +23,9 @@ public class BookRegisteredEventV1Reducer : ICreationReducer<Book, Guid, BookReg
         };
 }
 
-public class BookLostEventV1Reducer : IDeletionReducer<Book, Guid, BookLostEventV1>
+public class BookLostEventV1Reducer : IUpdatingReducer<Book, Guid, BookLostEventV1>
 {
+    public Book? Apply(Book projection, Event<BookLostEventV1> @event) => null;
+
     public Guid GetId(Event<BookLostEventV1> @event) => @event.Subject.GuidFromLevel(1);
 }

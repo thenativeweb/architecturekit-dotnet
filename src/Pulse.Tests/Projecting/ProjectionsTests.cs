@@ -2,10 +2,10 @@ using FluentAssertions;
 using Pulse.Defaults;
 using Pulse.Store;
 using Pulse.Tests.TestDomain.Events;
-using Pulse.Tests.TestDomain.Projections;
 using Pulse.Tests.TestDomain.Projections.Search;
 using Pulse.Tests.TestDomain.Projections.Stats;
 using Pulse.Tests.TestDomain.Projections.UserBookHistory;
+using Pulse.Tests.TestDomain.Projectors;
 using Pulse.Tests.TestSetup;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
@@ -108,5 +108,8 @@ public class ProjectionsTests(
         libraryStats.TotalBooksAvailable.Should().Be(1);
         libraryStats.TotalBooksCheckedOut.Should().Be(0);
         libraryStats.EventMetadata.Id.Should().Be(3);
+
+        var customProjector = _fixture.Get<CustomProjector>(testOutputHelper);
+        customProjector.EventMetadata.Count.Should().Be(4);
     }
 }

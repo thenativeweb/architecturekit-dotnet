@@ -16,8 +16,7 @@ public static class ServiceCollectionExtensions
             case ServiceLifetime.Singleton:
                 services.AddSingleton<TDataStore>();
                 services.AddSingleton<TInterface>(sp => sp.GetRequiredService<TDataStore>());
-                services.AddSingleton<IProjectionDataStore<TProjection, TId>>(sp => sp.GetRequiredService<TDataStore>()
-                );
+                services.AddSingleton<IProjectionDataStore<TProjection, TId>>(sp => sp.GetRequiredService<TDataStore>());
                 break;
             case ServiceLifetime.Scoped:
                 services.AddScoped<TDataStore>();
@@ -32,6 +31,30 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddTransient<IProjector, Projector<TProjection, TId>>();
+
+        return services;
+    }
+
+    public static IServiceCollection AddProjector<TProjector>(
+        this IServiceCollection services,
+        ServiceLifetime lifetime = ServiceLifetime.Scoped
+    ) where TProjector : class, IProjector
+    {
+        switch (lifetime)
+        {
+            case ServiceLifetime.Singleton:
+                services.AddSingleton<TProjector>();
+                services.AddSingleton<IProjector>(sp => sp.GetRequiredService<TProjector>());
+                break;
+            case ServiceLifetime.Scoped:
+                services.AddScoped<IProjector, TProjector>();
+                services.AddScoped<TProjector, TProjector>();
+                break;
+            case ServiceLifetime.Transient:
+                services.AddTransient<IProjector, TProjector>();
+                services.AddTransient<TProjector, TProjector>();
+                break;
+        }
 
         return services;
     }

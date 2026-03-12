@@ -11,6 +11,7 @@ using Pulse.Tests.TestDomain.Projections;
 using Pulse.Tests.TestDomain.Projections.Search;
 using Pulse.Tests.TestDomain.Projections.Stats;
 using Pulse.Tests.TestDomain.Projections.UserBookHistory;
+using Pulse.Tests.TestDomain.Projectors;
 using Pulse.Utils.TestContainers;
 
 namespace Pulse.Tests;
@@ -43,6 +44,7 @@ public static class ServiceCollectionExtensions
                 options => options.SubjectPrefix = testId
             )
             .WithDefaultCheckpointStore()
+            .AddProjector<CustomProjector>(lifetime)
             .AddProjection<Book, Guid, InMemoryProjectionRepository<Book, Guid>,
                 IProjectionRepository<Book, Guid>>(lifetime)
             .AddProjection<UserBookHistory, Guid,

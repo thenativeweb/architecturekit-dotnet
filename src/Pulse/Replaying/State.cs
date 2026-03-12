@@ -1,7 +1,7 @@
 namespace Pulse.Replaying;
 
 /// <summary>
-///   Marks state that belongs to a specific event stream
+///   Marks state that belongs to a specific event stream, identified with an id.
 /// </summary>
 public abstract record State<TId> : State, IUnique<TId>
 {

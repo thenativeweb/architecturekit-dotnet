@@ -2,6 +2,12 @@ namespace Pulse.Store;
 
 public interface IReducerProvider
 {
-    public IReducer<T, TId, TEvent>? GetReducer<T, TId, TEvent>();
-    public IReducer<T, TEvent>? GetReducer<T, TEvent>();
+    public Projecting.IReducer<T, TId, TEvent>? GetProjectionReducer<T, TId, TEvent>()
+        where T : IUnique<TId> where TEvent : class, IEventData;
+
+    public Replaying.IReducer<T, TId, TEvent>? GetStateReducer<T, TId, TEvent>()
+        where T : IUnique<TId> where TEvent : class, IEventData;
+
+    public Replaying.IReducer<TState, TEvent>? GetStateReducer<TState, TEvent>()
+        where TEvent : class, IEventData;
 }

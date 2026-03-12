@@ -1,3 +1,4 @@
+using Pulse.Replaying;
 using Pulse.Tests.TestDomain.Events;
 
 namespace Pulse.Tests.TestDomain.State;
@@ -12,7 +13,7 @@ public record UniqueUserEmailState : Pulse.Replaying.State
 
 public class UserSignedUpEventV1Reducer : IUpsertReducer<UniqueUserEmailState, UserSignedUpEventV1>
 {
-    public UniqueUserEmailState Upsert(
+    public UniqueUserEmailState Apply(
         UniqueUserEmailState? state,
         Event<UserSignedUpEventV1> @event
     )

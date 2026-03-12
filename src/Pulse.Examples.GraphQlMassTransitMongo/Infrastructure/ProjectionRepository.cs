@@ -84,7 +84,7 @@ public class ProjectionRepository<TProjection, TId>(
         }
     }
 
-    public async Task<TProjection> GetByIdExisting(
+    public async Task<TProjection?> GetByIdIfExisting(
         TId id,
         CancellationToken cancellationToken
     )

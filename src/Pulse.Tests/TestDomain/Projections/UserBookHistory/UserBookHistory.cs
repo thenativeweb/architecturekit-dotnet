@@ -23,48 +23,48 @@ public record UserBookAction(
     UserAction Action
 );
 
-public class UserSignedUpEventV1Reducer : ICreationReducer<UserBookHistory, Guid, UserSignedUpEventV1>
+public class UserSignedUpEventV1Reducer : ICreatingReducer<UserBookHistory, Guid, UserSignedUpEventV1>
 {
-    public UserBookHistory Create(Event<UserSignedUpEventV1> @event)
-        => new() { Id = @event.Data.UserId };
+    public UserBookHistory Create(Event<UserSignedUpEventV1> @event) =>
+        new() { Id = @event.Data.UserId };
 }
 
-public class BookReservedEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, BookReservedEventV1>
+public class BookReservedEventV1Reducer : IUpdatingReducer<UserBookHistory, Guid, BookReservedEventV1>
 {
-    public UserBookHistory Update(UserBookHistory state, Event<BookReservedEventV1> @event) =>
-        state with
+    public UserBookHistory Apply(UserBookHistory projection, Event<BookReservedEventV1> @event) =>
+        projection with
         {
             Actions =
             [
-                ..state.Actions, new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.Reserved)
+                ..projection.Actions, new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.Reserved)
             ]
         };
 
     public Guid GetId(Event<BookReservedEventV1> @event) => @event.Data.UserId;
 }
 
-public class BookCheckedOutEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, BookCheckedOutEventV1>
+public class BookCheckedOutEventV1Reducer : IUpdatingReducer<UserBookHistory, Guid, BookCheckedOutEventV1>
 {
-    public UserBookHistory Update(UserBookHistory state, Event<BookCheckedOutEventV1> @event) =>
-        state with
+    public UserBookHistory Apply(UserBookHistory projection, Event<BookCheckedOutEventV1> @event) =>
+        projection with
         {
             Actions =
             [
-                ..state.Actions, new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.CheckedOut)
+                ..projection.Actions, new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.CheckedOut)
             ]
         };
 
     public Guid GetId(Event<BookCheckedOutEventV1> @event) => @event.Data.UserId;
 }
 
-public class BookReturnedEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, BookReturnedEventV1>
+public class BookReturnedEventV1Reducer : IUpdatingReducer<UserBookHistory, Guid, BookReturnedEventV1>
 {
-    public UserBookHistory Update(UserBookHistory state, Event<BookReturnedEventV1> @event) =>
-        state with
+    public UserBookHistory Apply(UserBookHistory projection, Event<BookReturnedEventV1> @event) =>
+        projection with
         {
             Actions =
             [
-                ..state.Actions, new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.Returned)
+                ..projection.Actions, new UserBookAction(@event.Data.BookId, @event.Time.Date, UserAction.Returned)
             ]
         };
 

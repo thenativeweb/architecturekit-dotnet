@@ -15,7 +15,7 @@ public class InMemoryProjectionRepository<TProjection, TId>
         return Task.FromResult(_store.Values.AsEnumerable());
     }
 
-    public Task<TProjection> GetByIdExisting(
+    public Task<TProjection> GetByIdIfExisting(
         TId id,
         CancellationToken cancellationToken
     )

@@ -29,13 +29,13 @@ public class ProjectionRepository<TProjection, TId>(
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<TProjection> GetByIdExisting(
+    public async Task<TProjection?> GetByIdIfExisting(
         TId id,
         CancellationToken cancellationToken
     )
     {
         return await dbContext.Set<TProjection>()
-            .SingleAsync(b => b.Id!.Equals(id), cancellationToken);
+            .FirstOrDefaultAsync(b => b.Id!.Equals(id), cancellationToken);
     }
 
     public async Task Create(

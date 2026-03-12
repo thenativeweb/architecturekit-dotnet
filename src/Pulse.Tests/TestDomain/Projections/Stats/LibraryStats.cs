@@ -16,10 +16,10 @@ public record LibraryStats : Projection<string>
     public int TotalBooksCheckedOut => States.Count(b => b.Value is BookStatus.CheckedOut);
 }
 
-public class BookRegisteredEventV1Reducer : ICreationReducer<LibraryStats, string, BookRegisteredEventV1>
+public class BookRegisteredEventV1Reducer : ICreatingReducer<LibraryStats, string, BookRegisteredEventV1>
 {
-    public LibraryStats Create(Event<BookRegisteredEventV1> @event)
-        => new()
+    public LibraryStats Create(Event<BookRegisteredEventV1> @event) =>
+        new()
         {
             Id = "stats",
             States = new Dictionary<Guid, BookStatus> { [@event.Data.BookId] = BookStatus.Available }
@@ -27,36 +27,39 @@ public class BookRegisteredEventV1Reducer : ICreationReducer<LibraryStats, strin
         };
 }
 
-public class BookReservedEventV1Reducer : IUpdateReducer<LibraryStats, string, BookReservedEventV1>
+public class BookReservedEventV1Reducer : IUpdatingReducer<LibraryStats, string, BookReservedEventV1>
 {
-    public LibraryStats Update(LibraryStats state, Event<BookReservedEventV1> @event) =>
-        state with
+    public LibraryStats Apply(LibraryStats projection, Event<BookReservedEventV1> @event) =>
+        projection with
         {
-            States = new Dictionary<Guid, BookStatus>(state.States) { [@event.Data.BookId] = BookStatus.Reserved }
+            States = new Dictionary<Guid, BookStatus>(projection.States) { [@event.Data.BookId] = BookStatus.Reserved }
                 .AsReadOnly()
         };
 
     public string GetId(Event<BookReservedEventV1> @event) => "stats";
 }
 
-public class BookCheckedOutEventV1Reducer : IUpdateReducer<LibraryStats, string, BookCheckedOutEventV1>
+public class BookCheckedOutEventV1Reducer : IUpdatingReducer<LibraryStats, string, BookCheckedOutEventV1>
 {
-    public LibraryStats Update(LibraryStats state, Event<BookCheckedOutEventV1> @event) =>
-        state with
+    public LibraryStats Apply(LibraryStats projection, Event<BookCheckedOutEventV1> @event) =>
+        projection with
         {
-            States = new Dictionary<Guid, BookStatus>(state.States) { [@event.Data.BookId] = BookStatus.CheckedOut }
+            States = new Dictionary<Guid, BookStatus>(projection.States)
+                {
+                    [@event.Data.BookId] = BookStatus.CheckedOut
+                }
                 .AsReadOnly()
         };
 
     public string GetId(Event<BookCheckedOutEventV1> @event) => "stats";
 }
 
-public class BookReturnedEventV1Reducer : IUpdateReducer<LibraryStats, string, BookReturnedEventV1>
+public class BookReturnedEventV1Reducer : IUpdatingReducer<LibraryStats, string, BookReturnedEventV1>
 {
-    public LibraryStats Update(LibraryStats state, Event<BookReturnedEventV1> @event) =>
-        state with
+    public LibraryStats Apply(LibraryStats projection, Event<BookReturnedEventV1> @event) =>
+        projection with
         {
-            States = new Dictionary<Guid, BookStatus>(state.States) { [@event.Data.BookId] = BookStatus.Available }
+            States = new Dictionary<Guid, BookStatus>(projection.States) { [@event.Data.BookId] = BookStatus.Available }
                 .AsReadOnly()
         };
 

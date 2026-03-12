@@ -5,7 +5,7 @@ namespace Pulse.Projecting;
 /// </summary>
 public interface IProjectionDataStore<TProjection, TId> where TProjection : Projection<TId>, new()
 {
-    public Task<TProjection> GetByIdExisting(
+    public Task<TProjection?> GetByIdIfExisting(
         TId id,
         CancellationToken cancellationToken
     );

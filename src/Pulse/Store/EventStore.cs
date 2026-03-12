@@ -4,6 +4,7 @@ using System.Text.Json;
 using EventSourcingDb;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.Options;
+using Pulse.Projecting;
 using Pulse.Replaying;
 
 namespace Pulse.Store;
@@ -11,7 +12,7 @@ namespace Pulse.Store;
 /// <summary>
 ///   A convenient wrapper for the EventSourcingDb client
 /// </summary>
-internal class EventStore(
+internal sealed class EventStore(
     IClient client,
     IEventConverter eventConverter,
     IEventTypeConverter eventTypeConverter,
@@ -327,6 +328,7 @@ internal class EventStore(
             }
 
             lastState = newState;
+
             yield return newState;
         }
     }
@@ -336,8 +338,7 @@ internal class EventStore(
         Event<TEvent> @event
     ) where TState : State<TId> where TEvent : class, IEventData
     {
-        var reducer = reducerProvider.GetReducer<TState, TId, TEvent>();
-
+        var reducer = reducerProvider.GetStateReducer<TState, TId, TEvent>();
         if (reducer is null)
         {
             return null;
@@ -345,22 +346,16 @@ internal class EventStore(
 
         switch (reducer)
         {
-            case ICreationReducer<TState, TId, TEvent> creationReducer:
+            case Replaying.ICreatingReducer<TState, TId, TEvent> creationReducer:
                 return creationReducer.Create(@event) with { Event = @event.ToEvent() };
-            case IUpdateReducer<TState, TId, TEvent> updateReducer:
+            case Replaying.IUpdatingReducer<TState, TId, TEvent> updateReducer:
             {
                 if (state is null)
                 {
                     throw new Exception("Expected existing state for update event, but state was null.");
                 }
 
-                var id = updateReducer.GetId(@event);
-                if (id is null || !id.Equals(state.Id))
-                {
-                    throw new Exception("Id mismatch.");
-                }
-
-                return updateReducer.Update(state, @event) with { Event = @event.ToEvent() };
+                return updateReducer.Apply(state, @event) with { Event = @event.ToEvent() };
             }
             default:
                 throw new Exception("Deletion is not supported on the write-side.");
@@ -372,8 +367,7 @@ internal class EventStore(
         Event<TEvent> @event
     ) where TState : State where TEvent : class, IEventData
     {
-        var reducer = reducerProvider.GetReducer<TState, TEvent>();
-
+        var reducer = reducerProvider.GetStateReducer<TState, TEvent>();
         if (reducer is null)
         {
             return null;
@@ -381,10 +375,10 @@ internal class EventStore(
 
         switch (reducer)
         {
-            case IUpsertReducer<TState, TEvent> upsertReducer:
-                return upsertReducer.Upsert(state, @event) with { Event = @event.ToEvent() };
+            case IUpsertReducer<TState, TEvent> upsert:
+                return  upsert.Apply(state, @event) with { Event = @event.ToEvent() };
             default:
-                throw new Exception("Deletion is not supported on the write-side.");
+                throw new Exception("Unexpected reducer type.");
         }
     }
 

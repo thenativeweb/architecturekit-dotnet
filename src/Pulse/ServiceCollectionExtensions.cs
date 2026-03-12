@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Pulse.Observing;
+using Pulse.Projecting;
 using Pulse.Store;
 
 namespace Pulse;
@@ -54,7 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<InitializationService>();
 
         services.AddReducers(assemblies, typeof(IReducer<,,>));
-        services.AddReducers(assemblies, typeof(IReducer<,>));
+        // services.AddReducers(assemblies, typeof(IReducer<,>));
         services.AddScoped<IReducerProvider, ReducerProvider>();
 
         return services;

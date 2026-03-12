@@ -9,7 +9,7 @@ public record Book : Projection<Guid>
     public string Author { get; init; } = null!;
 }
 
-public class BookRegisteredEventV1Reducer : ICreationReducer<Book, Guid, BookRegisteredEventV1>
+public class BookRegisteredEventV1Reducer : ICreatingReducer<Book, Guid, BookRegisteredEventV1>
 {
     public Book Create(Event<BookRegisteredEventV1> @event)
         => new()

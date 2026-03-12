@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 using Pulse.Projecting;
 using Pulse.Utils.TestContainers;
@@ -25,8 +26,8 @@ public class DbFixture : TestBedFixture
         mongoDbContainer.Start(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
 
         services.AddInfrastructure(configuration, mongoDbContainer.ConfigureOptions);
-        services.AddScoped<ICollectionProjectionDataStore<Book, Guid>, CollectionProjectionRepository<Book, Guid>>();
-        services.AddScoped<ICollectionProjectionRepository<Book, Guid>, CollectionProjectionRepository<Book, Guid>>();
+        services.AddScoped<IProjectionDataStore<Book, Guid>, ProjectionRepository<Book, Guid>>();
+        services.AddScoped<IProjectionRepository<Book, Guid>, ProjectionRepository<Book, Guid>>();
     }
 
     protected override IEnumerable<TestAppSettings> GetTestAppSettings()

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Pulse.Defaults;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections.Catalog;
 using Pulse.Observing;
 using Pulse.Projecting;
 using Pulse.Utils;
@@ -51,8 +52,8 @@ public class ApplicationFixture : TestBedFixture
                 [assembly]
             )
             .WithDefaultCheckpointStore()
-            .AddCollectionProjection<Book, Guid, InMemoryCollectionProjectionProjectionRepository<Book, Guid>,
-                ICollectionProjectionRepository<Book, Guid>>();
+            .AddProjection<Book, Guid, InMemoryProjectionRepository<Book, Guid>,
+                IProjectionRepository<Book, Guid>>();
     }
 
     protected override IEnumerable<TestAppSettings> GetTestAppSettings()

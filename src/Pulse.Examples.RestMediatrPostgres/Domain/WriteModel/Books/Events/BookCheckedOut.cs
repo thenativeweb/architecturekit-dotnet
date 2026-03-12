@@ -1,5 +1,3 @@
-using Pulse.Annotations;
-
 namespace Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
 
 [EventType("de.pulse.tests.book-checked-out.v1")]

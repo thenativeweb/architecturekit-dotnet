@@ -1,22 +1,20 @@
-using Pulse.Annotations;
-
 namespace Pulse.Projecting;
 
-public abstract record Projection<T> : IProjectable<T> where T : class
+/// <summary>
+///   Marks read-side projections that are built by continuously observing the event stream.
+/// </summary>
+public abstract record Projection<TId> : Projection, IUnique<TId>
 {
-    public EventMetadata EventMetadata { get; private set; } = null!;
+    public TId Id { get; init; } = default!;
+}
 
-    protected abstract T Apply(Event @event);
-
-    public T Project(Event @event)
-    {
-        if (EventMetadata is { } metadata && @event.Id <= metadata.Id)
-        {
-            return this as T ?? throw new InvalidOperationException("Projection cast failed.");
-        }
-
-        EventMetadata = @event as EventMetadata ?? throw new InvalidOperationException("Event cast failed.");
-
-        return Apply(@event);
-    }
+/// <summary>
+///   Marks read-side projections that are built by continuously observing the event stream.
+/// </summary>
+public abstract record Projection
+{
+    /// <summary>
+    ///   Metadata of the last projected event.
+    /// </summary>
+    public EventMetadata EventMetadata { get; init; } = null!;
 }

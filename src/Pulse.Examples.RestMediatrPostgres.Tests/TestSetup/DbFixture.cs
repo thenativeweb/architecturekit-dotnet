@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
+using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.RestMediatrPostgres.Infrastructure;
 using Pulse.Projecting;
 using Pulse.Utils.TestContainers;
@@ -27,8 +28,8 @@ public class DbFixture : TestBedFixture
         _postgreSqlContainer.Start(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
 
         services.AddInfrastructure(configuration, _postgreSqlContainer.ConfigureOptions);
-        services.AddScoped<ICollectionProjectionDataStore<Book, Guid>, CollectionProjectionRepository<Book, Guid>>();
-        services.AddScoped<ICollectionProjectionRepository<Book, Guid>, CollectionProjectionRepository<Book, Guid>>();
+        services.AddScoped<IProjectionDataStore<Book, Guid>, ProjectionRepository<Book, Guid>>();
+        services.AddScoped<IProjectionRepository<Book, Guid>, ProjectionRepository<Book, Guid>>();
     }
 
     protected override IEnumerable<TestAppSettings> GetTestAppSettings()

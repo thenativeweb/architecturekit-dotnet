@@ -20,7 +20,7 @@ public class CheckOutBookCommandHandler(
     )
     {
         var subject = new Subject($"/books/{command.BookId}");
-        var bookState = await eventStore.GetCurrentState<BookState>(subject, cancellationToken);
+        var bookState = await eventStore.ReplayToCurrentState<BookState, Guid>(subject, cancellationToken);
 
         switch (bookState.Status)
         {

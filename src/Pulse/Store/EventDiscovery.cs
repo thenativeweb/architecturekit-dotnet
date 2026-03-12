@@ -1,11 +1,10 @@
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Pulse.Annotations;
 
 namespace Pulse.Store;
 
-public record DiscoveredEvent(
+internal record DiscoveredEvent(
     Type Type,
     JsonElement? Schema
 );
@@ -58,7 +57,7 @@ internal class EventDiscovery : IEventDiscovery
             }
         }
 
-        Dictionary<string, DiscoveredEvent> events = new();
+        Dictionary<string, DiscoveredEvent> events = [];
         foreach (var eventType in eventTypes)
         {
             var schemaDiscovered = schemas.TryGetValue(eventType.Value.Name, out var schema);

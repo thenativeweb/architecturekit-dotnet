@@ -1,8 +1,10 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using EventSourcingDb;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.Options;
+using Pulse.Projecting;
 using Pulse.Replaying;
 
 namespace Pulse.Store;
@@ -10,10 +12,11 @@ namespace Pulse.Store;
 /// <summary>
 ///   A convenient wrapper for the EventSourcingDb client
 /// </summary>
-public class EventStore(
+internal sealed class EventStore(
     IClient client,
     IEventConverter eventConverter,
     IEventTypeConverter eventTypeConverter,
+    IReducerProvider reducerProvider,
     IOptions<PulseOptions> options
 ) : IEventStore
 {
@@ -52,7 +55,9 @@ public class EventStore(
                     IsSubjectPopulatedPrecondition populated =>
                         EventSourcingDb.Types.Precondition.IsSubjectPopulatedPrecondition(populated.Subject),
                     IsSubjectOnEventIdPrecondition eventId =>
-                        EventSourcingDb.Types.Precondition.IsSubjectOnEventIdPrecondition(eventId.Subject, eventId.EventId.ToString()),
+                        EventSourcingDb.Types.Precondition.IsSubjectOnEventIdPrecondition(
+                            eventId.Subject, eventId.EventId.ToString()
+                        ),
                     IsEventQlQueryTruePrecondition eventQl =>
                         EventSourcingDb.Types.Precondition.IsEventQlQueryTruePrecondition(eventQl.Query),
                     _ => throw new ArgumentOutOfRangeException(nameof(p), p, null)
@@ -184,10 +189,10 @@ public class EventStore(
         return eventTypeConverter.Convert(eventType);
     }
 
-    public async Task<AuditTrailCollection<T>> GetAuditTrail<T>(
+    public IAsyncEnumerable<TState> Replay<TState, TId>(
         Subject subject,
         CancellationToken cancellationToken
-    ) where T : IReplayable<T>, new()
+    ) where TState : State<TId>
     {
         var events = GetEvents(
             subject,
@@ -195,20 +200,201 @@ public class EventStore(
             cancellationToken
         );
 
-        var replay = await Replay<T>.New().ApplyEventStream(events);
-
-        return replay.GetAuditTrail();
+        return GetAuditTrailFromEvents<TState, TId>(events, cancellationToken);
     }
 
-    public Task<T> GetCurrentState<T>(
+    public IAsyncEnumerable<TState> Replay<TState>(
         Subject subject,
         CancellationToken cancellationToken
-    ) where T : IReplayable<T>, new()
+    ) where TState : State
     {
-        return GetAuditTrail<T>(subject, cancellationToken)
-            .ContinueWith(
-                auditTrail => auditTrail.Result.CurrentState,
-                cancellationToken
+        var events = GetEvents(
+            subject,
+            new ReadEventsOptions(true),
+            cancellationToken
+        );
+
+        return GetAuditTrailFromEvents<TState>(events, cancellationToken);
+    }
+
+    public async Task<TState> ReplayToCurrentState<TState, TId>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where TState : State<TId>
+    {
+        return await Replay<TState, TId>(subject, cancellationToken).LastAsync(cancellationToken);
+    }
+
+    public async Task<TState> ReplayToCurrentState<TState>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where TState : State
+    {
+        return await Replay<TState>(subject, cancellationToken).LastAsync(cancellationToken);
+    }
+
+    public IAsyncEnumerable<TState> Replay<TState, TId>(
+        string query,
+        CancellationToken cancellationToken
+    ) where TState : State<TId>
+    {
+        var events = RunEventQlQuery<EventSourcingDb.Types.Event>(
+            query,
+            cancellationToken
+        );
+
+        var convertedEvents = ConvertEvents(events, cancellationToken);
+
+        return GetAuditTrailFromEvents<TState, TId>(convertedEvents, cancellationToken);
+    }
+
+    public IAsyncEnumerable<TState> Replay<TState>(
+        string query,
+        CancellationToken cancellationToken
+    ) where TState : State
+    {
+        var events = RunEventQlQuery<EventSourcingDb.Types.Event>(
+            query,
+            cancellationToken
+        );
+
+        var convertedEvents = ConvertEvents(events, cancellationToken);
+
+        return GetAuditTrailFromEvents<TState>(convertedEvents, cancellationToken);
+    }
+
+    public async Task<TState> ReplayToCurrentState<TState, TId>(
+        string query,
+        CancellationToken cancellationToken
+    ) where TState : State<TId>
+    {
+        return await Replay<TState, TId>(query, cancellationToken).LastAsync(cancellationToken);
+    }
+
+    public async Task<TState> ReplayToCurrentState<TState>(
+        string query,
+        CancellationToken cancellationToken
+    ) where TState : State
+    {
+        return await Replay<TState>(query, cancellationToken).LastAsync(cancellationToken);
+    }
+
+    private async IAsyncEnumerable<TState> GetAuditTrailFromEvents<TState, TId>(
+        IAsyncEnumerable<Event> events,
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    ) where TState : State<TId>
+    {
+        TState? lastState = null;
+        await foreach (var @event in events.WithCancellation(cancellationToken))
+        {
+            var genericEvent = @event.ToGenericEvent();
+
+            var method = typeof(EventStore).GetMethod(
+                nameof(ApplyEventToUniqueState), BindingFlags.NonPublic | BindingFlags.Instance
             );
+            var genericMethod = method!.MakeGenericMethod(typeof(TState), typeof(TId), @event.Data.GetType());
+            var newState = (TState?)genericMethod.Invoke(this, [lastState, genericEvent]);
+
+            if (newState is null)
+            {
+                continue; // Skip events for which no reducer was found.
+            }
+
+            lastState = newState;
+
+            yield return newState;
+        }
+    }
+
+    private async IAsyncEnumerable<TState> GetAuditTrailFromEvents<TState>(
+        IAsyncEnumerable<Event> events,
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    ) where TState : State
+    {
+        TState? lastState = null;
+        await foreach (var @event in events.WithCancellation(cancellationToken))
+        {
+            var genericEvent = @event.ToGenericEvent();
+
+            var method = typeof(EventStore).GetMethod(
+                nameof(ApplyEventToState), BindingFlags.NonPublic | BindingFlags.Instance
+            );
+            var genericMethod = method!.MakeGenericMethod(typeof(TState), @event.Data.GetType());
+            var newState = (TState?)genericMethod.Invoke(this, [lastState, genericEvent]);
+
+            if (newState is null)
+            {
+                continue; // Skip events for which no reducer was found.
+            }
+
+            lastState = newState;
+
+            yield return newState;
+        }
+    }
+
+    private TState? ApplyEventToUniqueState<TState, TId, TEvent>(
+        TState? state,
+        Event<TEvent> @event
+    ) where TState : State<TId> where TEvent : class, IEventData
+    {
+        var reducer = reducerProvider.GetStateReducer<TState, TId, TEvent>();
+        if (reducer is null)
+        {
+            return null;
+        }
+
+        switch (reducer)
+        {
+            case Replaying.ICreatingReducer<TState, TId, TEvent> creationReducer:
+                return creationReducer.Create(@event) with { Event = @event.ToEvent() };
+            case Replaying.IUpdatingReducer<TState, TId, TEvent> updateReducer:
+            {
+                if (state is null)
+                {
+                    throw new Exception("Expected existing state for update event, but state was null.");
+                }
+
+                return updateReducer.Apply(state, @event) with { Event = @event.ToEvent() };
+            }
+            default:
+                throw new Exception("Deletion is not supported on the write-side.");
+        }
+    }
+
+    private TState? ApplyEventToState<TState, TEvent>(
+        TState? state,
+        Event<TEvent> @event
+    ) where TState : State where TEvent : class, IEventData
+    {
+        var reducer = reducerProvider.GetStateReducer<TState, TEvent>();
+        if (reducer is null)
+        {
+            return null;
+        }
+
+        switch (reducer)
+        {
+            case IUpsertReducer<TState, TEvent> upsert:
+                return upsert.Apply(state, @event) with { Event = @event.ToEvent() };
+            default:
+                throw new Exception("Unexpected reducer type.");
+        }
+    }
+
+    private async IAsyncEnumerable<Event> ConvertEvents(
+        IAsyncEnumerable<EventSourcingDb.Types.Event?> events,
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    )
+    {
+        await foreach (var @event in events.WithCancellation(cancellationToken))
+        {
+            if (@event is null)
+            {
+                continue;
+            }
+
+            yield return eventConverter.Convert(@event, _options.SubjectPrefix is not null);
+        }
     }
 }

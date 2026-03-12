@@ -1,6 +1,6 @@
 namespace Pulse.Store;
 
-public interface IEventConverter
+internal interface IEventConverter
 {
     public Event Convert(
         EventSourcingDb.Types.Event @event,

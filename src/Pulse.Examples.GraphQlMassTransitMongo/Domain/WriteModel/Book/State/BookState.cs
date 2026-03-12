@@ -1,39 +1,32 @@
-using Pulse.Annotations;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Events;
+using Pulse.Replaying;
 
 namespace Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.State;
 
 /// <summary>
 ///   This model could be used on the writing (or command) side to protect invariants.
 /// </summary>
-public record BookState : IState<BookState>
+public record BookState : State<Guid>
 {
-    public Guid Id { get; private init; }
-    public string Title { get; private init; } = null!;
-    public string Author { get; private init; } = null!;
-    public Guid? UserId { get; private init; }
-    public BookStatus Status { get; private init; }
+    public string Title { get; init; } = null!;
+    public string Author { get; init; } = null!;
+    public Guid? UserId { get; init; }
+    public BookStatus Status { get; init; }
+}
 
-    public BookState Apply(Event @event)
-    {
-        return @event.Data switch
+public class BookRegisteredEventV1Reducer : ICreatingReducer<BookState, Guid, BookRegisteredEventV1>
+{
+    public BookState Create(Event<BookRegisteredEventV1> @event)
+        => new()
         {
-            BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
-            BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
-            _ => throw new InvalidOperationException($"Unknown event for {nameof(BookState)}."),
+            Id = @event.Data.BookId,
+            Title = @event.Data.Title,
+            Author = @event.Data.Author
         };
-    }
+}
 
-    private BookState Apply(BookRegisteredEventV1 @event) => this with
-    {
-        Id = @event.BookId,
-        Title = @event.Title,
-        Author = @event.Author
-    };
-
-    private BookState Apply(BookCheckedOutEventV1 @event) => this with
-    {
-        Status = BookStatus.CheckedOut,
-        UserId = @event.UserId
-    };
+public class BookCheckedOutEventV1Reducer : IUpdatingReducer<BookState, Guid, BookCheckedOutEventV1>
+{
+    public BookState Apply(BookState state, Event<BookCheckedOutEventV1> @event) =>
+        state with { Status = BookStatus.Reserved, UserId = @event.Data.UserId };
 }

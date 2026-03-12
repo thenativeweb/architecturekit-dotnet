@@ -59,13 +59,43 @@ public interface IEventStore
         CancellationToken token = default
     );
 
-    public Task<AuditTrailCollection<T>> GetAuditTrail<T>(
+    public IAsyncEnumerable<TState> Replay<TState, TId>(
         Subject subject,
         CancellationToken cancellationToken
-    ) where T : IReplayable<T>, new();
+    ) where TState : State<TId>;
 
-    public Task<T> GetCurrentState<T>(
+    public IAsyncEnumerable<TState> Replay<TState>(
         Subject subject,
         CancellationToken cancellationToken
-    ) where T : IReplayable<T>, new();
+    ) where TState : State;
+
+    public Task<TState> ReplayToCurrentState<TState, TId>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where TState : State<TId>;
+
+    public Task<TState> ReplayToCurrentState<TState>(
+        Subject subject,
+        CancellationToken cancellationToken
+    ) where TState : State;
+
+    public IAsyncEnumerable<TState> Replay<TState, TId>(
+        string query,
+        CancellationToken cancellationToken
+    ) where TState : State<TId>;
+
+    public IAsyncEnumerable<TState> Replay<TState>(
+        string query,
+        CancellationToken cancellationToken
+    ) where TState : State;
+
+    public Task<TState> ReplayToCurrentState<TState, TId>(
+        string query,
+        CancellationToken cancellationToken
+    ) where TState : State<TId>;
+
+    public Task<TState> ReplayToCurrentState<TState>(
+        string query,
+        CancellationToken cancellationToken
+    ) where TState : State;
 }

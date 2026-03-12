@@ -95,7 +95,11 @@ public class EventStoreObserver(
                 }
                 catch (Exception ex)
                 {
-                    logger.LogError("Error while processing events: {Message}.", ex.Message);
+                    logger.LogError(
+                        "Error while processing events: {Message}. {StackTrace}",
+                        ex.Message,
+                        ex.StackTrace
+                    );
                     _taskCompletionSource.TrySetException(ex);
                     _states.Add(new FailedState(ex));
                 }
@@ -114,40 +118,31 @@ public class EventStoreObserver(
         var publisher = scope.ServiceProvider.GetService<IEventPublisher>();
         var checkpointStore = scope.ServiceProvider.GetRequiredService<ICheckpointStore>();
 
+        var genericEvent = @event.ToGenericEvent();
+
         foreach (var projector in projectors)
         {
-            var projectorType = projector.GetType().FullName;
+            var projectorType = projector.GetType().GetGenericArguments().FirstOrDefault();
 
-            logger.LogInformation("Projecting event {EventId} with {ProjectorType}", @event.Id, projectorType);
+            logger.LogInformation(
+                "Projecting event {EventId} of type {EventType} with projector for {ProjectorType}",
+                @event.Id,
+                @event.Type,
+                projectorType
+            );
 
-            await projector.Project(@event, cancellationToken);
+            await projector.Project(genericEvent, cancellationToken);
         }
 
         // ToDo: Deal with exceptions? At least once at most once delivery semantics?
         if (publisher is not null)
         {
-            var genericEvent = GetGenericEvent(@event);
-
             await publisher.PublishAsync(genericEvent, cancellationToken);
         }
 
         var checkpoint = new Checkpoint(@event.Id);
 
         await checkpointStore.StoreCheckpoint(checkpoint, cancellationToken);
-    }
-
-    private static dynamic GetGenericEvent(Event @event)
-    {
-        var eventType = @event.Data.GetType();
-        var genericEventType = typeof(Event<>).MakeGenericType(eventType);
-
-        var genericEvent = Activator.CreateInstance(genericEventType, @event);
-        if (genericEvent is null)
-        {
-            throw new InvalidOperationException($"Could not create generic event of type {genericEventType.FullName}");
-        }
-
-        return genericEvent;
     }
 
     public async Task Stop(CancellationToken cancellationToken)

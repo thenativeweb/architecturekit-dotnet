@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Events;
 using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 using Pulse.Examples.GraphQlMassTransitMongo.Tests.TestSetup;
@@ -18,22 +19,28 @@ public class PersistenceTests(
     [Fact]
     public async Task BookPersistence()
     {
-        var projectionDataStore = fixture.Get<ICollectionProjectionDataStore<Book, Guid>>(testOutputHelper);
+        var projectionDataStore = fixture.Get<IProjectionDataStore<Book, Guid>>(testOutputHelper);
 
         var bookRegisteredEvent = new BookRegisteredEventV1(
             Guid.NewGuid(),
             "Test Book",
             "Test Author"
         );
-        var @event = new EventDataBuilder()
+        var @event = new EventBuilder()
             .WithData(bookRegisteredEvent)
             .Build();
 
-        var book = new Book().Project(@event);
+        var book = new Book
+        {
+            Id = bookRegisteredEvent.BookId,
+            Author = bookRegisteredEvent.Author,
+            Title = bookRegisteredEvent.Title,
+            EventMetadata = @event
+        };
 
-        await projectionDataStore.Upsert(book, TestContext.Current.CancellationToken);
+        await projectionDataStore.Update(book, TestContext.Current.CancellationToken);
 
-        var projectionRepository = fixture.Get<ICollectionProjectionRepository<Book, Guid>>(testOutputHelper);
+        var projectionRepository = fixture.Get<IProjectionRepository<Book, Guid>>(testOutputHelper);
 
         var retrievedBook = await projectionRepository.GetById(book.Id, TestContext.Current.CancellationToken);
 

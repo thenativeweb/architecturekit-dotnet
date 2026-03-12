@@ -2,7 +2,7 @@ using EventSourcingDb.DependencyInjection;
 using Pulse;
 using Pulse.Examples.GraphQlMassTransitMongo.Api;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain;
-using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections;
+using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
 using Pulse.Examples.GraphQlMassTransitMongo.Shared;
 using Pulse.Observing;
@@ -29,8 +29,7 @@ builder.Services.AddPulse(
     )
     .WithDefaultCheckpointStore()
     .AddEventPublisher<MassTransitEventPublisher>()
-    .AddCollectionProjection<Book, Guid, CollectionProjectionRepository<Book, Guid>,
-        ICollectionProjectionRepository<Book, Guid>>();
+    .AddProjection<Book, Guid, ProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>();
 
 builder.Services.AddPresentation(builder.Environment);
 builder.Services.AddApplication();

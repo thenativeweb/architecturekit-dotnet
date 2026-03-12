@@ -2,6 +2,8 @@ namespace Pulse.Projecting;
 
 public interface IProjector
 {
-    public Task Project(Event @event, CancellationToken cancellationToken);
+    public Task Project<TEvent>(
+        Event<TEvent> @event,
+        CancellationToken cancellationToken
+    ) where TEvent : class, IEventData;
 }
-

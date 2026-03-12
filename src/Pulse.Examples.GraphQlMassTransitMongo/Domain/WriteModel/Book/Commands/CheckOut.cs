@@ -10,7 +10,6 @@ public record CheckOutBookCommand(
     Guid UserId
 );
 
-
 public class CheckOutBookCommandHandler(
     IEventStore eventStore
 ) : IConsumer<CheckOutBookCommand>
@@ -20,7 +19,7 @@ public class CheckOutBookCommandHandler(
         var command = context.Message;
 
         var subject = new Subject($"/books/{command.BookId}");
-        var book = await eventStore.GetCurrentState<BookState>(subject, context.CancellationToken);
+        var book = await eventStore.ReplayToCurrentState<BookState, Guid>(subject, context.CancellationToken);
 
         switch (book.Status)
         {

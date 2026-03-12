@@ -37,7 +37,7 @@ public class EventStoreObserverTests(
         var projectorMock = new Mock<IProjector>();
         var exception = new Exception("Projection failed");
         projectorMock
-            .SetupSequence(p => p.Project(It.IsAny<Event>(), It.IsAny<CancellationToken>()))
+            .SetupSequence(p => p.Project(It.IsAny<Event<BookRegisteredEventV1>>(), It.IsAny<CancellationToken>()))
             .Returns(Task.Delay(2000, TestContext.Current.CancellationToken)) // Successfully process event 1 with simulated delay
             .ThrowsAsync(exception) // Fail on event 2
             .Returns(Task.CompletedTask) // Successfully process event 2 on retry
@@ -73,7 +73,7 @@ public class EventStoreObserverTests(
 
         projectorMock.Verify(
             p => p.Project(
-                It.Is<Event>(e => e.Id == 1),
+                It.Is<Event<BookRegisteredEventV1>>(e => e.Id == 1),
                 It.IsAny<CancellationToken>()
             ),
             Times.Once
@@ -90,7 +90,7 @@ public class EventStoreObserverTests(
 
         projectorMock.Verify(
             p => p.Project(
-                It.IsAny<Event>(),
+                It.IsAny<Event<BookRegisteredEventV1>>(),
                 It.IsAny<CancellationToken>()
             ),
             Times.Exactly(4)
@@ -113,7 +113,7 @@ public class EventStoreObserverTests(
                 $"Test Author {i}"
             );
 
-            yield return new EventDataBuilder()
+            yield return new EventBuilder()
                 .WithData(bookRegisteredEvent)
                 .WithId((uint)i)
                 .WithSubject(new Subject($"/books/{i}"))

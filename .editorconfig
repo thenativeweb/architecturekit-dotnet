@@ -15,6 +15,7 @@ trim_trailing_whitespace = true
 
 dotnet_diagnostic.ASP0027.severity = none # Unnecessary public Program class declaration, needed in .NET 9
 dotnet_diagnostic.CA1873.severity = none # Avoid potentially expensive logging
+dotnet_diagnostic.IDE0008.severity = none # Use explicit type instead of var
 
 # New line preferences
 csharp_new_line_before_open_brace = all

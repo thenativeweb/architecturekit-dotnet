@@ -376,7 +376,7 @@ internal sealed class EventStore(
         switch (reducer)
         {
             case IUpsertReducer<TState, TEvent> upsert:
-                return  upsert.Apply(state, @event) with { Event = @event.ToEvent() };
+                return upsert.Apply(state, @event) with { Event = @event.ToEvent() };
             default:
                 throw new Exception("Unexpected reducer type.");
         }

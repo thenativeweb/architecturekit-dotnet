@@ -1,4 +1,4 @@
-﻿namespace Pulse.Projecting;
+namespace Pulse.Projecting;
 
 public interface IReducer<TProjection, TId, TEvent> where TProjection : IUnique<TId> where TEvent : class, IEventData;
 

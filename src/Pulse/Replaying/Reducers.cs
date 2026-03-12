@@ -1,4 +1,4 @@
-﻿namespace Pulse.Replaying;
+namespace Pulse.Replaying;
 
 public interface IReducer<TState, TId, TEvent> where TState : IUnique<TId> where TEvent : class, IEventData;
 

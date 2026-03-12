@@ -1,4 +1,4 @@
-﻿namespace Pulse;
+namespace Pulse;
 
 public interface IUnique<TId>
 {

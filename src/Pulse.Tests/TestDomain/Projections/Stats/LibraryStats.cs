@@ -44,10 +44,8 @@ public class BookCheckedOutEventV1Reducer : IUpdatingReducer<LibraryStats, strin
     public LibraryStats Apply(LibraryStats projection, Event<BookCheckedOutEventV1> @event) =>
         projection with
         {
-            States = new Dictionary<Guid, BookStatus>(projection.States)
-                {
-                    [@event.Data.BookId] = BookStatus.CheckedOut
-                }
+            States =
+            new Dictionary<Guid, BookStatus>(projection.States) { [@event.Data.BookId] = BookStatus.CheckedOut }
                 .AsReadOnly()
         };
 

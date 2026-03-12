@@ -20,6 +20,6 @@ public class UserSignedUpEventV1Reducer : IUpsertReducer<UniqueUserEmailState, U
     {
         var newState = state ?? new UniqueUserEmailState();
 
-        return newState with { Emails = [..newState.Emails, @event.Data.Email] };
+        return newState with { Emails = [.. newState.Emails, @event.Data.Email] };
     }
 }

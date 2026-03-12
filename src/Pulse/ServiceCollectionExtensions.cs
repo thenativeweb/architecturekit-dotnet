@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Pulse.Observing;
-using Pulse.Projecting;
 using Pulse.Store;
 
 namespace Pulse;
@@ -14,7 +13,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddPulse(
         this IServiceCollection services,
         IConfiguration configuration,
-        IEnumerable<Assembly> assemblies,
+        IReadOnlyCollection<Assembly> assemblies,
         Action<PulseOptions>? configureOptions = null
     )
     {
@@ -44,7 +43,7 @@ public static class ServiceCollectionExtensions
             {
                 var logger = sp.GetRequiredService<ILogger<EventDiscovery>>();
 
-                return new EventDiscovery(logger, [.. assemblies]);
+                return new EventDiscovery(logger, assemblies);
             }
         );
         services.AddScoped<IEventSchemaRegistrar, EventSchemaRegistrar>();
@@ -54,8 +53,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IEventStoreObserver, EventStoreObserver>();
         services.AddHostedService<InitializationService>();
 
-        services.AddReducers(assemblies, typeof(IReducer<,,>));
-        // services.AddReducers(assemblies, typeof(IReducer<,>));
+        services.AddReducers(assemblies, typeof(Projecting.IReducer<,,>));
+        services.AddReducers(assemblies, typeof(Replaying.IReducer<,,>));
+        services.AddReducers(assemblies, typeof(Replaying.IReducer<,>));
+
         services.AddScoped<IReducerProvider, ReducerProvider>();
 
         return services;

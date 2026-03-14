@@ -15,12 +15,12 @@ public class InMemoryProjectionRepository<TProjection, TId>
         return Task.FromResult(_store.Values.AsEnumerable());
     }
 
-    public Task<TProjection> GetByIdIfExisting(
+    public Task<TProjection?> GetByIdIfExisting(
         TId id,
         CancellationToken cancellationToken
     )
     {
-        var change = _store[id];
+        var change = _store.GetValueOrDefault(id);
 
         return Task.FromResult(change);
     }

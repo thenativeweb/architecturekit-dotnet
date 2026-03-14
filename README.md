@@ -2,8 +2,7 @@
 
 ## Overview
 
-Pulse is a lightweight event sourcing library for .NET applications, built on top of EventSourcingDb from the
-native web.
+Pulse is a lightweight event sourcing library for .NET applications, built on top of EventSourcingDb from the native web.
 It provides a simple and efficient way to implement event sourcing patterns in your Microsoft DI powered apps.
 
 ### Assumptions Pulse is build on
@@ -11,22 +10,23 @@ It provides a simple and efficient way to implement event sourcing patterns in y
 - You are using EventSourcingDb as your event store.
 - You are using Microsoft Dependency Injection (DI) for managing your app's dependencies.
 - Pulse does not impose any architectural patterns on your app like CQRS or DDD (although those are highly recommended).
-- Pulse does not provide a persistence mechanism for projections, you need to bring your own (e.g., SQL, NoSQL,
-  in-memory, cache-based, etc.).
-- Pulse does not provide an event publishing mechanism, you need to handle that yourself (e.g., via message brokers like
-  MediatR, RabbitMQ, Kafka, etc.).
+- Pulse does not provide a persistence mechanism for projections, because you most probably want to bring your own based on your experience and requirements (e.g., SQL, NoSQL, in-memory, cache-based, etc.).
+- Pulse does not provide an event publishing mechanism, you need to handle that yourself (e.g., via message brokers like MediatR, RabbitMQ, Kafka, etc.).
+
+You can find example code on how to integrate with well-known libraries and techniques (REST, GraphQL, MediatR, MassTransit, Postgres via EF, MongoDB, etc.) in the `Pulse.Examples.*` projects.
 
 ### Features
 
-- Simple annotations for event types, enabling automatic discovery and event data deserialization
-- Convention-based event schema registration (opt-in)
-- Replay mechanism
-- Automatic projection mechanism, supporting resuming from last checkpoint on disconnects
+- Simple annotations for event types, enabling automatic discovery and event (data) deserialization
 - Central configuration of application-specific event properties (e.g. source)
 - Automatic event signature verification with public key (opt-in)
+- Convention-based event schema registration (opt-in)
+- Automatic replay mechanism (opt-in, see advanced features)
+- Automatic projection mechanism (opt-in, see advanced features)
+- Supporting resuming from last checkpoint on disconnects (opt-in, see advanced features)
 
 
-## Getting started
+## Quick start
 
 ### 1. Install the EventSourcingDb and Pulse NuGet packages:
 
@@ -35,9 +35,7 @@ dotnet add package EventSourcingDb
 dotnet add package EventSourcingDb.Pulse
 ```
 
-### 2. Write your own stuff
-
-#### 2.1 Domain events
+### 2. Model Domain events
 
 Annotate your event types with the `EventType` attribute and mark them with the `IEventData` interface:
 
@@ -48,172 +46,85 @@ public record BookRegisteredEventV1(
   string Title,
   string Author
 ) : IEventData;
+```
 
-[EventType("de.pulse.tests.book-checked-out.v1")]
-public record BookCheckedOutEventV1(
+### 3. Interact with the event store
+
+Inject the `IEventStore` in your command handlers, services etc. to write events:
+
+```csharp
+var bookRegisteredEvent = new BookRegisteredEventV1(
+    1,
+    "LOTR",
+    "J.R.R Tolkien"
+);
+var bookRegisteredEventCandidate = new EventCandidate(
+    new Subject("/books/1"),
+    bookRegisteredEvent
+);
+
+await eventStore.StoreEvents(
+    [bookRegisteredEventCandidate],
+    [new IsSubjectPristinePrecondition(subject)],
+    cancellationToken
+);
+```
+
+Use the `GetEvents` method to read events and replay them to obtain your state.
+
+```csharp
+var events = await eventStore.GetEvents(
+    new Subject("/books/1");,
+    new ReadEventsOptions(true),
+    cancellationToken
+);
+```
+
+### 4. Define projectors
+
+Implement the `IProjector` interface to asynchronously project events to your read models.
+Each projector will be called at runtime for each event.
+
+```csharp
+public record Book(
   uint BookId,
-  Guid UserId
-) : IEventData;
-```
+  string Title,
+  string Author
+);
 
-#### 2.2 State
-
-States are used on the write side of the app, they are replayed by synchronously replaying events.
-By implementing the `IState<T>` interface, you specify how to obtain your state from the event stream.
-However, the name and shape of your record is up to you.
-
-```csharp
-public record BookState : IState<BookState>
+public class BookProjector(
+  IBookRepository bookRepository
+) : IProjector
 {
-  public uint Id { get; private init; }
-  public string Title { get; private init; } = null!;
-  public BookState State { get; private init; }
-  public Guid? UserId { get; private init; }
-
-  public BookState Apply(IEventData @event)
-  {
-    return @event switch
+    public async Task Project<TEvent>(
+        Event<TEvent> @event,
+        CancellationToken cancellationToken
+    ) where TEvent : class, IEventData
     {
-      BookRegisteredEventV1 bookRegisteredEventV1 => Apply(bookRegisteredEventV1),
-      BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
-      _ => throw new InvalidOperationException($"Unknown event for {nameof(Book)}"),
-    };
-  }
-
-  private BookState Apply(BookRegisteredEventV1 @event) => this with
-  {
-    Id = @event.BookId,
-    Title = @event.Title,
-    Author = @event.Author
-  };
-
-  private BookState Apply(BookCheckedOutEventV1 @event) => this with
-  {
-    State = BookState.CheckedOut,
-    UserId = @event.UserId
-  };
+        return @event.Data switch
+        {
+            BookRegisteredEventV1 e => await bookRepository.Create(new Book(e.BookId, e.Title, e.Author), cancellationToken),
+            // Handle other event types for books here
+        };
+    }
 }
 ```
 
-In your command handlers, services or whatever style you prefer, you can use the `IEventStore` interface to get either the current state or the full autit trail:
-
-```csharp
-var subject = new Subject($"/books/{command.BookId}");
-var bookState = await eventStore.GetCurrentState<BookState>(subject, cancellationToken);
-var bookStateAuditTrail = await eventStore.GetAuditTrail<BookState>(subject, cancellationToken);
-```
-
-#### 2.3 Projections
-
-Projections are used on the read side of the app, they are updated by continuously and asynchronously observing events.
-Implement the `CollectionProjection<T, TId>` and `InstanceProjection<T>` abstract records.
-Notice how projections work very similar to states.
-The big difference is that projections don't belong to a single subject, but are built from events across multiple subjects.
-Therefore, projections need two know:
-- Which events to use for replaying. This is done under the hood using reflection: Relevant event types are deduced from public or private methods with a single argument of type `IEventData`.
-- For instance projections: How to Need to get the instance id from a given event. This is what the `GetId` method is for.
-
-```csharp
-public record UserBookHistory : ICollectionProjection<UserBookHistory, Guid>
-{
-  public Guid Id { get; private init; }
-  public IList<UserBookAction> Actions { get; private init; } = [];
-
-  public int CheckedOutBooksCount => Actions
-    .OrderByDescending(a => a.TimeStamp)
-    .GroupBy(a => a.BookId)
-    .Select(a => a.First())
-    .Count(a => a.Action is UserAction.CheckedOut);
-
-  public UserBookHistory Apply(IEventData @event)
-  {
-    return @event switch
-    {
-      BookReservedEventV1 bookReservedEventV1 => Apply(bookReservedEventV1),
-      BookCheckedOutEventV1 bookCheckedOutEventV1 => Apply(bookCheckedOutEventV1),
-      BookReturnedEventV1 bookReturnedEventV1 => Apply(bookReturnedEventV1),
-      _ => throw new InvalidOperationException($"Unknown event for {nameof(UserBookHistory)}"),
-    };
-  }
-
-  private UserBookHistory Apply(BookReservedEventV1 @event) => this with
-  {
-    Id = @event.UserId,
-    Actions = [..Actions, new UserBookAction(@event.BookId, DateTime.UtcNow, UserAction.Reserved)]
-  };
-
-  private UserBookHistory Apply(BookCheckedOutEventV1 @event) => this with
-  {
-    Id = @event.UserId,
-    Actions = [..Actions, new UserBookAction(@event.BookId, DateTime.UtcNow, UserAction.CheckedOut)],
-  };
-
-  private UserBookHistory Apply(BookReturnedEventV1 @event) => this with
-  {
-    Id = @event.UserId,
-    Actions = [..Actions, new UserBookAction(@event.BookId, DateTime.UtcNow, UserAction.Returned)]
-  };
-
-  public static Guid GetId(Event @event)
-    => @event.Data switch
-    {
-      BookReservedEventV1 bookReservedEventV1 => bookReservedEventV1.UserId,
-      BookCheckedOutEventV1 bookCheckedOutEventV1 => bookCheckedOutEventV1.UserId,
-      BookReturnedEventV1 bookReturnedEventV1 => bookReturnedEventV1.UserId,
-      _ => throw new InvalidOperationException($"Unknown event for {nameof(UserBookHistory)}")
-    };
-
-  public record UserBookAction(
-    uint BookId,
-    DateTime TimeStamp,
-    UserAction Action
-  );
-}
-```
-
-#### 2.4. Data stores to persist projections
-
-This is done by implementing and registering the `ICollectionProjectionDataStore<T, TId>` and
-`IInstanceProjectionDataStore<T>` interfaces, which are used by Pulse to load and save projections.
-Add your own methods (Filter, GetAll, etc.) as you like.
-Use interface segregation if possible to ensure the upsert method is only used by Pulse and not your code.
-Check out `InMemoryCollectionProjectionRepository<T, TId>` in the `Pulse.Defaulrs` to get started quickly.
-
-#### 2.5 Data store to persist checkpoints
-
-If you wish to resume event observation and projecting after disconnects (e.g. transient errors or container restarts), you need to implement and register
-the `ICheckpointStore` interface, which is used by Pulse to load and save the last processed event id.
-
-You can use the provided in-memory `DefaultCheckpointStore` for testing and prototyping.
-
-
-### 3. Register everything in your DI container
-
-You need two things:
-- EventSourcingDb
-- Pulse, together with your projections and data stores/repositories
+### 5. Register everything in your DI container
 
 ```csharp
 services.AddEventSourcingDb(configuration);
 
-services.AddPulse(configuration, [typeof(BookCheckedOutEventV1).Assembly])
+var assembly = typeof(Program).Assembly; // The assembly containing your event types
+
+services.AddPulse(configuration, [assembly])
   .WithDefaultCheckpointStore()
-  .AddCollectionProjection<UserBookHistory, Guid, InMemoryCollectionProjectionRepository<UserBookHistory, Guid>>(ServiceLifetime.Singleton);
+  .AddProjector<BookProjector>();
+
+services.AddScoped<IBookRepository, BookRepository>(); // Your implementation of the repository for the read model
 ```
 
-Note that an in memory projection repository is registered here for demonstration purposes.
-In order not to lose it's state, it must be registered as a singleton.
-Your implementations making use of persistent storage should use scoped or transient lifetimes.
-
-### 4. Profit!
-
-Use the provided services in the following ways:
-- Inject the `IReplayService<T>` to synchronously replay events/reconstruct models (think CQRS write side).
-- Inject the `IEventStore` to interact with the EventSourcingDb, e.g. write events.
-- Inject your own projection data stores/repositories to get up-to-date projections (think CQRS read side).
-
-
-## Optional features
+## Optional configuration features
 
 ### Require events
 
@@ -244,9 +155,109 @@ The EventSourcingDb has strong support for event signing and verification.
 Pulse can automatically verify event signatures if you provide public key file path and configure the `EventVerificationPolicy` option accordingly.
 
 
-## Roadmap
+## Advanced features
 
-- Snapshots
-- Event publishing abstraction
+Pulse provides advanced features that may solve common scenarios and reduce boilerplate code.
 
+### State replaying
+
+To let Pulse replay into states automatically, define state data model inheriting from `State<TId>`:
+
+```csharp
+public record BookState : State<Guid>
+{
+    public string Title { get; init; } = null!;
+    public string Author { get; init; } = null!;
+    public Guid? UserId { get; init; } // User who reserved or checked out the book
+    public BookStatus Status { get; init; }
+}
+```
+
+Next, write reducers to let Pulse know how to create and update the state based on events.
+
+```csharp
+public class BookRegisteredEventV1Reducer : ICreatingReducer<BookState, Guid, BookRegisteredEventV1>
+{
+    public BookState Create(Event<BookRegisteredEventV1> @event)
+        => new()
+        {
+            Id = @event.Data.BookId,
+            Title = @event.Data.Title,
+            Author = @event.Data.Author
+        };
+}
+
+public class BookCheckedOutEventV1Reducer : IUpdatingReducer<BookState, Guid, BookCheckedOutEventV1>
+{
+    public BookState Apply(BookState state, Event<BookCheckedOutEventV1> @event) =>
+        state with { Status = BookStatus.Reserved, UserId = @event.Data.UserId };
+}
+```
+Instead of getting events and replaying them manually, you now can use the `ReplayToCurrentState` method on the `IEventStore` to get the current state.
+
+Make sure to use reducers from the `Pulse.Replaying` namespace.
+
+### Projecting
+
+The same mechanism applies to projections, you define projections and reducers - but there is one more step.
+Contrary to states (on the write-side), projections (on the read-side) are persisted, so you need to implement you own `IProjectionDataStore<TProjection, TId>`.
+Based on projections, reducers and your data store, Pulse will create appropriate projectors and automatically project events to your read models.
+
+```csharp
+public record Book : Projection<Guid>
+{
+    public string Title { get; init; } = null!;
+    public string Author { get; init; } = null!;
+}
+
+public class BookRegisteredEventV1Reducer : ICreatingReducer<Book, Guid, BookRegisteredEventV1>
+{
+    public Book Create(Event<BookRegisteredEventV1> @event) =>
+        new()
+        {
+            Id = @event.Data.BookId,
+            Title = @event.Data.Title,
+            Author = @event.Data.Author
+        };
+}
+
+public class BookLostEventV1Reducer : IUpdatingReducer<Book, Guid, BookLostEventV1>
+{
+    public Book? Apply(Book projection, Event<BookLostEventV1> @event) => null;
+
+    public Guid GetId(Event<BookLostEventV1> @event) => @event.Subject.GuidFromLevel(1);
+}
+```
+
+Make sure to use reducers from the `Pulse.Projecting` namespace.
+
+To register the projections, use the corresponding extension methods:
+
+```csharp
+services.AddPulse(configuration, [assembly])
+    .AddProjection<Book, Guid, InMemoryProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>()
+```
+
+The fourth type parameter is the type of the interface to register together with the implementation of the data store (third type parameter).
+Typically, you will want to use this in you controllers, query handlers, etc. to get the projected data on request.
+See the example projects for reference.
+
+### Checkpoints
+
+If you wish to resume event observation and projecting after disconnects (e.g. transient errors or container restarts), you need to implement and register
+the `ICheckpointStore` interface, which is used by Pulse to load and save the last processed event id.
+
+You can use the provided in-memory `DefaultCheckpointStore` for testing and prototyping.
+
+### Event publishing
+
+Use an implementation of the `IEventPublisher` interface to integrate with your preferred message broker and publish events to other systems.
+This interface looks like the `IProjector` interface, but the implementation is called after all projections have been run successfully.
+
+Register the publisher in the Pulse configuration:
+
+```csharp
+services.AddPulse(configuration, [assembly])
+    .AddEventPublisher<YourEventPublisher>();
+```
 

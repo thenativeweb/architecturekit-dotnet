@@ -82,8 +82,8 @@ public class EventStoreObserver(
                     }
                     else
                     {
-                        _taskCompletionSource.TrySetResult(null);
                         _states.Add(new CompletedState());
+                        _taskCompletionSource.TrySetResult(null);
                     }
 
                     logger.LogDebug("Observation completed.");
@@ -100,8 +100,8 @@ public class EventStoreObserver(
                         ex.Message,
                         ex.StackTrace
                     );
-                    _taskCompletionSource.TrySetException(ex);
                     _states.Add(new FailedState(ex));
+                    _taskCompletionSource.TrySetException(ex);
                 }
             },
             cancellationToken

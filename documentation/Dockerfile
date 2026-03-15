@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.10
 
-FROM squidfunk/mkdocs-material:9.7.4 AS build-documentation
+FROM squidfunk/mkdocs-material:9.7.5 AS build-documentation
 
 RUN pip install "mkdocs-material[imaging]"
 

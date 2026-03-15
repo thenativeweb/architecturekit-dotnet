@@ -32,9 +32,25 @@ build: clean
 
 	@dotnet pack $(LIBRARY) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/
 
+dev-documentation:
+	@docker run -it -p 3000:3000 -v ./documentation:/docs squidfunk/mkdocs-material serve -a 0.0.0.0:3000
+
+build-documentation:
+ifeq ($(GITHUB_ACTIONS), true)
+	python -m mkdocs build \
+		--config-file ./documentation/mkdocs.yml
+else
+	@docker run -it \
+		-v ./documentation:/docs \
+		squidfunk/mkdocs-material \
+		build
+endif
+
 .PHONY: analyze \
 		build \
+		build-documentation \
 		clean \
+		dev-documentation \
 		format \
 		qa \
 		test

@@ -1,0 +1,62 @@
+site_name: Pulse
+site_url: https://docs.pulse.example.com/
+
+theme:
+  name: material
+  custom_dir: docs/overrides
+
+  logo: images/logo.svg
+  favicon: images/favicon.svg
+
+  palette:
+    scheme: slate
+    primary: black
+    accent: cyan
+
+  features:
+    - content.code.annotate
+    - content.code.copy
+    - content.tabs.link
+    - navigation.footer
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.tracking
+    - toc.follow
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.blocks.caption
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.keys
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - tables
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+
+extra:
+  generator: false
+
+strict: true
+
+validation:
+  omitted_files: warn
+  links:
+    absolute_links: relative_to_docs
+
+nav:
+  - "": index.md
+  - Privacy Policy: https://www.thenativeweb.io/company/privacy-policy
+  - Legal Notice: https://www.thenativeweb.io/company/legal-notice

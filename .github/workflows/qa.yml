@@ -23,5 +23,15 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: ${{ matrix.dotnet-version }}
+      - name: Use Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: 3.14
+      - name: Install mkdocs-material with imaging support
+        run: |
+          pip install mkdocs-material
+          pip install "mkdocs-material[imaging]"
       - name: Run QA
         run: make qa
+      - name: Build documentation
+        run: make build-documentation

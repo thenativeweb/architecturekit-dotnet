@@ -21,7 +21,22 @@ public class Fixture : TestBedFixture
         await _observer.Start(_cancellationTokenSource.Token);
     }
 
-    public Task WaitForProjections() => Task.Delay(300);
+    public async Task WaitForProjections(uint expectedEventId, ITestOutputHelper testOutputHelper)
+    {
+        var checkpointStore = Get<ICheckpointStore>(testOutputHelper);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        while (true)
+        {
+            var checkpoint = await checkpointStore.GetLastCheckpoint(cts.Token);
+            if (checkpoint.EventId >= expectedEventId)
+            {
+                return;
+            }
+
+            await Task.Delay(50, cts.Token);
+        }
+    }
 
     public T Get<T>(ITestOutputHelper testOutputHelper)
         => GetService<T>(testOutputHelper) ?? throw new Exception($"Service missing: {typeof(T).Name}.");

@@ -59,7 +59,7 @@ public class ObservationTests(
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        await fixture.WaitForProjections();
+        await fixture.WaitForProjections(2, testOutputHelper);
         var checkpointStore = fixture.Get<ICheckpointStore>(testOutputHelper);
 
         var checkpoint = await checkpointStore.GetLastCheckpoint(TestContext.Current.CancellationToken);

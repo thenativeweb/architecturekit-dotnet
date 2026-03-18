@@ -28,7 +28,7 @@ builder.Services.AddPulse(
         builder.Configuration,
         [assembly]
     )
-    .WithDefaultCheckpointStore()
+    .AddCheckpointStore<PostgresCheckpointStore>()
     .AddEventPublisher<MediatorEventPublisher>()
     .AddProjection<Book, Guid, ProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>();
 

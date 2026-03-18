@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
 using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
 
 namespace Pulse.Examples.RestMediatrPostgres.Infrastructure;

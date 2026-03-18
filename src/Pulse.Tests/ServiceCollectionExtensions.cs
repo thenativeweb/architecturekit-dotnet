@@ -43,7 +43,6 @@ public static class ServiceCollectionExtensions
                 [typeof(BookCheckedOutEventV1).Assembly],
                 options => options.SubjectPrefix = testId
             )
-            .WithDefaultCheckpointStore()
             .AddProjector<CustomProjector>(lifetime)
             .AddProjection<Book, Guid, InMemoryProjectionRepository<Book, Guid>,
                 IProjectionRepository<Book, Guid>>(lifetime)

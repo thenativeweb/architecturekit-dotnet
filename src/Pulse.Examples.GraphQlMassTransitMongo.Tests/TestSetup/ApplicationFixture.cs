@@ -51,7 +51,6 @@ public class ApplicationFixture : TestBedFixture
                 configuration,
                 [assembly]
             )
-            .WithDefaultCheckpointStore()
             .AddProjection<Book, Guid, InMemoryProjectionRepository<Book, Guid>,
                 IProjectionRepository<Book, Guid>>();
     }

@@ -27,7 +27,6 @@ builder.Services.AddPulse(
         builder.Configuration,
         [assembly]
     )
-    .WithDefaultCheckpointStore()
     .AddEventPublisher<MassTransitEventPublisher>()
     .AddProjection<Book, Guid, ProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>();
 

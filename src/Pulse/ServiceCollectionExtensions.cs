@@ -59,6 +59,8 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IReducerProvider, ReducerProvider>();
 
+        services.AddDefaultCheckpointStore();
+
         return services;
     }
 

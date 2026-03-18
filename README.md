@@ -118,7 +118,6 @@ services.AddEventSourcingDb(configuration);
 var assembly = typeof(Program).Assembly; // The assembly containing your event types
 
 services.AddPulse(configuration, [assembly])
-  .WithDefaultCheckpointStore()
   .AddProjector<BookProjector>();
 
 services.AddScoped<IBookRepository, BookRepository>(); // Your implementation of the repository for the read model

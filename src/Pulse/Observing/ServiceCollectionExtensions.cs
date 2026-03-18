@@ -7,9 +7,15 @@ namespace Pulse.Observing;
 public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddDefaultCheckpointStore(this IServiceCollection services)
-        => services.AddScoped<ICheckpointStore, InMemoryCheckpointStore>();
+        => services.AddSingleton<ICheckpointStore, InMemoryCheckpointStore>();
 
     public static IServiceCollection AddCheckpointStore<T>(this IServiceCollection services)
         where T : class, ICheckpointStore
-        => services.Replace(ServiceDescriptor.Scoped<ICheckpointStore, T>());
+    {
+        services.RemoveAll<ICheckpointStore>();
+
+        services.AddScoped<ICheckpointStore, T>();
+
+        return services;
+    }
 }

@@ -7,7 +7,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddProjection<TProjection, TId, TDataStore, TInterface>(
         this IServiceCollection services,
         ServiceLifetime lifetime = ServiceLifetime.Scoped
-    ) where TProjection : Projection<TId>, new()
+    ) where TProjection : Projection<TId>
         where TDataStore : class, IProjectionDataStore<TProjection, TId>, TInterface
         where TInterface : class
     {

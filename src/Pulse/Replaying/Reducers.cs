@@ -19,7 +19,7 @@ public interface ICreatingReducer<TState, TId, TEvent> : IReducer<TState, TId, T
 public interface IUpdatingReducer<TState, TId, TEvent> : IReducer<TState, TId, TEvent>
     where TState : IUnique<TId> where TEvent : class, IEventData
 {
-    public TState Apply(TState projection, Event<TEvent> @event);
+    public TState Apply(TState state, Event<TEvent> @event);
 }
 
 /// <summary>
@@ -29,5 +29,5 @@ public interface IUpdatingReducer<TState, TId, TEvent> : IReducer<TState, TId, T
 public interface IUpsertReducer<TState, TEvent> : IReducer<TState, TEvent>
     where TEvent : class, IEventData
 {
-    public TState Apply(TState? projection, Event<TEvent> @event);
+    public TState Apply(TState? state, Event<TEvent> @event);
 }

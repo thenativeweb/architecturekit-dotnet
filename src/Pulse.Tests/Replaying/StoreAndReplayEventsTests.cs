@@ -118,5 +118,36 @@ public class StoreAndReplayEventsTests(
         );
 
         uniqueUserEmailState.Emails.Count.Should().Be(2);
+        uniqueUserEmailState.Event.Id.Should().Be(1);
+
+        var charlieSignedUpEvent = new UserSignedUpEventV1(
+            Guid.CreateVersion7(),
+            "Charlie",
+            "charlie@example.com"
+        );
+        var charlieSignedUpEventCandidate = new EventCandidate(
+            Subject: new Subject($"/users/{charlieSignedUpEvent.UserId}"),
+            Data: charlieSignedUpEvent
+        );
+
+        await eventStore.StoreEvents(
+            [charlieSignedUpEventCandidate],
+            [
+                new IsSubjectPristinePrecondition(charlieSignedUpEventCandidate.Subject),
+                new AreEventTypesOnEventIdPrecondition([typeof(UserSignedUpEventV1)], uniqueUserEmailState.Event.Id)
+            ],
+            TestContext.Current.CancellationToken
+        );
+
+        var charlieSignsUpAgain = () => eventStore.StoreEvents(
+            [charlieSignedUpEventCandidate],
+            [
+                new IsSubjectPristinePrecondition(charlieSignedUpEventCandidate.Subject),
+                new AreEventTypesOnEventIdPrecondition([typeof(UserSignedUpEventV1)], uniqueUserEmailState.Event.Id)
+            ],
+            TestContext.Current.CancellationToken
+        );
+
+        await charlieSignsUpAgain.Should().ThrowAsync<Exception>();
     }
 }

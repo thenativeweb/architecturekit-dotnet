@@ -4,7 +4,6 @@ using System.Text.Json;
 using EventSourcingDb;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.Options;
-using Pulse.Projecting;
 using Pulse.Replaying;
 
 namespace Pulse.Store;
@@ -54,12 +53,21 @@ internal sealed class EventStore(
                         EventSourcingDb.Types.Precondition.IsSubjectPristinePrecondition(pristine.Subject),
                     IsSubjectPopulatedPrecondition populated =>
                         EventSourcingDb.Types.Precondition.IsSubjectPopulatedPrecondition(populated.Subject),
-                    IsSubjectOnEventIdPrecondition eventId =>
+                    IsSubjectOnEventIdPrecondition subjectOnEventId =>
                         EventSourcingDb.Types.Precondition.IsSubjectOnEventIdPrecondition(
-                            eventId.Subject, eventId.EventId.ToString()
+                            subjectOnEventId.Subject, subjectOnEventId.EventId.ToString()
                         ),
                     IsEventQlQueryTruePrecondition eventQl =>
                         EventSourcingDb.Types.Precondition.IsEventQlQueryTruePrecondition(eventQl.Query),
+                    AreEventTypesOnEventIdPrecondition eventTypesOnEventId =>
+                        EventSourcingDb.Types.Precondition.IsEventQlQueryTruePrecondition(
+                            $"""
+                              FROM e IN events
+                              WHERE e.type == "{string.Join(" OR e.type == ", eventTypesOnEventId.EventTypes.Select(EventTypeHelper.GetTypeFor))}"
+                              ORDER BY e.id
+                              PROJECT INTO MAX(e.id AS INT) == {eventTypesOnEventId.EventId}
+                              """
+                        ),
                     _ => throw new ArgumentOutOfRangeException(nameof(p), p, null)
                 }
             );

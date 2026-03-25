@@ -8,7 +8,7 @@ namespace Pulse.Projecting;
 internal sealed class Projector<TProjection, TId>(
     IProjectionDataStore<TProjection, TId> dataStore,
     IReducerProvider reducerProvider
-) : IProjector where TProjection : Projection<TId>, new()
+) : IProjector where TProjection : Projection<TId>
 {
     public async Task Project<TEvent>(
         Event<TEvent> @event,

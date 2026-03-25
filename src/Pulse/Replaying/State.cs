@@ -5,7 +5,7 @@ namespace Pulse.Replaying;
 /// </summary>
 public abstract record State<TId> : State, IUnique<TId>
 {
-    public TId Id { get; init; } = default!;
+    public required TId Id { get; init; } = default!;
 }
 
 /// <summary>

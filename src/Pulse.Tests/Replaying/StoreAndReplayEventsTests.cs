@@ -4,17 +4,19 @@ using Pulse.Tests.TestDomain;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.State;
 using Pulse.Tests.TestSetup;
+using Pulse.Utils;
 using Xunit;
 using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace Pulse.Tests.Replaying;
 
+[TestCaseOrderer(typeof(SequenceOrderer))]
 public class StoreAndReplayEventsTests(
     ITestOutputHelper testOutputHelper,
     Fixture fixture
 ) : TestBed<Fixture>(testOutputHelper, fixture)
 {
-    [Fact]
+    [Fact, TestSequence(1)]
     public async Task StoreAndReplayEventsIntoUniqueState()
     {
         var eventStore = fixture.Get<IEventStore>(testOutputHelper);
@@ -76,7 +78,7 @@ public class StoreAndReplayEventsTests(
         book.Should().BeEquivalentTo(currentState);
     }
 
-    [Fact]
+    [Fact, TestSequence(2)]
     public async Task StoreAndReplayEventsIntoState()
     {
         var eventStore = fixture.Get<IEventStore>(testOutputHelper);
@@ -118,7 +120,7 @@ public class StoreAndReplayEventsTests(
         );
 
         uniqueUserEmailState.Emails.Count.Should().Be(2);
-        uniqueUserEmailState.Event.Id.Should().Be(1);
+        uniqueUserEmailState.Event.Id.Should().Be(3); // The events from the first test in the sequence also count
 
         var charlieSignedUpEvent = new UserSignedUpEventV1(
             Guid.CreateVersion7(),

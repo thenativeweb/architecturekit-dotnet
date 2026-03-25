@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace Pulse;
 
-internal static class EventTypeHelper
+public static class EventTypeHelper
 {
     public static string GetTypeFor<T>()
         => typeof(T).GetCustomAttribute<EventTypeAttribute>()?.Value ??
@@ -14,4 +14,3 @@ internal static class EventTypeHelper
 
     public static string GetTypeFor(object @event) => GetTypeFor(@event.GetType());
 }
-

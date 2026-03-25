@@ -8,4 +8,3 @@ public record EventType(
     bool IsPhantom,
     JsonElement? Schema
 );
-

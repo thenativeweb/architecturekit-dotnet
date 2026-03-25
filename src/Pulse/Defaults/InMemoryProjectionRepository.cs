@@ -6,7 +6,7 @@ namespace Pulse.Defaults;
 
 public class InMemoryProjectionRepository<TProjection, TId>
     : IProjectionDataStore<TProjection, TId>, IProjectionRepository<TProjection, TId>
-    where TProjection : Projection<TId>, new() where TId : notnull
+    where TProjection : Projection<TId> where TId : notnull
 {
     private readonly ConcurrentDictionary<TId, TProjection> _store = new();
 

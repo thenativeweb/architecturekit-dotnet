@@ -50,7 +50,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEventConverter, EventConverter>();
         services.AddScoped<IEventTypeConverter, EventTypeConverter>();
 
-        services.AddSingleton<IEventStoreObserver, EventStoreObserver>();
+        services.AddSingleton<IEventStoreObserver, EventStoreObserver>(sp =>
+            {
+                var logger = sp.GetRequiredService<ILogger<EventStoreObserver>>();
+                var options = sp.GetRequiredService<IOptions<PulseOptions>>().Value;
+
+                return new EventStoreObserver(
+                    logger,
+                    sp,
+                    options.ObservationRetryPolicy
+                );
+            }
+        );
         services.AddHostedService<InitializationService>();
 
         services.AddReducers(assemblies, typeof(Projecting.IReducer<,,>));

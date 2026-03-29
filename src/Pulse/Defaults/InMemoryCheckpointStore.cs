@@ -4,7 +4,7 @@ namespace Pulse.Defaults;
 
 public class InMemoryCheckpointStore : ICheckpointStore
 {
-    private Checkpoint _checkpoint = new(0);
+    private Checkpoint _checkpoint = new(null);
 
     public Task StoreCheckpoint(
         Checkpoint checkpoint,

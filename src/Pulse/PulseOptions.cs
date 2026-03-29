@@ -39,5 +39,9 @@ public sealed class PulseOptions
     ///   If true, schemas will be automatically registered for any events that are missing schemas in the event store
     /// </summary>
     public required bool AutoRegisterEventSchemas { get; set; }
-}
 
+    /// <summary>
+    ///   Resilience policy
+    /// </summary>
+    public required ObservationRetryPolicy ObservationRetryPolicy { get; set; } = new();
+}

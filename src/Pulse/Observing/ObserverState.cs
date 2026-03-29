@@ -14,7 +14,13 @@ public record StoppedState : ObserverState;
 // This will never happen with the ESDB as the connection is kept alive indefinitely
 public record CompletedState : ObserverState;
 
-public record FailedState(
+public record FailedAfterRetryState(
     Exception Exception
 ) : ObserverState;
 
+public record FailedWillRetryState(
+    Exception Exception,
+    int RetryCount,
+    int MaxRetryAttempts,
+    int NextRetryDelayInMs
+) : ObserverState;

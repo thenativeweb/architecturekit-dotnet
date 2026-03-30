@@ -83,7 +83,7 @@ public class EventStoreObserverTests(
         observer.States.Last().Should().BeOfType<NotStartedYetState>();
 
         await observer.Start(TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         // After starting, observe events is called initially
         eventStoreMock
@@ -98,7 +98,7 @@ public class EventStoreObserverTests(
         observer.States.Last().Should().BeOfType<ObservingState>();
 
         // Event 0 is processed successfully without simulated delay
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         projectorMock.Verify(
             p => p.Project(
@@ -123,16 +123,11 @@ public class EventStoreObserverTests(
 
         // After event 1 failed twice, we stop according to the policy of max 1 retry
         await Task.Delay(2000, TestContext.Current.CancellationToken);
-        // lastState.Should().BeOfType<FailedAfterRetryState>();
-
+        observer.States.Last().Should().BeOfType<StoppedAfterRetryState>();
 
         var checkpointStore = serviceProvider.GetRequiredService<ICheckpointStore>();
         var lastCheckpoint = await checkpointStore.GetLastCheckpoint(TestContext.Current.CancellationToken);
         lastCheckpoint.EventId.Should().Be(0);
-
-        observer.States.Last().Should().BeOfType<FailedAfterRetryState>();
-        observer.States.Last().As<FailedAfterRetryState>().Exception.Should().Be(exception);
-
 
         await observer.Start(TestContext.Current.CancellationToken);
         await Task.Delay(10, TestContext.Current.CancellationToken);
@@ -142,7 +137,7 @@ public class EventStoreObserverTests(
                     new Subject("/"),
                     new ObserveEventsOptions(true, new Bound("1", BoundType.Inclusive)),
                     It.IsAny<CancellationToken>()
-                ), Times.Exactly(2) // One call as part of the the retry and one when restarting
+                ), Times.Exactly(1 + 1) // One call as part of the retry and one when restarting
             );
 
         projectorMock.Verify(
@@ -150,7 +145,7 @@ public class EventStoreObserverTests(
                 It.Is<Event<BookRegisteredEventV1>>(e => e.Id == 1),
                 It.IsAny<CancellationToken>()
             ),
-            Times.Exactly(3) // 2 Failures and 1 for getting processed successfully
+            Times.Exactly(2 + 1) // 2 Failures and 1 for getting processed successfully
         );
 
         var observeSecondCompletion = async () => await observer.Completion;

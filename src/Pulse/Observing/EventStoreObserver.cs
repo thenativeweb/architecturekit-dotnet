@@ -87,8 +87,7 @@ public class EventStoreObserver(
                             logger.LogDebug("Done processing event {EventId}, checkpoint saved.", @event.Id);
                         }
 
-                        if (_cancellationTokenSource.IsCancellationRequested ||
-                            cancellationToken.IsCancellationRequested)
+                        if (isCancellationRequested)
                         {
                             _states.Add(new StoppedState());
                             _taskCompletionSource.TrySetCanceled(cancellationToken);
@@ -121,10 +120,10 @@ public class EventStoreObserver(
                             ex.StackTrace
                         );
 
-                        var maxRetryAttemptsExceeded = retryAttempts == policy.MaxRetryAttempts;
-                        if (maxRetryAttemptsExceeded)
+                        var maxRetryAttemptsReached = retryAttempts == policy.MaxRetryAttempts;
+                        if (maxRetryAttemptsReached)
                         {
-                            _states.Add(new FailedAfterRetryState(ex));
+                            _states.Add(new StoppedAfterRetryState());
                             _taskCompletionSource.TrySetException(ex);
 
                             logger.LogError(

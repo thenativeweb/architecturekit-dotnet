@@ -31,3 +31,4 @@ public interface IUpsertReducer<TState, TEvent> : IReducer<TState, TEvent>
 {
     public TState Apply(TState? state, Event<TEvent> @event);
 }
+

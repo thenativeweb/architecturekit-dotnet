@@ -54,11 +54,25 @@ public class ObservationTests(
             Subject: new Subject($"/books/{bookCheckedOut.BookId}"),
             Data: bookCheckedOut
         );
+
+        await _fixture.PauseEventSourcingDbContainer(TestContext.Current.CancellationToken);
+        _ = Task.Run(
+            async () =>
+            {
+                await Task.Delay(1000);
+                await _fixture.UnpauseEventSourcingDbContainer(TestContext.Current.CancellationToken);
+            }, TestContext.Current.CancellationToken
+        );
+
+        // This will be retried once after 2000ms due to the
+        // delegating handler configured in the test setup
         await eventStore.StoreEvents(
             [bookCheckedOutCandidate],
             cancellationToken: TestContext.Current.CancellationToken
         );
 
+        // This will be retried according to the retry policy
+        // configured in the appsettings
         await fixture.WaitForProjections(2, testOutputHelper);
         var checkpointStore = fixture.Get<ICheckpointStore>(testOutputHelper);
 

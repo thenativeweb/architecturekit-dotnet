@@ -12,6 +12,7 @@ using Pulse.Tests.TestDomain.Projections.Search;
 using Pulse.Tests.TestDomain.Projections.Stats;
 using Pulse.Tests.TestDomain.Projections.UserBookHistory;
 using Pulse.Tests.TestDomain.Projectors;
+using Pulse.Tests.TestSetup;
 using Pulse.Utils.TestContainers;
 
 namespace Pulse.Tests;
@@ -34,7 +35,8 @@ public static class ServiceCollectionExtensions
             configuration,
             testContainer.ConfigureOptions,
             serializerOptions
-        );
+        ).AddHttpMessageHandler(() => new RetryOnceAfterDelegatingHandler(2000))
+        .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(3));
 
         const ServiceLifetime lifetime = ServiceLifetime.Singleton;
 

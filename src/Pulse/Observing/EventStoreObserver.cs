@@ -83,6 +83,10 @@ public class EventStoreObserver(
                             logger.LogDebug("Start processing event {EventId}.", @event.Id);
                             currentEventId = @event.Id;
                             checkpoint = await ProcessEvent(@event, _cancellationTokenSource.Token);
+                            if (retryAttempts > 0)
+                            {
+                                _states.Add(new ObservingState());
+                            }
                             retryAttempts = 0;
                             logger.LogDebug("Done processing event {EventId}, checkpoint saved.", @event.Id);
                         }

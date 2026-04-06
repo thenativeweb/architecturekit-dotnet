@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Pulse;
 
-public class Subject
+public sealed class Subject
 {
     private readonly List<string> _levels;
 
@@ -60,5 +60,59 @@ public class Subject
     {
         return subject.ToString();
     }
-}
 
+    public override bool Equals(object? obj)
+    {
+        if (obj is null)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(this, obj))
+        {
+            return true;
+        }
+
+        if (obj.GetType() != GetType())
+        {
+            return false;
+        }
+
+        return Equals((Subject)obj);
+    }
+
+    public bool Equals(Subject? other)
+    {
+        if (other is null)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        return ToString() == other.ToString();
+    }
+
+    public override int GetHashCode()
+    {
+        return ToString().GetHashCode();
+    }
+
+    public static bool operator ==(Subject? left, Subject? right)
+    {
+        if (left is null)
+        {
+            return right is null;
+        }
+
+        return left.Equals(right);
+    }
+
+    public static bool operator !=(Subject? left, Subject? right)
+    {
+        return !(left == right);
+    }
+}

@@ -23,6 +23,6 @@ public class PostgresCheckpointStore(
     {
         return await dbContext.Checkpoints
             .OrderByDescending(c => c.EventId)
-            .FirstOrDefaultAsync(cancellationToken) ?? new Checkpoint(0);
+            .FirstOrDefaultAsync(cancellationToken) ?? new Checkpoint();
     }
 }

@@ -57,6 +57,22 @@ public class Fixture : TestBedFixture
         yield return new TestAppSettings { Filename = "appsettings.json", IsOptional = false };
     }
 
+    public async Task PauseEventSourcingDbContainer(CancellationToken cancellationToken)
+    {
+        if (_testContainer is not null)
+        {
+            await _testContainer.Pause(cancellationToken);
+        }
+    }
+
+    public async Task UnpauseEventSourcingDbContainer(CancellationToken cancellationToken)
+    {
+        if (_testContainer is not null)
+        {
+            await _testContainer.Unpause(cancellationToken);
+        }
+    }
+
     protected override async ValueTask DisposeAsyncCore()
     {
         if (_testContainer is not null)

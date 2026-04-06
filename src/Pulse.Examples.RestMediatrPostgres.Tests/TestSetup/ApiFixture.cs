@@ -21,7 +21,7 @@ public class ApiFixture : TestBedFixture, IAsyncLifetime
         Client = Factory.CreateClient();
     }
 
-    public Task WaitForProjections() => Task.Delay(500);
+    public Task WaitForProjections() => Task.Delay(1000);
 
     public ValueTask InitializeAsync()
     {

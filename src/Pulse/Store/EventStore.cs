@@ -4,7 +4,6 @@ using System.Text.Json;
 using EventSourcingDb;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.Options;
-using Pulse.Projecting;
 using Pulse.Replaying;
 
 namespace Pulse.Store;

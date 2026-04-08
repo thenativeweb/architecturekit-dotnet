@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Pulse.Defaults;
 using Pulse.Store;
+using Pulse.Tests.TestDomain;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.Projections.Search;
 using Pulse.Tests.TestDomain.Projections.Stats;
@@ -80,6 +81,8 @@ public class ProjectionsTests(
         userBookHistory.Should().NotBeNull();
         userBookHistory.Id.Should().Be(userId);
         userBookHistory.CheckedOutBooksCount.Should().Be(1);
+        userBookHistory.DueDates.First().Key.Should().Be(bookId);
+        userBookHistory.DueDates.First().Value.Should().BeAfter(DateTime.UtcNow.AddDays(DueDatePolicy.Days));
 
         var libraryStats = await libraryStatsRepo.GetById("stats", TestContext.Current.CancellationToken);
         libraryStats.TotalBooksAvailable.Should().Be(0);

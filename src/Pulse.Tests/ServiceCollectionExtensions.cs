@@ -4,10 +4,9 @@ using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pulse.Defaults;
-using Pulse.Observing;
 using Pulse.Projecting;
+using Pulse.Tests.TestDomain;
 using Pulse.Tests.TestDomain.Events;
-using Pulse.Tests.TestDomain.Projections;
 using Pulse.Tests.TestDomain.Projections.Search;
 using Pulse.Tests.TestDomain.Projections.Stats;
 using Pulse.Tests.TestDomain.Projections.UserBookHistory;
@@ -54,5 +53,7 @@ public static class ServiceCollectionExtensions
             .AddProjection<LibraryStats, string,
                 InMemoryProjectionRepository<LibraryStats, string>,
                 IProjectionRepository<LibraryStats, string>>(lifetime);
+
+        services.AddTransient<WeekendAndHolidayCalendarService>();
     }
 }

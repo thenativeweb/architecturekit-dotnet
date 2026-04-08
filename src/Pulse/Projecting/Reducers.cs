@@ -12,12 +12,34 @@ public interface ICreatingReducer<TProjection, TId, TEvent> : IReducer<TProjecti
 }
 
 /// <summary>
+///     Creates a new projection asynchronously, typically used to project events starting a unique subject.
+///     Use this when the reducer needs to perform async operations like calling external APIs or databases.
+/// </summary>
+public interface IAsyncCreatingReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
+    where TProjection : IUnique<TId> where TEvent : class, IEventData
+{
+    public Task<TProjection> Create(Event<TEvent> @event, CancellationToken cancellationToken);
+}
+
+/// <summary>
 ///     Updates an existing projection representing a unique subject. Returning null represents deletion.
 /// </summary>
 public interface IUpdatingReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
     where TProjection : IUnique<TId> where TEvent : class, IEventData
 {
     public TProjection? Apply(TProjection projection, Event<TEvent> @event);
+
+    public TId GetId(Event<TEvent> @event);
+}
+
+/// <summary>
+///     Updates an existing projection asynchronously representing a unique subject. Returning null represents deletion.
+///     Use this when the reducer needs to perform async operations like calling external APIs or databases.
+/// </summary>
+public interface IAsyncUpdatingReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
+    where TProjection : IUnique<TId> where TEvent : class, IEventData
+{
+    public Task<TProjection?> Apply(TProjection projection, Event<TEvent> @event, CancellationToken cancellationToken);
 
     public TId GetId(Event<TEvent> @event);
 }
@@ -33,3 +55,17 @@ public interface IUpsertReducer<TProjection, TId, TEvent> : IReducer<TProjection
 
     public TId GetId(Event<TEvent> @event);
 }
+
+/// <summary>
+///     Creates a new projection if not existing, otherwise updates an existing one asynchronously.
+///     This is used for cross-subject projections.
+///     Use this when the reducer needs to perform async operations like calling external APIs or databases.
+/// </summary>
+public interface IAsyncUpsertReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
+    where TProjection : IUnique<TId> where TEvent : class, IEventData
+{
+    public Task<TProjection> Apply(TProjection? projection, Event<TEvent> @event, CancellationToken cancellationToken);
+
+    public TId GetId(Event<TEvent> @event);
+}
+

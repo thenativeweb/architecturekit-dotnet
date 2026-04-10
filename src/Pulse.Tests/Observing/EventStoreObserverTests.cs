@@ -48,7 +48,7 @@ public class EventStoreObserverTests(
         const int simulatedDelayInMs = 2000;
         projectorMock
             .SetupSequence(p => p.Project(It.IsAny<Event<BookRegisteredEventV1>>(), It.IsAny<CancellationToken>()))
-            .Returns(async () => await Task.Delay(simulatedDelayInMs, ct)) // Successfully process event 0 with simulated delay
+            .Returns(Task.Delay(simulatedDelayInMs, ct)) // Successfully process event 0 with simulated delay
             .ThrowsAsync(exception) // Fail on event 1
             .Returns(async () =>
                 {
@@ -57,7 +57,7 @@ public class EventStoreObserverTests(
                     throw exception;
                 }
             ) // Fail again on event 1 (retry), afterward observation stops due to max retry attempts reached
-            .Returns(async () => await Task.Delay(simulatedDelayInMs, ct)) // Successfully process event 1 with simulated delay after restarting the observations
+            .Returns(Task.Delay(simulatedDelayInMs, ct)) // Successfully process event 1 with simulated delay after restarting the observations
             .Returns(Task.CompletedTask) // Successfully process event 2 on retry
             .Returns(Task.CompletedTask); // Successfully process event 3
 

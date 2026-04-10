@@ -16,6 +16,7 @@ public class BookRegisteredEventV1Reducer : ICreateReducer<Book, Guid, BookRegis
         {
             Id = @event.Data.BookId,
             Title = @event.Data.Title,
-            Author = @event.Data.Author
+            Author = @event.Data.Author,
+            EventMetadata = @event
         };
 }

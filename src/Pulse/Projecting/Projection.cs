@@ -14,7 +14,9 @@ public abstract record Projection<TId> : Projection, IUnique<TId>
 public abstract record Projection
 {
     /// <summary>
-    ///   Metadata of the last projected event.
+    ///   Metadata of the projected event that produced this projection state.
+    ///   Create reducers must set this to the incoming event; update reducers
+    ///   inherit it via <c>with</c> and the projector advances it on each reduce.
     /// </summary>
-    public EventMetadata EventMetadata { get; init; } = null!;
+    public required EventMetadata EventMetadata { get; init; }
 }

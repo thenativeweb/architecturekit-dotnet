@@ -27,7 +27,7 @@ public record UserBookAction(
 public class UserSignedUpEventV1Reducer : ICreateReducer<UserBookHistory, Guid, UserSignedUpEventV1>
 {
     public UserBookHistory Create(Event<UserSignedUpEventV1> @event) =>
-        new() { Id = @event.Data.UserId };
+        new() { Id = @event.Data.UserId, EventMetadata = @event };
 }
 
 public class BookReservedEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, BookReservedEventV1>

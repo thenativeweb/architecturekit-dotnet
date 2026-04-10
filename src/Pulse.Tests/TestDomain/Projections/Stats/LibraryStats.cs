@@ -23,7 +23,8 @@ public class BookRegisteredEventV1Reducer : ICreateReducer<LibraryStats, string,
         {
             Id = "stats",
             States = new Dictionary<Guid, BookStatus> { [@event.Data.BookId] = BookStatus.Available }
-                .AsReadOnly()
+                .AsReadOnly(),
+            EventMetadata = @event
         };
 }
 

@@ -24,7 +24,7 @@ internal sealed class Projector<TProjection, TId>(
         switch (reducer)
         {
             // Check for async reducers first
-            case IAsyncCreatingReducer<TProjection, TId, TEvent> asyncCreationReducer:
+            case IAsyncCreateReducer<TProjection, TId, TEvent> asyncCreationReducer:
             {
                 var projection = await asyncCreationReducer.Create(@event, cancellationToken);
 
@@ -32,7 +32,7 @@ internal sealed class Projector<TProjection, TId>(
 
                 break;
             }
-            case ICreatingReducer<TProjection, TId, TEvent> creationReducer:
+            case ICreateReducer<TProjection, TId, TEvent> creationReducer:
             {
                 var projection = creationReducer.Create(@event) with { EventMetadata = @event };
 
@@ -40,7 +40,7 @@ internal sealed class Projector<TProjection, TId>(
 
                 break;
             }
-            case IAsyncUpdatingReducer<TProjection, TId, TEvent> asyncUpdateReducer:
+            case IAsyncUpdateReducer<TProjection, TId, TEvent> asyncUpdateReducer:
             {
                 var id = asyncUpdateReducer.GetId(@event);
                 var projection = await dataStore.GetByIdIfExisting(id, cancellationToken);
@@ -56,18 +56,12 @@ internal sealed class Projector<TProjection, TId>(
                 }
 
                 var updated = await asyncUpdateReducer.Apply(projection, @event, cancellationToken);
-                if (updated is null)
-                {
-                    await dataStore.DeleteById(id, cancellationToken);
-                }
-                else
-                {
-                    await dataStore.Update(updated with { EventMetadata = @event }, cancellationToken);
-                }
+
+                await dataStore.Update(updated with { EventMetadata = @event }, cancellationToken);
 
                 break;
             }
-            case IUpdatingReducer<TProjection, TId, TEvent> updateReducer:
+            case IUpdateReducer<TProjection, TId, TEvent> updateReducer:
             {
                 var id = updateReducer.GetId(@event);
                 var projection = await dataStore.GetByIdIfExisting(id, cancellationToken);
@@ -83,14 +77,15 @@ internal sealed class Projector<TProjection, TId>(
                 }
 
                 var updated = updateReducer.Apply(projection, @event);
-                if (updated is null)
-                {
-                    await dataStore.DeleteById(id, cancellationToken);
-                }
-                else
-                {
-                    await dataStore.Update(updated with { EventMetadata = @event }, cancellationToken);
-                }
+
+                await dataStore.Update(updated with { EventMetadata = @event }, cancellationToken);
+
+                break;
+            }
+            case IDeleteReducer<TProjection, TId, TEvent> deleteReducer:
+            {
+                var id = deleteReducer.GetId(@event);
+                await dataStore.DeleteById(id, cancellationToken);
 
                 break;
             }

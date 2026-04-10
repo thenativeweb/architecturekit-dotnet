@@ -31,8 +31,8 @@ internal class InitializationService : BackgroundService
 
         try
         {
-            await _eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken);
-            await _eventStoreObserver.Start(cancellationToken);
+            await _eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken).ConfigureAwait(false);
+            await _eventStoreObserver.Start(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -44,6 +44,6 @@ internal class InitializationService : BackgroundService
     {
         _logger.LogInformation("Stopping Pulse...");
 
-        await _eventStoreObserver.Stop(cancellationToken);
+        await _eventStoreObserver.Stop(cancellationToken).ConfigureAwait(false);
     }
 }

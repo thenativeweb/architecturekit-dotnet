@@ -31,7 +31,9 @@ internal class EventSchemaRegistrar(
             }
         }
 
-        var eventTypes = await eventStore.GetEventTypes(cancellationToken).ToListAsync(cancellationToken);
+        var eventTypes = await eventStore.GetEventTypes(cancellationToken)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         var unknownEventTypes = eventTypes
             .Where(t => t.EventDataType is null)
@@ -65,7 +67,8 @@ internal class EventSchemaRegistrar(
         {
             if (!eventTypeLookup.ContainsKey(eventType.Key) && eventType.Value.Schema is not null)
             {
-                await eventStore.RegisterEventSchema(eventType.Key, eventType.Value.Schema.Value, cancellationToken);
+                await eventStore.RegisterEventSchema(eventType.Key, eventType.Value.Schema.Value, cancellationToken)
+                    .ConfigureAwait(false);
             }
         }
 

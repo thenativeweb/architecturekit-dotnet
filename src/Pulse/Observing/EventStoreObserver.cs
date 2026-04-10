@@ -55,17 +55,20 @@ public class EventStoreObserver(
         var checkpoint = await checkpointStore.GetLastCheckpoint(cancellationToken).ConfigureAwait(false);
         var eventStore = scope.ServiceProvider.GetRequiredService<IEventStore>();
 
-        ObserveEventStoreWithReconnect(eventStore, checkpoint, cancellationToken);
+        ObserveEventStoreWithReconnect(eventStore, checkpoint);
     }
 
     private void ObserveEventStoreWithReconnect(
         IEventStore eventStore,
-        Checkpoint initialCheckpoint,
-        CancellationToken cancellationToken
+        Checkpoint initialCheckpoint
     )
     {
         AddState(new ObservingState());
 
+        // The worker lifetime is bound to this observer instance (Start/Stop),
+        // not to the caller of Start. The incoming cancellationToken only
+        // guards the synchronous setup phase in Start (checkpoint load);
+        // once the worker is running, only _cancellationTokenSource ends it.
         _observerTask = Task.Run(
             async () =>
             {
@@ -73,8 +76,7 @@ public class EventStoreObserver(
                 var subject = new Subject("/");
                 var retryAttempts = 0;
 
-                while (!_cancellationTokenSource.IsCancellationRequested &&
-                       !cancellationToken.IsCancellationRequested)
+                while (!_cancellationTokenSource.IsCancellationRequested)
                 {
                     var eventIdToObserveFrom = checkpoint.EventId is null ? 0 : checkpoint.EventId.Value + 1;
                     uint? currentEventId = null;
@@ -168,7 +170,7 @@ public class EventStoreObserver(
                         }
                     }
                 }
-            }, cancellationToken
+            }, _cancellationTokenSource.Token
         );
     }
 

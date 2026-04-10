@@ -52,7 +52,7 @@ public class EventStoreObserver(
 
         using var scope = serviceProvider.CreateScope();
         var checkpointStore = scope.ServiceProvider.GetRequiredService<ICheckpointStore>();
-        var checkpoint = await checkpointStore.GetLastCheckpoint(cancellationToken);
+        var checkpoint = await checkpointStore.GetLastCheckpoint(cancellationToken).ConfigureAwait(false);
         var eventStore = scope.ServiceProvider.GetRequiredService<IEventStore>();
 
         ObserveEventStoreWithReconnect(eventStore, checkpoint, cancellationToken);
@@ -90,11 +90,11 @@ public class EventStoreObserver(
                             _cancellationTokenSource.Token
                         );
 
-                        await foreach (var @event in events)
+                        await foreach (var @event in events.ConfigureAwait(false))
                         {
                             logger.LogDebug("Start processing event {EventId}.", @event.Id);
                             currentEventId = @event.Id;
-                            checkpoint = await ProcessEvent(@event, _cancellationTokenSource.Token);
+                            checkpoint = await ProcessEvent(@event, _cancellationTokenSource.Token).ConfigureAwait(false);
                             if (retryAttempts > 0)
                             {
                                 AddState(new ObservingState());
@@ -157,7 +157,7 @@ public class EventStoreObserver(
 
                         try
                         {
-                            await Task.Delay(delay, _cancellationTokenSource.Token);
+                            await Task.Delay(delay, _cancellationTokenSource.Token).ConfigureAwait(false);
                         }
                         catch (TaskCanceledException)
                         {
@@ -200,12 +200,12 @@ public class EventStoreObserver(
                 totalProjectors
             );
 
-            await projector.Project(genericEvent, cancellationToken);
+            await projector.Project(genericEvent, cancellationToken).ConfigureAwait(false);
         }
 
         var checkpoint = new Checkpoint(@event.Id);
 
-        await checkpointStore.StoreCheckpoint(checkpoint, cancellationToken);
+        await checkpointStore.StoreCheckpoint(checkpoint, cancellationToken).ConfigureAwait(false);
 
         return checkpoint;
     }
@@ -219,13 +219,13 @@ public class EventStoreObserver(
 
         logger.LogDebug("Stopping event observation");
 
-        await _cancellationTokenSource.CancelAsync();
+        await _cancellationTokenSource.CancelAsync().ConfigureAwait(false);
 
         if (_observerTask is not null)
         {
             try
             {
-                await _observerTask.WaitAsync(cancellationToken);
+                await _observerTask.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {

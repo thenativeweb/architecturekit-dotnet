@@ -108,12 +108,12 @@ internal sealed class EventStore(
 
     public async Task Ping(CancellationToken cancellationToken = default)
     {
-        await client.PingAsync(cancellationToken);
+        await client.PingAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task VerifyApiToken(CancellationToken cancellationToken = default)
     {
-        await client.VerifyApiTokenAsync(cancellationToken);
+        await client.VerifyApiTokenAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyCollection<Event>> StoreEvents(
@@ -148,7 +148,7 @@ internal sealed class EventStore(
                 }
             );
 
-        var events = await client.WriteEventsAsync(candidates, conditions, cancellationToken);
+        var events = await client.WriteEventsAsync(candidates, conditions, cancellationToken).ConfigureAwait(false);
 
         return [.. events.Select(e => eventConverter.Convert(e, _options.SubjectPrefix is not null))];
     }
@@ -163,7 +163,7 @@ internal sealed class EventStore(
             [eventCandidate],
             preconditions,
             cancellationToken
-        );
+        ).ConfigureAwait(false);
 
         return events.Single();
     }
@@ -180,7 +180,7 @@ internal sealed class EventStore(
             cancellationToken
         );
 
-        await foreach (var @event in events)
+        await foreach (var @event in events.ConfigureAwait(false))
         {
             yield return eventConverter.Convert(@event, _options.SubjectPrefix is not null);
         }
@@ -198,7 +198,7 @@ internal sealed class EventStore(
             cancellationToken
         );
 
-        await foreach (var @event in events)
+        await foreach (var @event in events.ConfigureAwait(false))
         {
             yield return eventConverter.Convert(@event, _options.SubjectPrefix is not null);
         }
@@ -211,7 +211,7 @@ internal sealed class EventStore(
     {
         if (typeof(T) == typeof(Event))
         {
-            await foreach (var @event in client.RunEventQlQueryAsync<T>(query, cancellationToken))
+            await foreach (var @event in client.RunEventQlQueryAsync<T>(query, cancellationToken).ConfigureAwait(false))
             {
                 yield return (T)(object)eventConverter.Convert(
                     (EventSourcingDb.Types.Event)(object)@event!,
@@ -221,7 +221,7 @@ internal sealed class EventStore(
         }
         else
         {
-            await foreach (var @event in client.RunEventQlQueryAsync<T>(query, cancellationToken))
+            await foreach (var @event in client.RunEventQlQueryAsync<T>(query, cancellationToken).ConfigureAwait(false))
             {
                 yield return @event;
             }
@@ -234,7 +234,7 @@ internal sealed class EventStore(
         CancellationToken token = default
     )
     {
-        await client.RegisterEventSchemaAsync(eventType, schema, token);
+        await client.RegisterEventSchemaAsync(eventType, schema, token).ConfigureAwait(false);
     }
 
     public async IAsyncEnumerable<Subject> GetSubjects(
@@ -246,7 +246,7 @@ internal sealed class EventStore(
             baseSubject.PrependPrefix(_options.SubjectPrefix),
             token
         );
-        await foreach (var subject in subjects)
+        await foreach (var subject in subjects.ConfigureAwait(false))
         {
             yield return Subject.Parse(subject, _options.SubjectPrefix is not null);
         }
@@ -257,7 +257,7 @@ internal sealed class EventStore(
     )
     {
         var eventTypes = client.ReadEventTypesAsync(token);
-        await foreach (var eventType in eventTypes)
+        await foreach (var eventType in eventTypes.ConfigureAwait(false))
         {
             yield return eventTypeConverter.Convert(eventType);
         }
@@ -268,7 +268,7 @@ internal sealed class EventStore(
         CancellationToken token = default
     )
     {
-        var eventType = await client.ReadEventTypeAsync(type, token);
+        var eventType = await client.ReadEventTypeAsync(type, token).ConfigureAwait(false);
 
         return eventTypeConverter.Convert(eventType);
     }
@@ -306,7 +306,7 @@ internal sealed class EventStore(
         CancellationToken cancellationToken
     ) where TState : State<TId>
     {
-        return await Replay<TState, TId>(subject, cancellationToken).LastAsync(cancellationToken);
+        return await Replay<TState, TId>(subject, cancellationToken).LastAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<TState> ReplayToCurrentState<TState>(
@@ -314,7 +314,7 @@ internal sealed class EventStore(
         CancellationToken cancellationToken
     ) where TState : State
     {
-        return await Replay<TState>(subject, cancellationToken).LastAsync(cancellationToken);
+        return await Replay<TState>(subject, cancellationToken).LastAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public IAsyncEnumerable<TState> Replay<TState, TId>(
@@ -352,7 +352,7 @@ internal sealed class EventStore(
         CancellationToken cancellationToken
     ) where TState : State<TId>
     {
-        return await Replay<TState, TId>(query, cancellationToken).LastAsync(cancellationToken);
+        return await Replay<TState, TId>(query, cancellationToken).LastAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<TState> ReplayToCurrentState<TState>(
@@ -360,7 +360,7 @@ internal sealed class EventStore(
         CancellationToken cancellationToken
     ) where TState : State
     {
-        return await Replay<TState>(query, cancellationToken).LastAsync(cancellationToken);
+        return await Replay<TState>(query, cancellationToken).LastAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async IAsyncEnumerable<TState> GetAuditTrailFromEvents<TState, TId>(
@@ -369,7 +369,7 @@ internal sealed class EventStore(
     ) where TState : State<TId>
     {
         TState? lastState = null;
-        await foreach (var @event in events)
+        await foreach (var @event in events.ConfigureAwait(false))
         {
             var genericEvent = @event.ToGenericEvent();
 
@@ -395,7 +395,7 @@ internal sealed class EventStore(
     ) where TState : State
     {
         TState? lastState = null;
-        await foreach (var @event in events)
+        await foreach (var @event in events.ConfigureAwait(false))
         {
             var genericEvent = @event.ToGenericEvent();
 
@@ -467,7 +467,7 @@ internal sealed class EventStore(
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
     {
-        await foreach (var @event in events)
+        await foreach (var @event in events.ConfigureAwait(false))
         {
             if (@event is null)
             {

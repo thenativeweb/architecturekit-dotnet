@@ -2,13 +2,10 @@ using EventSourcingDb.DependencyInjection;
 using Pulse;
 using Pulse.Examples.RestMediatrPostgres.Api;
 using Pulse.Examples.RestMediatrPostgres.Domain;
-using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
 using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.RestMediatrPostgres.Infrastructure;
-using Pulse.Examples.RestMediatrPostgres.Shared;
 using Pulse.Observing;
 using Pulse.Projecting;
-using Pulse.Publishing;
 using Pulse.Utils.TestContainers;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,7 +26,6 @@ builder.Services.AddPulse(
         [assembly]
     )
     .AddCheckpointStore<PostgresCheckpointStore>()
-    .AddEventPublisher<MediatorEventPublisher>()
     .AddProjection<Book, Guid, ProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>();
 
 builder.Services.AddPresentation();

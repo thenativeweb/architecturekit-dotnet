@@ -1,9 +1,7 @@
-using System.Globalization;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Pulse.Projecting;
-using Pulse.Publishing;
 using Pulse.Store;
 
 namespace Pulse.Observing;
@@ -15,7 +13,7 @@ public class EventStoreObserver(
 ) : IEventStoreObserver
 {
     private readonly List<ObserverState> _states = [new NotStartedYetState()];
-    private readonly object _statesLock = new();
+    private readonly Lock _statesLock = new();
 
     public IReadOnlyCollection<ObserverState> States
     {
@@ -43,9 +41,12 @@ public class EventStoreObserver(
 
     public async Task Start(CancellationToken cancellationToken)
     {
-        if (_states.Last() is ObservingState)
+        lock (_statesLock)
         {
-            return;
+            if (_states.Last() is ObservingState)
+            {
+                return;
+            }
         }
 
         logger.LogDebug("Starting event observation");
@@ -196,7 +197,6 @@ public class EventStoreObserver(
     {
         using var scope = serviceProvider.CreateScope();
         var projectors = scope.ServiceProvider.GetServices<IProjector>().ToList();
-        var publisher = scope.ServiceProvider.GetService<IEventPublisher>();
         var checkpointStore = scope.ServiceProvider.GetRequiredService<ICheckpointStore>();
 
         var genericEvent = @event.ToGenericEvent();
@@ -224,12 +224,6 @@ public class EventStoreObserver(
             await projector.Project(genericEvent, cancellationToken);
         }
 
-        // ToDo: Deal with exceptions? At least once at most once delivery semantics?
-        if (publisher is not null)
-        {
-            await publisher.PublishAsync(genericEvent, cancellationToken);
-        }
-
         var checkpoint = new Checkpoint(@event.Id);
 
         await checkpointStore.StoreCheckpoint(checkpoint, cancellationToken);
@@ -239,9 +233,12 @@ public class EventStoreObserver(
 
     public async Task Stop(CancellationToken cancellationToken)
     {
-        if (_states.Last() is not ObservingState)
+        lock (_statesLock)
         {
-            return;
+            if (_states.Last() is not ObservingState)
+            {
+                return;
+            }
         }
 
         logger.LogDebug("Stopping event observation");

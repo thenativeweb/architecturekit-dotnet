@@ -1,5 +1,4 @@
 using MassTransit;
-using Pulse.Examples.GraphQlMassTransitMongo.Domain.EventHandlers;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Commands;
 using Pulse.Examples.GraphQlMassTransitMongo.Shared;
 
@@ -14,7 +13,6 @@ public static class IBusRegistrationConfiguratorExtensions
         configurator.DisableUsageTelemetry();
 
         configurator.AddConsumer<RegisterBookCommandHandler>();
-        configurator.AddConsumer<BookRegisteredEventHandler>();
         configurator.AddRequestClient<RegisterBookCommand>();
 
         configurator.AddDelayedMessageScheduler();

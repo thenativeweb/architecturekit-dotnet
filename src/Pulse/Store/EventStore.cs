@@ -432,13 +432,18 @@ internal sealed class EventStore(
             {
                 if (state is null)
                 {
-                    throw new Exception("Expected existing state for update event, but state was null.");
+                    throw new InvalidOperationException(
+                        $"Expected existing state of type '{typeof(TState).FullName}' for update event '{@event.Type}', " +
+                        "but state was null. Ensure a create reducer is registered."
+                    );
                 }
 
                 return updateReducer.Apply(state, @event) with { Event = @event.ToEvent() };
             }
             default:
-                throw new Exception("Deletion is not supported on the write-side.");
+                throw new NotSupportedException(
+                    $"Deletion is not supported on the write-side for state '{typeof(TState).FullName}'."
+                );
         }
     }
 
@@ -458,7 +463,9 @@ internal sealed class EventStore(
             case IUpsertReducer<TState, TEvent> upsert:
                 return upsert.Apply(state, @event) with { Event = @event.ToEvent() };
             default:
-                throw new Exception("Unexpected reducer type.");
+                throw new InvalidOperationException(
+                    $"Unexpected reducer type '{reducer.GetType().FullName}' for state '{typeof(TState).FullName}'."
+                );
         }
     }
 

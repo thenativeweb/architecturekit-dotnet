@@ -369,7 +369,7 @@ internal sealed class EventStore(
     ) where TState : State<TId>
     {
         TState? lastState = null;
-        await foreach (var @event in events.WithCancellation(cancellationToken))
+        await foreach (var @event in events)
         {
             var genericEvent = @event.ToGenericEvent();
 
@@ -395,7 +395,7 @@ internal sealed class EventStore(
     ) where TState : State
     {
         TState? lastState = null;
-        await foreach (var @event in events.WithCancellation(cancellationToken))
+        await foreach (var @event in events)
         {
             var genericEvent = @event.ToGenericEvent();
 
@@ -467,7 +467,7 @@ internal sealed class EventStore(
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
     {
-        await foreach (var @event in events.WithCancellation(cancellationToken))
+        await foreach (var @event in events)
         {
             if (@event is null)
             {

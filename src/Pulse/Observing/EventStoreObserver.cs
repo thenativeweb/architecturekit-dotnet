@@ -7,6 +7,19 @@ using Pulse.Store;
 
 namespace Pulse.Observing;
 
+internal static class ProjectorTypeNameCache
+{
+    private static readonly ConcurrentDictionary<Type, string> Names = new();
+
+    public static string GetDisplayName(Type type)
+    {
+        return Names.GetOrAdd(type, static t => t.IsGenericType
+            ? $"{t.GetGenericTypeDefinition().FullName}<{string.Join(", ", t.GetGenericArguments().Select(a => a.FullName))}>"
+            : t.FullName ?? t.Name
+        );
+    }
+}
+
 public class EventStoreObserver(
     ILogger<EventStoreObserver> logger,
     IServiceProvider serviceProvider,
@@ -59,10 +72,9 @@ public class EventStoreObserver(
                 var checkpoint = initialCheckpoint;
                 var subject = new Subject("/");
                 var retryAttempts = 0;
-                var isCancellationRequested =
-                    _cancellationTokenSource.IsCancellationRequested || cancellationToken.IsCancellationRequested;
 
-                while (!isCancellationRequested)
+                while (!_cancellationTokenSource.IsCancellationRequested &&
+                       !cancellationToken.IsCancellationRequested)
                 {
                     var eventIdToObserveFrom = checkpoint.EventId is null ? 0 : checkpoint.EventId.Value + 1;
                     uint? currentEventId = null;
@@ -78,7 +90,7 @@ public class EventStoreObserver(
                             _cancellationTokenSource.Token
                         );
 
-                        await foreach (var @event in events.WithCancellation(_cancellationTokenSource.Token))
+                        await foreach (var @event in events)
                         {
                             logger.LogDebug("Start processing event {EventId}.", @event.Id);
                             currentEventId = @event.Id;
@@ -89,14 +101,6 @@ public class EventStoreObserver(
                             }
                             retryAttempts = 0;
                             logger.LogDebug("Done processing event {EventId}, checkpoint saved.", @event.Id);
-                        }
-
-                        if (isCancellationRequested)
-                        {
-                            AddState(new StoppedState());
-                            logger.LogDebug("Observation cancelled.");
-
-                            return;
                         }
 
                         // If we exit the foreach without cancellation, treat as completed
@@ -114,12 +118,7 @@ public class EventStoreObserver(
                     }
                     catch (Exception ex)
                     {
-                        logger.LogWarning(
-                            "Error while processing event {EventId}: {Message}. {StackTrace}",
-                            currentEventId,
-                            ex.Message,
-                            ex.StackTrace
-                        );
+                        logger.LogWarning(ex, "Error while processing event {EventId}.", currentEventId);
 
                         var maxRetryAttemptsReached = retryAttempts == policy.MaxRetryAttempts;
                         if (maxRetryAttemptsReached)
@@ -168,9 +167,6 @@ public class EventStoreObserver(
                             return;
                         }
                     }
-
-                    isCancellationRequested = _cancellationTokenSource.IsCancellationRequested ||
-                                              cancellationToken.IsCancellationRequested;
                 }
             }, cancellationToken
         );
@@ -193,10 +189,7 @@ public class EventStoreObserver(
         foreach (var projector in projectors)
         {
             currentProjector++;
-            var projectorType = projector.GetType();
-            var projectorTypeName = projectorType.IsGenericType
-                ? $"{projectorType.GetGenericTypeDefinition().FullName}<{string.Join(", ", projectorType.GetGenericArguments().Select(t => t.FullName))}>"
-                : projectorType.FullName;
+            var projectorTypeName = ProjectorTypeNameCache.GetDisplayName(projector.GetType());
 
             logger.LogInformation(
                 "Projecting event {EventId} of type {EventType} with projector {ProjectorType} ({CurrentProjector}/{TotalProjectors})",

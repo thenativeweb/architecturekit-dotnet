@@ -24,13 +24,13 @@ public record UserBookAction(
     UserAction Action
 );
 
-public class UserSignedUpEventV1Reducer : ICreatingReducer<UserBookHistory, Guid, UserSignedUpEventV1>
+public class UserSignedUpEventV1Reducer : ICreateReducer<UserBookHistory, Guid, UserSignedUpEventV1>
 {
     public UserBookHistory Create(Event<UserSignedUpEventV1> @event) =>
         new() { Id = @event.Data.UserId };
 }
 
-public class BookReservedEventV1Reducer : IUpdatingReducer<UserBookHistory, Guid, BookReservedEventV1>
+public class BookReservedEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, BookReservedEventV1>
 {
     public UserBookHistory Apply(UserBookHistory projection, Event<BookReservedEventV1> @event) =>
         projection with
@@ -46,9 +46,9 @@ public class BookReservedEventV1Reducer : IUpdatingReducer<UserBookHistory, Guid
 
 public class BookCheckedOutEventV1Reducer(
     WeekendAndHolidayCalendarService calendarService
-) : IAsyncUpdatingReducer<UserBookHistory, Guid, BookCheckedOutEventV1>
+) : IAsyncUpdateReducer<UserBookHistory, Guid, BookCheckedOutEventV1>
 {
-    public async Task<UserBookHistory?> Apply(
+    public async Task<UserBookHistory> Apply(
         UserBookHistory projection,
         Event<BookCheckedOutEventV1> @event,
         CancellationToken cancellationToken
@@ -70,7 +70,7 @@ public class BookCheckedOutEventV1Reducer(
     public Guid GetId(Event<BookCheckedOutEventV1> @event) => @event.Data.UserId;
 }
 
-public class BookReturnedEventV1Reducer : IUpdatingReducer<UserBookHistory, Guid, BookReturnedEventV1>
+public class BookReturnedEventV1Reducer : IUpdateReducer<UserBookHistory, Guid, BookReturnedEventV1>
 {
     public UserBookHistory Apply(UserBookHistory projection, Event<BookReturnedEventV1> @event)
     {

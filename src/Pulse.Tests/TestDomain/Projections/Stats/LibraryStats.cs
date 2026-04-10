@@ -16,7 +16,7 @@ public record LibraryStats : Projection<string>
     public int TotalBooksCheckedOut => States.Count(b => b.Value is BookStatus.CheckedOut);
 }
 
-public class BookRegisteredEventV1Reducer : ICreatingReducer<LibraryStats, string, BookRegisteredEventV1>
+public class BookRegisteredEventV1Reducer : ICreateReducer<LibraryStats, string, BookRegisteredEventV1>
 {
     public LibraryStats Create(Event<BookRegisteredEventV1> @event) =>
         new()
@@ -27,7 +27,7 @@ public class BookRegisteredEventV1Reducer : ICreatingReducer<LibraryStats, strin
         };
 }
 
-public class BookReservedEventV1Reducer : IUpdatingReducer<LibraryStats, string, BookReservedEventV1>
+public class BookReservedEventV1Reducer : IUpdateReducer<LibraryStats, string, BookReservedEventV1>
 {
     public LibraryStats Apply(LibraryStats projection, Event<BookReservedEventV1> @event) =>
         projection with
@@ -39,7 +39,7 @@ public class BookReservedEventV1Reducer : IUpdatingReducer<LibraryStats, string,
     public string GetId(Event<BookReservedEventV1> @event) => "stats";
 }
 
-public class BookCheckedOutEventV1Reducer : IUpdatingReducer<LibraryStats, string, BookCheckedOutEventV1>
+public class BookCheckedOutEventV1Reducer : IUpdateReducer<LibraryStats, string, BookCheckedOutEventV1>
 {
     public LibraryStats Apply(LibraryStats projection, Event<BookCheckedOutEventV1> @event) =>
         projection with
@@ -52,7 +52,7 @@ public class BookCheckedOutEventV1Reducer : IUpdatingReducer<LibraryStats, strin
     public string GetId(Event<BookCheckedOutEventV1> @event) => "stats";
 }
 
-public class BookReturnedEventV1Reducer : IUpdatingReducer<LibraryStats, string, BookReturnedEventV1>
+public class BookReturnedEventV1Reducer : IUpdateReducer<LibraryStats, string, BookReturnedEventV1>
 {
     public LibraryStats Apply(LibraryStats projection, Event<BookReturnedEventV1> @event) =>
         projection with

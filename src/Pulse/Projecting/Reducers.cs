@@ -5,7 +5,7 @@ public interface IReducer<TProjection, TId, TEvent> where TProjection : IUnique<
 /// <summary>
 ///     Creates a new projection, typically used to project events starting a unique subject.
 /// </summary>
-public interface ICreatingReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
+public interface ICreateReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
     where TProjection : IUnique<TId> where TEvent : class, IEventData
 {
     public TProjection Create(Event<TEvent> @event);
@@ -15,32 +15,41 @@ public interface ICreatingReducer<TProjection, TId, TEvent> : IReducer<TProjecti
 ///     Creates a new projection asynchronously, typically used to project events starting a unique subject.
 ///     Use this when the reducer needs to perform async operations like calling external APIs or databases.
 /// </summary>
-public interface IAsyncCreatingReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
+public interface IAsyncCreateReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
     where TProjection : IUnique<TId> where TEvent : class, IEventData
 {
     public Task<TProjection> Create(Event<TEvent> @event, CancellationToken cancellationToken);
 }
 
 /// <summary>
-///     Updates an existing projection representing a unique subject. Returning null represents deletion.
+///     Updates an existing projection representing a unique subject.
 /// </summary>
-public interface IUpdatingReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
+public interface IUpdateReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
     where TProjection : IUnique<TId> where TEvent : class, IEventData
 {
-    public TProjection? Apply(TProjection projection, Event<TEvent> @event);
+    public TProjection Apply(TProjection projection, Event<TEvent> @event);
 
     public TId GetId(Event<TEvent> @event);
 }
 
 /// <summary>
-///     Updates an existing projection asynchronously representing a unique subject. Returning null represents deletion.
+///     Updates an existing projection asynchronously representing a unique subject.
 ///     Use this when the reducer needs to perform async operations like calling external APIs or databases.
 /// </summary>
-public interface IAsyncUpdatingReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
+public interface IAsyncUpdateReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
     where TProjection : IUnique<TId> where TEvent : class, IEventData
 {
-    public Task<TProjection?> Apply(TProjection projection, Event<TEvent> @event, CancellationToken cancellationToken);
+    public Task<TProjection> Apply(TProjection projection, Event<TEvent> @event, CancellationToken cancellationToken);
 
+    public TId GetId(Event<TEvent> @event);
+}
+
+/// <summary>
+///     Deletes an existing projection representing a unique subject.
+/// </summary>
+public interface IDeleteReducer<TProjection, TId, TEvent> : IReducer<TProjection, TId, TEvent>
+    where TProjection : IUnique<TId> where TEvent : class, IEventData
+{
     public TId GetId(Event<TEvent> @event);
 }
 

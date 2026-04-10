@@ -36,6 +36,7 @@ internal class EventDiscovery : IEventDiscovery
             );
 
         var schemas = new Dictionary<string, JsonElement>();
+        var schemaSources = new Dictionary<string, string>();
         foreach (var schemaResource in jsonSchemaResources)
         {
             foreach (var schema in schemaResource.SelectMany(g => g))
@@ -43,7 +44,9 @@ internal class EventDiscovery : IEventDiscovery
                 using var stream = schemaResource.Key.GetManifestResourceStream(schema);
                 if (stream is null)
                 {
-                    throw new InvalidOperationException("Resource not found.");
+                    throw new InvalidOperationException(
+                        $"Schema resource '{schema}' could not be loaded from assembly '{schemaResource.Key.FullName}'."
+                    );
                 }
 
                 using var reader = new StreamReader(stream);
@@ -51,9 +54,24 @@ internal class EventDiscovery : IEventDiscovery
                 var doc = JsonDocument.Parse(json);
                 var element = doc.RootElement;
 
-                var eventTypeName = schema.Split('.')[^3];
+                var segments = schema.Split('.');
+                if (segments.Length < 3)
+                {
+                    throw new InvalidOperationException(
+                        $"Schema resource name '{schema}' does not follow the expected '<EventType>.schema.json' convention."
+                    );
+                }
 
-                schemas.Add(eventTypeName, element);
+                var eventTypeName = segments[^3];
+
+                if (!schemas.TryAdd(eventTypeName, element))
+                {
+                    throw new InvalidOperationException(
+                        $"Duplicate schema for event type '{eventTypeName}': '{schemaSources[eventTypeName]}' and '{schema}'."
+                    );
+                }
+
+                schemaSources[eventTypeName] = schema;
             }
         }
 

@@ -6,7 +6,7 @@ namespace Pulse.Examples.RestMediatrPostgres.Infrastructure;
 public class ProjectionRepository<TProjection, TId>(
     PostgreSqlDbContext dbContext
 ) : IProjectionDataStore<TProjection, TId>, IProjectionRepository<TProjection, TId>
-    where TProjection : Projection<TId>, new()
+    where TProjection : Projection<TId>
 {
     public async Task<TProjection> GetById(
         TId id,

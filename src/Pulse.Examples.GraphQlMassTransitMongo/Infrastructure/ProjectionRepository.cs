@@ -10,7 +10,7 @@ public class ProjectionRepository<TProjection, TId>(
     IMongoDatabase database,
     CollectionNames collectionNames
 ) : IProjectionDataStore<TProjection, TId>, IProjectionRepository<TProjection, TId>
-    where TProjection : Projection<TId>, new()
+    where TProjection : Projection<TId>
 {
     private readonly IMongoCollection<TProjection> _collection =
         database.GetCollection<TProjection>(collectionNames.GetNameFor<TProjection>());

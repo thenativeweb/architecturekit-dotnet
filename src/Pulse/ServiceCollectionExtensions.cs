@@ -17,6 +17,7 @@ public static class ServiceCollectionExtensions
         Action<PulseOptions>? configureOptions = null
     )
     {
+        services.AddSingleton<IValidateOptions<PulseOptions>, PulseOptionsValidator>();
         services
             .AddOptions<PulseOptions>()
             .Bind(configuration.GetSection("Pulse"))

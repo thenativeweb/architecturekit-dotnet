@@ -26,20 +26,15 @@ internal class InitializationService : BackgroundService
     {
         _logger.LogInformation("Initializing Pulse...");
 
-        try
+        using (var scope = _serviceProvider.CreateScope())
         {
-            using (var scope = _serviceProvider.CreateScope())
-            {
-                var eventSchemaRegistrar = scope.ServiceProvider.GetRequiredService<IEventSchemaRegistrar>();
-                await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken).ConfigureAwait(false);
-            }
+            var eventSchemaRegistrar = scope.ServiceProvider.GetRequiredService<IEventSchemaRegistrar>();
+            await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken).ConfigureAwait(false);
+        }
 
-            await _eventStoreObserver.Start(cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "An error occured during initialization");
-        }
+        await _eventStoreObserver.Start(cancellationToken).ConfigureAwait(false);
+
+        _logger.LogInformation("Pulse initialized.");
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)

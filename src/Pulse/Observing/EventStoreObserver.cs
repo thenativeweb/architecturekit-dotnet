@@ -39,6 +39,7 @@ public class EventStoreObserver(
     }
 
     private readonly CancellationTokenSource _cancellationTokenSource = new();
+    private Task? _observerTask;
 
     public async Task Start(CancellationToken cancellationToken)
     {
@@ -65,7 +66,7 @@ public class EventStoreObserver(
     {
         AddState(new ObservingState());
 
-        Task.Run(
+        _observerTask = Task.Run(
             async () =>
             {
                 var checkpoint = initialCheckpoint;
@@ -220,6 +221,17 @@ public class EventStoreObserver(
 
         await _cancellationTokenSource.CancelAsync();
 
-        await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+        if (_observerTask is not null)
+        {
+            try
+            {
+                await _observerTask.WaitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // Either the worker itself was cancelled or the caller's
+                // cancellation token tripped — both are expected during shutdown.
+            }
+        }
     }
 }

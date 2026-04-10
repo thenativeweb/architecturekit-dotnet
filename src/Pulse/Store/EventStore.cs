@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -20,6 +22,89 @@ internal sealed class EventStore(
 ) : IEventStore
 {
     private readonly PulseOptions _options = options.Value;
+
+    private static readonly MethodInfo ApplyEventToUniqueStateMethod =
+        typeof(EventStore).GetMethod(
+            nameof(ApplyEventToUniqueState),
+            BindingFlags.NonPublic | BindingFlags.Instance
+        )!;
+
+    private static readonly MethodInfo ApplyEventToStateMethod =
+        typeof(EventStore).GetMethod(
+            nameof(ApplyEventToState),
+            BindingFlags.NonPublic | BindingFlags.Instance
+        )!;
+
+    private static readonly ConcurrentDictionary<
+        (Type StateType, Type IdType, Type EventDataType),
+        Func<EventStore, object?, object, object?>
+    > ApplyEventToUniqueStateInvokers = new();
+
+    private static readonly ConcurrentDictionary<
+        (Type StateType, Type EventDataType),
+        Func<EventStore, object?, object, object?>
+    > ApplyEventToStateInvokers = new();
+
+    private static Func<EventStore, object?, object, object?> GetApplyEventToUniqueStateInvoker(
+        Type stateType,
+        Type idType,
+        Type eventDataType
+    )
+    {
+        return ApplyEventToUniqueStateInvokers.GetOrAdd(
+            (stateType, idType, eventDataType),
+            static key =>
+            {
+                var genericMethod = ApplyEventToUniqueStateMethod.MakeGenericMethod(
+                    key.StateType, key.IdType, key.EventDataType
+                );
+                return BuildInvoker(genericMethod, key.StateType, key.EventDataType);
+            }
+        );
+    }
+
+    private static Func<EventStore, object?, object, object?> GetApplyEventToStateInvoker(
+        Type stateType,
+        Type eventDataType
+    )
+    {
+        return ApplyEventToStateInvokers.GetOrAdd(
+            (stateType, eventDataType),
+            static key =>
+            {
+                var genericMethod = ApplyEventToStateMethod.MakeGenericMethod(
+                    key.StateType, key.EventDataType
+                );
+                return BuildInvoker(genericMethod, key.StateType, key.EventDataType);
+            }
+        );
+    }
+
+    private static Func<EventStore, object?, object, object?> BuildInvoker(
+        MethodInfo genericMethod,
+        Type stateType,
+        Type eventDataType
+    )
+    {
+        var instanceParam = Expression.Parameter(typeof(EventStore), "instance");
+        var stateParam = Expression.Parameter(typeof(object), "state");
+        var eventParam = Expression.Parameter(typeof(object), "@event");
+
+        var eventType = typeof(Event<>).MakeGenericType(eventDataType);
+
+        var call = Expression.Call(
+            instanceParam,
+            genericMethod,
+            Expression.Convert(stateParam, stateType),
+            Expression.Convert(eventParam, eventType)
+        );
+
+        var body = Expression.Convert(call, typeof(object));
+
+        return Expression.Lambda<Func<EventStore, object?, object, object?>>(
+            body, instanceParam, stateParam, eventParam
+        ).Compile();
+    }
 
     public async Task Ping(CancellationToken cancellationToken = default)
     {
@@ -288,11 +373,10 @@ internal sealed class EventStore(
         {
             var genericEvent = @event.ToGenericEvent();
 
-            var method = typeof(EventStore).GetMethod(
-                nameof(ApplyEventToUniqueState), BindingFlags.NonPublic | BindingFlags.Instance
+            var invoker = GetApplyEventToUniqueStateInvoker(
+                typeof(TState), typeof(TId), @event.Data.GetType()
             );
-            var genericMethod = method!.MakeGenericMethod(typeof(TState), typeof(TId), @event.Data.GetType());
-            var newState = (TState?)genericMethod.Invoke(this, [lastState, genericEvent]);
+            var newState = (TState?)invoker(this, lastState, genericEvent);
 
             if (newState is null)
             {
@@ -315,11 +399,8 @@ internal sealed class EventStore(
         {
             var genericEvent = @event.ToGenericEvent();
 
-            var method = typeof(EventStore).GetMethod(
-                nameof(ApplyEventToState), BindingFlags.NonPublic | BindingFlags.Instance
-            );
-            var genericMethod = method!.MakeGenericMethod(typeof(TState), @event.Data.GetType());
-            var newState = (TState?)genericMethod.Invoke(this, [lastState, genericEvent]);
+            var invoker = GetApplyEventToStateInvoker(typeof(TState), @event.Data.GetType());
+            var newState = (TState?)invoker(this, lastState, genericEvent);
 
             if (newState is null)
             {

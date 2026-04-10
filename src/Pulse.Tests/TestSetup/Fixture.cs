@@ -49,7 +49,7 @@ public class Fixture : TestBedFixture
         _testContainer = new EventSourcingDbContainer(configuration);
         _testContainer.Start(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
 
-        services.AddServices(configuration, _testContainer, _testId);
+        services.AddServices(configuration, _testContainer, new Subject("/" + _testId));
     }
 
     protected override IEnumerable<TestAppSettings> GetTestAppSettings()

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -12,28 +13,15 @@ public class EventStoreObserver(
     ObservationRetryPolicy policy
 ) : IEventStoreObserver
 {
-    private readonly List<ObserverState> _states = [new NotStartedYetState()];
-    private readonly Lock _statesLock = new();
+    private readonly ConcurrentQueue<ObserverState> _states = new(new[] { new NotYetStartedState() });
 
-    public IReadOnlyCollection<ObserverState> States
-    {
-        get
-        {
-            lock (_statesLock)
-            {
-                return _states.ToArray();
-            }
-        }
-    }
+    public IReadOnlyCollection<ObserverState> States => _states.ToArray();
 
     public event Action<ObserverState>? StateChanged;
 
     private void AddState(ObserverState state)
     {
-        lock (_statesLock)
-        {
-            _states.Add(state);
-        }
+        _states.Enqueue(state);
         StateChanged?.Invoke(state);
     }
 
@@ -41,12 +29,9 @@ public class EventStoreObserver(
 
     public async Task Start(CancellationToken cancellationToken)
     {
-        lock (_statesLock)
+        if (_states.LastOrDefault() is ObservingState)
         {
-            if (_states.Last() is ObservingState)
-            {
-                return;
-            }
+            return;
         }
 
         logger.LogDebug("Starting event observation");
@@ -233,12 +218,9 @@ public class EventStoreObserver(
 
     public async Task Stop(CancellationToken cancellationToken)
     {
-        lock (_statesLock)
+        if (_states.LastOrDefault() is not ObservingState)
         {
-            if (_states.Last() is not ObservingState)
-            {
-                return;
-            }
+            return;
         }
 
         logger.LogDebug("Stopping event observation");

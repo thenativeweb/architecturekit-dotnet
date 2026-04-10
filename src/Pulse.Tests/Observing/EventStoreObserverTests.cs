@@ -82,7 +82,7 @@ public class EventStoreObserverTests(
         );
 
         // Before starting, the observer is not started yet (default state)
-        observer.States.Last().Should().BeOfType<NotStartedYetState>();
+        observer.States.Last().Should().BeOfType<NotYetStartedState>();
 
         await observer.Start(ct);
 

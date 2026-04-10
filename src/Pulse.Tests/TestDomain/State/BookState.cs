@@ -14,7 +14,7 @@ public record BookState : State<Guid>
     public BookStatus Status { get; init; }
 }
 
-public class BookRegisteredEventV1Reducer : ICreatingReducer<BookState, Guid, BookRegisteredEventV1>
+public class BookRegisteredEventV1Reducer : ICreateReducer<BookState, Guid, BookRegisteredEventV1>
 {
     public BookState Create(Event<BookRegisteredEventV1> @event)
         => new()
@@ -25,19 +25,19 @@ public class BookRegisteredEventV1Reducer : ICreatingReducer<BookState, Guid, Bo
         };
 }
 
-public class BookReservedEventV1Reducer : IUpdatingReducer<BookState, Guid, BookReservedEventV1>
+public class BookReservedEventV1Reducer : IUpdateReducer<BookState, Guid, BookReservedEventV1>
 {
     public BookState Apply(BookState state, Event<BookReservedEventV1> @event) =>
         state with { Status = BookStatus.Reserved, UserId = @event.Data.UserId };
 }
 
-public class BookCheckedOutEventV1Reducer : IUpdatingReducer<BookState, Guid, BookCheckedOutEventV1>
+public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookState, Guid, BookCheckedOutEventV1>
 {
     public BookState Apply(BookState state, Event<BookCheckedOutEventV1> @event) =>
         state with { Status = BookStatus.CheckedOut, UserId = @event.Data.UserId };
 }
 
-public class BookReturnedEventV1Reducer : IUpdatingReducer<BookState, Guid, BookReturnedEventV1>
+public class BookReturnedEventV1Reducer : IUpdateReducer<BookState, Guid, BookReturnedEventV1>
 {
     public BookState Apply(BookState state, Event<BookReturnedEventV1> @event) =>
         state with { Status = BookStatus.Available, UserId = null };

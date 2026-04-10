@@ -7,7 +7,7 @@ public interface IReducer<TState, TEvent> where TEvent : class, IEventData;
 /// <summary>
 ///     Creates a new state, typically used to project events starting a unique subject.
 /// </summary>
-public interface ICreatingReducer<TState, TId, TEvent> : IReducer<TState, TId, TEvent>
+public interface ICreateReducer<TState, TId, TEvent> : IReducer<TState, TId, TEvent>
     where TState : IUnique<TId> where TEvent : class, IEventData
 {
     public TState Create(Event<TEvent> @event);
@@ -16,7 +16,7 @@ public interface ICreatingReducer<TState, TId, TEvent> : IReducer<TState, TId, T
 /// <summary>
 ///     Updates an existing state representing a unique subject.
 /// </summary>
-public interface IUpdatingReducer<TState, TId, TEvent> : IReducer<TState, TId, TEvent>
+public interface IUpdateReducer<TState, TId, TEvent> : IReducer<TState, TId, TEvent>
     where TState : IUnique<TId> where TEvent : class, IEventData
 {
     public TState Apply(TState state, Event<TEvent> @event);

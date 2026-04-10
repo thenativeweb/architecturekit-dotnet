@@ -41,19 +41,14 @@ public sealed class Subject
 
     public uint UintFromLevel(int index) => uint.Parse(_levels[index], CultureInfo.InvariantCulture);
 
-    public string PrependPrefix(string? prefix)
+    public Subject PrependPrefix(Subject? prefix)
     {
         if (prefix is null)
         {
             return this;
         }
 
-        if (!prefix.StartsWith('/'))
-        {
-            prefix = '/' + prefix;
-        }
-
-        return prefix + this;
+        return new Subject(prefix + this);
     }
 
     public static implicit operator string(Subject subject)

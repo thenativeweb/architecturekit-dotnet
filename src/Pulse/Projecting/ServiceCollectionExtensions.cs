@@ -25,7 +25,7 @@ public static class ServiceCollectionExtensions
                 break;
             case ServiceLifetime.Transient:
                 services.AddTransient<TDataStore>();
-                services.AddScoped<TInterface, TDataStore>();
+                services.AddTransient<TInterface, TDataStore>();
                 services.AddTransient<IProjectionDataStore<TProjection, TId>, TDataStore>();
                 break;
         }

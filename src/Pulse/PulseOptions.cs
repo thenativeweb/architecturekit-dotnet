@@ -13,7 +13,7 @@ public sealed class PulseOptions
     /// <summary>
     ///   A common prefix prepended to all subjects
     /// </summary>
-    public required string? SubjectPrefix { get; set; }
+    public required Subject? SubjectPrefix { get; set; }
 
     /// <summary>
     ///   Path to the public key file to be used for event signature verification

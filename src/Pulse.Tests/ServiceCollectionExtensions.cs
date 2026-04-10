@@ -22,7 +22,7 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services,
         IConfiguration configuration,
         EventSourcingDbContainer testContainer,
-        string testId
+        Subject testId
     )
     {
         var serializerOptions = new JsonSerializerOptions(JsonSerializerOptions.Web)

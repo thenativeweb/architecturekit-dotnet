@@ -9,8 +9,8 @@ namespace Pulse;
 internal class InitializationService : BackgroundService
 {
     private readonly ILogger<InitializationService> _logger;
+    private readonly IServiceProvider _serviceProvider;
     private readonly IEventStoreObserver _eventStoreObserver;
-    private readonly IEventSchemaRegistrar _eventSchemaRegistrar;
 
     public InitializationService(
         ILogger<InitializationService> logger,
@@ -18,11 +18,8 @@ internal class InitializationService : BackgroundService
     )
     {
         _logger = logger;
-
-        using var scope = serviceProvider.CreateScope();
-
-        _eventStoreObserver = scope.ServiceProvider.GetRequiredService<IEventStoreObserver>();
-        _eventSchemaRegistrar = scope.ServiceProvider.GetRequiredService<IEventSchemaRegistrar>();
+        _serviceProvider = serviceProvider;
+        _eventStoreObserver = serviceProvider.GetRequiredService<IEventStoreObserver>();
     }
 
     protected override async Task ExecuteAsync(CancellationToken cancellationToken)
@@ -31,7 +28,12 @@ internal class InitializationService : BackgroundService
 
         try
         {
-            await _eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken);
+            using (var scope = _serviceProvider.CreateScope())
+            {
+                var eventSchemaRegistrar = scope.ServiceProvider.GetRequiredService<IEventSchemaRegistrar>();
+                await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken);
+            }
+
             await _eventStoreObserver.Start(cancellationToken);
         }
         catch (Exception ex)

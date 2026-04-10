@@ -161,9 +161,6 @@ public class EventStoreObserverTests(
         lastCheckpoint = await checkpointStore.GetLastCheckpoint(ct);
         lastCheckpoint.EventId.Should().Be(2);
 
-        var observeSecondCompletion = async () => await observer.Completion;
-        await observeSecondCompletion.Should().NotThrowAsync();
-
         observer.States.Last().Should().BeOfType<CompletedState>();
     }
 

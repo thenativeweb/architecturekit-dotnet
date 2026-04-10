@@ -39,12 +39,6 @@ public class EventStoreObserver(
         StateChanged?.Invoke(state);
     }
 
-    private TaskCompletionSource<Exception?>? _taskCompletionSource;
-
-    public Task Completion =>
-        _taskCompletionSource?.Task ??
-        throw new InvalidOperationException("Observer has not been started yet.");
-
     private readonly CancellationTokenSource _cancellationTokenSource = new();
 
     public async Task Start(CancellationToken cancellationToken)
@@ -71,8 +65,6 @@ public class EventStoreObserver(
     )
     {
         AddState(new ObservingState());
-        _taskCompletionSource =
-            new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         Task.Run(
             async () =>
@@ -115,7 +107,6 @@ public class EventStoreObserver(
                         if (isCancellationRequested)
                         {
                             AddState(new StoppedState());
-                            _taskCompletionSource.TrySetCanceled(cancellationToken);
                             logger.LogDebug("Observation cancelled.");
 
                             return;
@@ -123,7 +114,6 @@ public class EventStoreObserver(
 
                         // If we exit the foreach without cancellation, treat as completed
                         AddState(new CompletedState());
-                        _taskCompletionSource.TrySetResult(null);
                         logger.LogDebug("Observation completed.");
 
                         return;
@@ -131,7 +121,6 @@ public class EventStoreObserver(
                     catch (TaskCanceledException)
                     {
                         AddState(new StoppedState());
-                        _taskCompletionSource.TrySetCanceled(cancellationToken);
                         logger.LogDebug("Processing events was stopped.");
 
                         return;
@@ -148,13 +137,12 @@ public class EventStoreObserver(
                         var maxRetryAttemptsReached = retryAttempts == policy.MaxRetryAttempts;
                         if (maxRetryAttemptsReached)
                         {
-                            AddState(new StoppedAfterRetryState());
-                            _taskCompletionSource.TrySetException(ex);
-
                             logger.LogError(
                                 "Stopping observer after configured max retry attempts of {MaxRetryAttempts} reached.",
                                 policy.MaxRetryAttempts
                             );
+
+                            AddState(new StoppedAfterRetryState());
 
                             break;
                         }
@@ -189,7 +177,6 @@ public class EventStoreObserver(
                         {
                             logger.LogDebug("Reconnect cancelled.");
                             AddState(new StoppedState());
-                            _taskCompletionSource.TrySetCanceled(cancellationToken);
 
                             return;
                         }

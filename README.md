@@ -175,7 +175,7 @@ public record BookState : State<Guid>
 Next, write reducers to let Pulse know how to create and update the state based on events.
 
 ```csharp
-public class BookRegisteredEventV1Reducer : ICreatingReducer<BookState, Guid, BookRegisteredEventV1>
+public class BookRegisteredEventV1Reducer : ICreateReducer<BookState, Guid, BookRegisteredEventV1>
 {
     public BookState Create(Event<BookRegisteredEventV1> @event)
         => new()
@@ -186,7 +186,7 @@ public class BookRegisteredEventV1Reducer : ICreatingReducer<BookState, Guid, Bo
         };
 }
 
-public class BookCheckedOutEventV1Reducer : IUpdatingReducer<BookState, Guid, BookCheckedOutEventV1>
+public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookState, Guid, BookCheckedOutEventV1>
 {
     public BookState Apply(BookState state, Event<BookCheckedOutEventV1> @event) =>
         state with { Status = BookStatus.Reserved, UserId = @event.Data.UserId };
@@ -209,7 +209,7 @@ public record Book : Projection<Guid>
     public string Author { get; init; } = null!;
 }
 
-public class BookRegisteredEventV1Reducer : ICreatingReducer<Book, Guid, BookRegisteredEventV1>
+public class BookRegisteredEventV1Reducer : ICreateReducer<Book, Guid, BookRegisteredEventV1>
 {
     public Book Create(Event<BookRegisteredEventV1> @event) =>
         new()
@@ -220,7 +220,7 @@ public class BookRegisteredEventV1Reducer : ICreatingReducer<Book, Guid, BookReg
         };
 }
 
-public class BookLostEventV1Reducer : IUpdatingReducer<Book, Guid, BookLostEventV1>
+public class BookLostEventV1Reducer : IUpdateReducer<Book, Guid, BookLostEventV1>
 {
     public Book? Apply(Book projection, Event<BookLostEventV1> @event) => null;
 

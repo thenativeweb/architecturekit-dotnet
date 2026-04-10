@@ -15,8 +15,29 @@ public class EventStoreObserver(
 ) : IEventStoreObserver
 {
     private readonly List<ObserverState> _states = [new NotStartedYetState()];
+    private readonly object _statesLock = new();
 
-    public IReadOnlyCollection<ObserverState> States => _states.AsReadOnly();
+    public IReadOnlyCollection<ObserverState> States
+    {
+        get
+        {
+            lock (_statesLock)
+            {
+                return _states.ToArray();
+            }
+        }
+    }
+
+    public event Action<ObserverState>? StateChanged;
+
+    private void AddState(ObserverState state)
+    {
+        lock (_statesLock)
+        {
+            _states.Add(state);
+        }
+        StateChanged?.Invoke(state);
+    }
 
     private TaskCompletionSource<Exception?>? _taskCompletionSource;
 
@@ -49,7 +70,7 @@ public class EventStoreObserver(
         CancellationToken cancellationToken
     )
     {
-        _states.Add(new ObservingState());
+        AddState(new ObservingState());
         _taskCompletionSource =
             new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -85,7 +106,7 @@ public class EventStoreObserver(
                             checkpoint = await ProcessEvent(@event, _cancellationTokenSource.Token);
                             if (retryAttempts > 0)
                             {
-                                _states.Add(new ObservingState());
+                                AddState(new ObservingState());
                             }
                             retryAttempts = 0;
                             logger.LogDebug("Done processing event {EventId}, checkpoint saved.", @event.Id);
@@ -93,7 +114,7 @@ public class EventStoreObserver(
 
                         if (isCancellationRequested)
                         {
-                            _states.Add(new StoppedState());
+                            AddState(new StoppedState());
                             _taskCompletionSource.TrySetCanceled(cancellationToken);
                             logger.LogDebug("Observation cancelled.");
 
@@ -101,7 +122,7 @@ public class EventStoreObserver(
                         }
 
                         // If we exit the foreach without cancellation, treat as completed
-                        _states.Add(new CompletedState());
+                        AddState(new CompletedState());
                         _taskCompletionSource.TrySetResult(null);
                         logger.LogDebug("Observation completed.");
 
@@ -109,7 +130,7 @@ public class EventStoreObserver(
                     }
                     catch (TaskCanceledException)
                     {
-                        _states.Add(new StoppedState());
+                        AddState(new StoppedState());
                         _taskCompletionSource.TrySetCanceled(cancellationToken);
                         logger.LogDebug("Processing events was stopped.");
 
@@ -127,7 +148,7 @@ public class EventStoreObserver(
                         var maxRetryAttemptsReached = retryAttempts == policy.MaxRetryAttempts;
                         if (maxRetryAttemptsReached)
                         {
-                            _states.Add(new StoppedAfterRetryState());
+                            AddState(new StoppedAfterRetryState());
                             _taskCompletionSource.TrySetException(ex);
 
                             logger.LogError(
@@ -151,7 +172,7 @@ public class EventStoreObserver(
                             MaxRetryAttempts: policy.MaxRetryAttempts,
                             NextRetryDelayInMs: (int)delay.TotalMilliseconds
                         );
-                        _states.Add(failedState);
+                        AddState(failedState);
 
                         logger.LogInformation(
                             "Reconnecting after error in {Delay}s (retry attempt {Attempt} of {MaxRetryAttempts})...",
@@ -167,7 +188,7 @@ public class EventStoreObserver(
                         catch (TaskCanceledException)
                         {
                             logger.LogDebug("Reconnect cancelled.");
-                            _states.Add(new StoppedState());
+                            AddState(new StoppedState());
                             _taskCompletionSource.TrySetCanceled(cancellationToken);
 
                             return;

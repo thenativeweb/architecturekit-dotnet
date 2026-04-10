@@ -31,10 +31,10 @@ internal class InitializationService : BackgroundService
             using (var scope = _serviceProvider.CreateScope())
             {
                 var eventSchemaRegistrar = scope.ServiceProvider.GetRequiredService<IEventSchemaRegistrar>();
-                await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken);
+                await eventSchemaRegistrar.RegisterEventSchemasIfApplicable(cancellationToken).ConfigureAwait(false);
             }
 
-            await _eventStoreObserver.Start(cancellationToken);
+            await _eventStoreObserver.Start(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -46,6 +46,6 @@ internal class InitializationService : BackgroundService
     {
         _logger.LogInformation("Stopping Pulse...");
 
-        await _eventStoreObserver.Stop(cancellationToken);
+        await _eventStoreObserver.Stop(cancellationToken).ConfigureAwait(false);
     }
 }

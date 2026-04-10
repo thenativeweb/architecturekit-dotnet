@@ -27,15 +27,15 @@ internal sealed class Projector<TProjection, TId>(
             // Check for async reducers first
             case IAsyncCreateReducer<TProjection, TId, TEvent> asyncCreateReducer:
             {
-                var projection = await asyncCreateReducer.Create(@event, cancellationToken);
+                var projection = await asyncCreateReducer.Create(@event, cancellationToken).ConfigureAwait(false);
 
-                var existingProjection = await dataStore.GetByIdIfExisting(projection.Id, cancellationToken);
+                var existingProjection = await dataStore.GetByIdIfExisting(projection.Id, cancellationToken).ConfigureAwait(false);
                 if (existingProjection is not null)
                 {
                     break; // Projection already exists, skip creation.
                 }
 
-                await dataStore.Create(projection with { EventMetadata = @event }, cancellationToken);
+                await dataStore.Create(projection with { EventMetadata = @event }, cancellationToken).ConfigureAwait(false);
 
                 break;
             }
@@ -43,13 +43,13 @@ internal sealed class Projector<TProjection, TId>(
             {
                 var projection = createReducer.Create(@event) with { EventMetadata = @event };
 
-                var existingProjection = await dataStore.GetByIdIfExisting(projection.Id, cancellationToken);
+                var existingProjection = await dataStore.GetByIdIfExisting(projection.Id, cancellationToken).ConfigureAwait(false);
                 if (existingProjection is not null)
                 {
                     break; // Projection already exists, skip creation.
                 }
 
-                await dataStore.Create(projection with { EventMetadata = @event }, cancellationToken);
+                await dataStore.Create(projection with { EventMetadata = @event }, cancellationToken).ConfigureAwait(false);
 
                 break;
             }
@@ -57,7 +57,7 @@ internal sealed class Projector<TProjection, TId>(
             {
                 var id = asyncUpdateReducer.GetId(@event);
 
-                var projection = await dataStore.GetByIdIfExisting(id, cancellationToken);
+                var projection = await dataStore.GetByIdIfExisting(id, cancellationToken).ConfigureAwait(false);
                 if (projection is null)
                 {
                     break; // No existing projection to update, skip.
@@ -68,9 +68,9 @@ internal sealed class Projector<TProjection, TId>(
                     break; // Event was already reduced, skip.
                 }
 
-                var updated = await asyncUpdateReducer.Apply(projection, @event, cancellationToken);
+                var updated = await asyncUpdateReducer.Apply(projection, @event, cancellationToken).ConfigureAwait(false);
 
-                await dataStore.Update(updated with { EventMetadata = @event }, cancellationToken);
+                await dataStore.Update(updated with { EventMetadata = @event }, cancellationToken).ConfigureAwait(false);
 
                 break;
             }
@@ -78,7 +78,7 @@ internal sealed class Projector<TProjection, TId>(
             {
                 var id = updateReducer.GetId(@event);
 
-                var projection = await dataStore.GetByIdIfExisting(id, cancellationToken);
+                var projection = await dataStore.GetByIdIfExisting(id, cancellationToken).ConfigureAwait(false);
                 if (projection is null)
                 {
                     break; // No existing projection to update, skip.
@@ -91,7 +91,7 @@ internal sealed class Projector<TProjection, TId>(
 
                 var updated = updateReducer.Apply(projection, @event);
 
-                await dataStore.Update(updated with { EventMetadata = @event }, cancellationToken);
+                await dataStore.Update(updated with { EventMetadata = @event }, cancellationToken).ConfigureAwait(false);
 
                 break;
             }
@@ -99,35 +99,35 @@ internal sealed class Projector<TProjection, TId>(
             {
                 var id = deleteReducer.GetId(@event);
 
-                var projection = await dataStore.GetByIdIfExisting(id, cancellationToken);
+                var projection = await dataStore.GetByIdIfExisting(id, cancellationToken).ConfigureAwait(false);
                 if (projection is null)
                 {
                     break; // No existing projection to delete, skip.
                 }
 
-                await dataStore.DeleteById(id, cancellationToken);
+                await dataStore.DeleteById(id, cancellationToken).ConfigureAwait(false);
 
                 break;
             }
             case IAsyncUpsertReducer<TProjection, TId, TEvent> asyncUpsertReducer:
             {
                 var id = asyncUpsertReducer.GetId(@event);
-                var existingProjection = await dataStore.GetByIdIfExisting(id, cancellationToken);
+                var existingProjection = await dataStore.GetByIdIfExisting(id, cancellationToken).ConfigureAwait(false);
 
                 if (existingProjection is not null && @event.Id <= existingProjection.EventMetadata.Id)
                 {
                     break; // Event was already reduced, skip.
                 }
 
-                var projection = await asyncUpsertReducer.Apply(existingProjection, @event, cancellationToken);
+                var projection = await asyncUpsertReducer.Apply(existingProjection, @event, cancellationToken).ConfigureAwait(false);
 
                 if (existingProjection is null)
                 {
-                    await dataStore.Create(projection with { EventMetadata = @event }, cancellationToken);
+                    await dataStore.Create(projection with { EventMetadata = @event }, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
-                    await dataStore.Update(projection with { EventMetadata = @event }, cancellationToken);
+                    await dataStore.Update(projection with { EventMetadata = @event }, cancellationToken).ConfigureAwait(false);
                 }
 
                 break;
@@ -135,7 +135,7 @@ internal sealed class Projector<TProjection, TId>(
             case IUpsertReducer<TProjection, TId, TEvent> upsertReducer:
             {
                 var id = upsertReducer.GetId(@event);
-                var existingProjection = await dataStore.GetByIdIfExisting(id, cancellationToken);
+                var existingProjection = await dataStore.GetByIdIfExisting(id, cancellationToken).ConfigureAwait(false);
 
                 if (existingProjection is not null && @event.Id <= existingProjection.EventMetadata.Id)
                 {
@@ -146,11 +146,11 @@ internal sealed class Projector<TProjection, TId>(
 
                 if (existingProjection is null)
                 {
-                    await dataStore.Create(projection with { EventMetadata = @event }, cancellationToken);
+                    await dataStore.Create(projection with { EventMetadata = @event }, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
-                    await dataStore.Update(projection with { EventMetadata = @event }, cancellationToken);
+                    await dataStore.Update(projection with { EventMetadata = @event }, cancellationToken).ConfigureAwait(false);
                 }
 
                 break;

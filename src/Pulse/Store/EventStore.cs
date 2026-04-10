@@ -345,9 +345,9 @@ internal sealed class EventStore(
 
         switch (reducer)
         {
-            case Replaying.ICreatingReducer<TState, TId, TEvent> creationReducer:
+            case Replaying.ICreateReducer<TState, TId, TEvent> creationReducer:
                 return creationReducer.Create(@event) with { Event = @event.ToEvent() };
-            case Replaying.IUpdatingReducer<TState, TId, TEvent> updateReducer:
+            case Replaying.IUpdateReducer<TState, TId, TEvent> updateReducer:
             {
                 if (state is null)
                 {

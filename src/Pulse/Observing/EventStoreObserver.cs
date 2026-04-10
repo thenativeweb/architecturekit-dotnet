@@ -1,9 +1,8 @@
-using System.Globalization;
+using System.Collections.Concurrent;
 using EventSourcingDb.Types;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Pulse.Projecting;
-using Pulse.Publishing;
 using Pulse.Store;
 
 namespace Pulse.Observing;
@@ -14,28 +13,15 @@ public class EventStoreObserver(
     ObservationRetryPolicy policy
 ) : IEventStoreObserver
 {
-    private readonly List<ObserverState> _states = [new NotStartedYetState()];
-    private readonly object _statesLock = new();
+    private readonly ConcurrentQueue<ObserverState> _states = new(new[] { new NotYetStartedState() });
 
-    public IReadOnlyCollection<ObserverState> States
-    {
-        get
-        {
-            lock (_statesLock)
-            {
-                return _states.ToArray();
-            }
-        }
-    }
+    public IReadOnlyCollection<ObserverState> States => _states.ToArray();
 
     public event Action<ObserverState>? StateChanged;
 
     private void AddState(ObserverState state)
     {
-        lock (_statesLock)
-        {
-            _states.Add(state);
-        }
+        _states.Enqueue(state);
         StateChanged?.Invoke(state);
     }
 
@@ -43,7 +29,7 @@ public class EventStoreObserver(
 
     public async Task Start(CancellationToken cancellationToken)
     {
-        if (_states.Last() is ObservingState)
+        if (_states.LastOrDefault() is ObservingState)
         {
             return;
         }
@@ -196,7 +182,6 @@ public class EventStoreObserver(
     {
         using var scope = serviceProvider.CreateScope();
         var projectors = scope.ServiceProvider.GetServices<IProjector>().ToList();
-        var publisher = scope.ServiceProvider.GetService<IEventPublisher>();
         var checkpointStore = scope.ServiceProvider.GetRequiredService<ICheckpointStore>();
 
         var genericEvent = @event.ToGenericEvent();
@@ -224,12 +209,6 @@ public class EventStoreObserver(
             await projector.Project(genericEvent, cancellationToken);
         }
 
-        // ToDo: Deal with exceptions? At least once at most once delivery semantics?
-        if (publisher is not null)
-        {
-            await publisher.PublishAsync(genericEvent, cancellationToken);
-        }
-
         var checkpoint = new Checkpoint(@event.Id);
 
         await checkpointStore.StoreCheckpoint(checkpoint, cancellationToken);
@@ -239,7 +218,7 @@ public class EventStoreObserver(
 
     public async Task Stop(CancellationToken cancellationToken)
     {
-        if (_states.Last() is not ObservingState)
+        if (_states.LastOrDefault() is not ObservingState)
         {
             return;
         }

@@ -4,10 +4,7 @@ using Pulse.Examples.GraphQlMassTransitMongo.Api;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain;
 using Pulse.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.GraphQlMassTransitMongo.Infrastructure;
-using Pulse.Examples.GraphQlMassTransitMongo.Shared;
-using Pulse.Observing;
 using Pulse.Projecting;
-using Pulse.Publishing;
 using Pulse.Utils.TestContainers;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,7 +24,6 @@ builder.Services.AddPulse(
         builder.Configuration,
         [assembly]
     )
-    .AddEventPublisher<MassTransitEventPublisher>()
     .AddProjection<Book, Guid, ProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>();
 
 builder.Services.AddPresentation(builder.Environment);

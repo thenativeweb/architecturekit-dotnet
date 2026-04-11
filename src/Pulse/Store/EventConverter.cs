@@ -14,11 +14,16 @@ internal class EventConverter(
     {
         var type =
             eventDiscovery.EventTypes.GetValueOrDefault(@event.Type)
-            ?? throw new Exception($"Event data type '{@event.Type}' not found.");
+            ?? throw new InvalidOperationException(
+                $"Event data type '{@event.Type}' not found in discovery. " +
+                "Ensure all event types are registered via the [EventType] attribute."
+            );
 
         var eventData =
             @event.GetData(type.Type) as IEventData
-            ?? throw new Exception($"Failed to deserialize event data of type '{@event.Type}'.");
+            ?? throw new InvalidOperationException(
+                $"Failed to deserialize event data of type '{@event.Type}' to '{type.Type.FullName}'."
+            );
 
         // EventSourcingDb guarantees Id is a valid uint
         var id = System.Convert.ToUInt32(@event.Id, CultureInfo.InvariantCulture);

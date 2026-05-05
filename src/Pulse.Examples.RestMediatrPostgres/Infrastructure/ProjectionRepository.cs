@@ -35,6 +35,7 @@ public class ProjectionRepository<TProjection, TId>(
     )
     {
         return await dbContext.Set<TProjection>()
+            .AsNoTracking()
             .FirstOrDefaultAsync(b => b.Id!.Equals(id), cancellationToken);
     }
 

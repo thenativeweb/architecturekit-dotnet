@@ -44,5 +44,14 @@ public class BookController(
     {
         return await mediator.Send(registerBookCommand, cancellationToken);
     }
+
+    [HttpPost("checkout")]
+    public async Task CheckOutBook(
+        [FromBody] CheckOutBookCommand checkOutBookCommand,
+        CancellationToken cancellationToken
+    )
+    {
+        await mediator.Send(checkOutBookCommand, cancellationToken);
+    }
 }
 

@@ -1,29 +1,21 @@
-﻿using Pulse.Store;
-using Pulse.Tests.TestDomain.Events;
-using Pulse.Tests.TestSetup;
-using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
+using ConsoleAppFramework;
+using Pulse.Examples.Cli.Events;
+using Pulse.Store;
 
-namespace Pulse.Tests.TestData;
+namespace Pulse.Examples.Cli.Commands;
 
 /// <summary>
-///     This test generates a set of test data in the event store that can be used
+///     Generates a set of test data in the event store that can be used
 ///     for development and testing purposes, e.g. testing the ESDB MCP server.
 ///
 ///     Use the docker compose file to start the containers beforehand.
 /// </summary>
-public class GenerateTestDataTests(
-    ITestOutputHelper testOutputHelper,
-    StaticContainerFixture fixture
-) : TestBed<StaticContainerFixture>(testOutputHelper, fixture)
+public class GenerateTestDataCommand(IEventStore eventStore)
 {
-    [Fact(Skip = "Run this locally on demand")]
-    public async Task GenerateTestData()
+    /// <summary>Generate test data (users, books, reservations, checkouts, returns).</summary>
+    [Command("generate-testdata")]
+    public async Task GenerateTestData(CancellationToken cancellationToken)
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
-        var registrar = fixture.Get<IEventSchemaRegistrar>(testOutputHelper);
-        await registrar.RegisterEventSchemasIfApplicable(TestContext.Current.CancellationToken);
-
         var users = new[]
         {
             (Id: Guid.CreateVersion7(), Name: "Alice Johnson", Email: "alice@example.com"),
@@ -31,17 +23,16 @@ public class GenerateTestDataTests(
             (Id: Guid.CreateVersion7(), Name: "Carol Williams", Email: "carol@example.com")
         };
 
-        // Sign up all users
         foreach (var user in users)
         {
             var userSignedUp = new UserSignedUpEventV1(user.Id, user.Name, user.Email);
             await eventStore.StoreEvents(
                 [new EventCandidate(new Subject($"/users/{user.Id}"), userSignedUp)],
-                cancellationToken: TestContext.Current.CancellationToken
+                cancellationToken: cancellationToken
             );
         }
 
-        testOutputHelper.WriteLine($"Created {users.Length} users");
+        Console.WriteLine($"Created {users.Length} users");
 
         var books = new[]
         {
@@ -57,11 +48,11 @@ public class GenerateTestDataTests(
             var bookRegistered = new BookRegisteredEventV1(book.Id, book.Title, book.Author);
             await eventStore.StoreEvents(
                 [new EventCandidate(new Subject($"/books/{book.Id}"), bookRegistered)],
-                cancellationToken: TestContext.Current.CancellationToken
+                cancellationToken: cancellationToken
             );
         }
 
-        testOutputHelper.WriteLine($"Registered {books.Length} books");
+        Console.WriteLine($"Registered {books.Length} books");
 
         // Book 1: Reserved by Alice
         await eventStore.StoreEvents(
@@ -70,9 +61,9 @@ public class GenerateTestDataTests(
                     new Subject($"/books/{books[0].Id}"), new BookReservedEventV1(books[0].Id, users[0].Id)
                 )
             ],
-            cancellationToken: TestContext.Current.CancellationToken
+            cancellationToken: cancellationToken
         );
-        testOutputHelper.WriteLine($"Book '{books[0].Title}' reserved by Alice");
+        Console.WriteLine($"Book '{books[0].Title}' reserved by Alice");
 
         // Book 2: Reserved, then checked out by Bob
         await eventStore.StoreEvents(
@@ -81,10 +72,10 @@ public class GenerateTestDataTests(
                     new Subject($"/books/{books[1].Id}"), new BookReservedEventV1(books[1].Id, users[1].Id)
                 )
             ],
-            cancellationToken: TestContext.Current.CancellationToken
+            cancellationToken: cancellationToken
         );
 
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        await Task.Delay(500, cancellationToken);
 
         await eventStore.StoreEvents(
             [
@@ -92,9 +83,9 @@ public class GenerateTestDataTests(
                     new Subject($"/books/{books[1].Id}"), new BookCheckedOutEventV1(books[1].Id, users[1].Id)
                 )
             ],
-            cancellationToken: TestContext.Current.CancellationToken
+            cancellationToken: cancellationToken
         );
-        testOutputHelper.WriteLine($"Book '{books[1].Title}' reserved and checked out by Bob");
+        Console.WriteLine($"Book '{books[1].Title}' reserved and checked out by Bob");
 
         // Book 3: Reserved, checked out, and returned by Carol
         await eventStore.StoreEvents(
@@ -103,10 +94,10 @@ public class GenerateTestDataTests(
                     new Subject($"/books/{books[2].Id}"), new BookReservedEventV1(books[2].Id, users[2].Id)
                 )
             ],
-            cancellationToken: TestContext.Current.CancellationToken
+            cancellationToken: cancellationToken
         );
 
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        await Task.Delay(500, cancellationToken);
 
         await eventStore.StoreEvents(
             [
@@ -114,10 +105,10 @@ public class GenerateTestDataTests(
                     new Subject($"/books/{books[2].Id}"), new BookCheckedOutEventV1(books[2].Id, users[2].Id)
                 )
             ],
-            cancellationToken: TestContext.Current.CancellationToken
+            cancellationToken: cancellationToken
         );
 
-        await Task.Delay(1000, TestContext.Current.CancellationToken);
+        await Task.Delay(1000, cancellationToken);
 
         await eventStore.StoreEvents(
             [
@@ -125,11 +116,11 @@ public class GenerateTestDataTests(
                     new Subject($"/books/{books[2].Id}"), new BookReturnedEventV1(books[2].Id, users[2].Id)
                 )
             ],
-            cancellationToken: TestContext.Current.CancellationToken
+            cancellationToken: cancellationToken
         );
-        testOutputHelper.WriteLine($"Book '{books[2].Title}' reserved, checked out, and returned by Carol");
+        Console.WriteLine($"Book '{books[2].Title}' reserved, checked out, and returned by Carol");
 
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        await Task.Delay(500, cancellationToken);
 
         // Book 4: Reserved by Alice, checked out, and returned
         await eventStore.StoreEvents(
@@ -138,10 +129,10 @@ public class GenerateTestDataTests(
                     new Subject($"/books/{books[3].Id}"), new BookReservedEventV1(books[3].Id, users[0].Id)
                 )
             ],
-            cancellationToken: TestContext.Current.CancellationToken
+            cancellationToken: cancellationToken
         );
 
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        await Task.Delay(500, cancellationToken);
 
         await eventStore.StoreEvents(
             [
@@ -149,10 +140,10 @@ public class GenerateTestDataTests(
                     new Subject($"/books/{books[3].Id}"), new BookCheckedOutEventV1(books[3].Id, users[0].Id)
                 )
             ],
-            cancellationToken: TestContext.Current.CancellationToken
+            cancellationToken: cancellationToken
         );
 
-        await Task.Delay(2000, TestContext.Current.CancellationToken);
+        await Task.Delay(2000, cancellationToken);
 
         await eventStore.StoreEvents(
             [
@@ -160,21 +151,22 @@ public class GenerateTestDataTests(
                     new Subject($"/books/{books[3].Id}"), new BookReturnedEventV1(books[3].Id, users[0].Id)
                 )
             ],
-            cancellationToken: TestContext.Current.CancellationToken
+            cancellationToken: cancellationToken
         );
-        testOutputHelper.WriteLine($"Book '{books[3].Title}' reserved, checked out, and returned by Alice");
+        Console.WriteLine($"Book '{books[3].Title}' reserved, checked out, and returned by Alice");
 
         // Book 5: Stays available (no operations)
-        testOutputHelper.WriteLine($"Book '{books[4].Title}' remains available");
+        Console.WriteLine($"Book '{books[4].Title}' remains available");
 
-        testOutputHelper.WriteLine("\n=== Test Data Generation Complete ===");
-        testOutputHelper.WriteLine("Summary:");
-        testOutputHelper.WriteLine($"- {users.Length} users created");
-        testOutputHelper.WriteLine($"- {books.Length} books registered");
-        testOutputHelper.WriteLine($"- Book 1: Reserved by Alice");
-        testOutputHelper.WriteLine($"- Book 2: Checked out by Bob");
-        testOutputHelper.WriteLine($"- Book 3: Returned by Carol (complete cycle)");
-        testOutputHelper.WriteLine($"- Book 4: Returned by Alice (complete cycle)");
-        testOutputHelper.WriteLine($"- Book 5: Available");
+        Console.WriteLine();
+        Console.WriteLine("=== Test Data Generation Complete ===");
+        Console.WriteLine("Summary:");
+        Console.WriteLine($"- {users.Length} users created");
+        Console.WriteLine($"- {books.Length} books registered");
+        Console.WriteLine("- Book 1: Reserved by Alice");
+        Console.WriteLine("- Book 2: Checked out by Bob");
+        Console.WriteLine("- Book 3: Returned by Carol (complete cycle)");
+        Console.WriteLine("- Book 4: Returned by Alice (complete cycle)");
+        Console.WriteLine("- Book 5: Available");
     }
 }

@@ -1,0 +1,4 @@
+<NsDepCopConfig IsEnabled="true" ChildCanDependOnParentImplicitly="true" InheritanceDepth="1">
+    <Allowed From="*" To="ConsoleAppFramework.*" />
+    <Allowed From="Pulse.Examples.Cli.*" To="EventSourcingDb.*" />
+</NsDepCopConfig>

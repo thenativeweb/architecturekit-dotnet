@@ -21,8 +21,8 @@ public static class ServiceCollectionExtensions
     public static void AddServices(
         this IServiceCollection services,
         IConfiguration configuration,
-        EventSourcingDbContainer testContainer,
-        Subject testId
+        EventSourcingDbContainer? testContainer = null,
+        Subject? testId = null
     )
     {
         var serializerOptions = new JsonSerializerOptions(JsonSerializerOptions.Web)
@@ -32,7 +32,7 @@ public static class ServiceCollectionExtensions
 
         services.AddEventSourcingDb(
             configuration,
-            testContainer.ConfigureOptions,
+            testContainer?.ConfigureOptions,
             serializerOptions
         ).AddHttpMessageHandler(() => new RetryOnceAfterDelegatingHandler(2000))
         .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(3));

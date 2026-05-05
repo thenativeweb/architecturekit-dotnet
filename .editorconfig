@@ -9,6 +9,9 @@ indent_style = space
 insert_final_newline = true
 trim_trailing_whitespace = true
 
+[*.yaml]
+indent_size = 2
+
 [*.cs]
 # These settings have been taken from
 # https://github.com/dotnet/runtime/blob/main/.editorconfig

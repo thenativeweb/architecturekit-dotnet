@@ -9,8 +9,8 @@ namespace Pulse.Tests.Store;
 
 public class EventSchemaRegistrationTests(
     ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    TestContainerFixture fixture
+) : TestBed<TestContainerFixture>(testOutputHelper, fixture)
 {
     [Fact]
     public async Task RegistersEventSchemas()

@@ -1,0 +1,26 @@
+﻿services:
+  esdb:
+    image: thenativeweb/eventsourcingdb:1.2.0
+    ports:
+      - 3001:3001
+    command:
+      - run
+      - --api-token=secret1
+      - --http-port=3001
+      - --data-directory-temporary
+      - --http-enabled
+      - --https-enabled=false
+      - --with-ui
+
+  esdb-mcp:
+    image: thenativeweb/eventsourcingdb-mcp:1.0.0
+    ports:
+      - 3000:3000
+    command:
+      - run
+      - --esdb-url
+      - http://esdb:3001
+      - --esdb-api-token
+      - secret1
+      - --http-enabled
+      - --https-enabled=false

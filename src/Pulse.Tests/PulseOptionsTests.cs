@@ -8,8 +8,8 @@ namespace Pulse.Tests;
 
 public class PulseOptionsTests(
     ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    TestContainerFixture fixture
+) : TestBed<TestContainerFixture>(testOutputHelper, fixture)
 {
     [Fact]
     public void ParsesAppsettingsCorrectly()

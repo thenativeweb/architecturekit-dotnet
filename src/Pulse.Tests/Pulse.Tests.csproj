@@ -37,13 +37,17 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Content Include="appsettings.json">
+        <Content Include="appsettings.TestContainer.json">
+            <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+        </Content>
+        <Content Include="appsettings.StaticContainer.json">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </Content>
     </ItemGroup>
 
     <ItemGroup>
         <EmbeddedResource Include="TestDomain\Events\BookCheckedOutEventV1.schema.json"/>
+        <EmbeddedResource Include="TestDomain\Events\BookRegisteredEventV1.schema.json" />
     </ItemGroup>
 
 </Project>

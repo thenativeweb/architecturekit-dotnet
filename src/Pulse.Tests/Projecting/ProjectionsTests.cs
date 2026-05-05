@@ -15,8 +15,8 @@ namespace Pulse.Tests.Projecting;
 
 public class ProjectionsTests(
     ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    TestContainerFixture fixture
+) : TestBed<TestContainerFixture>(testOutputHelper, fixture)
 {
     [Fact]
     public async Task Projections()

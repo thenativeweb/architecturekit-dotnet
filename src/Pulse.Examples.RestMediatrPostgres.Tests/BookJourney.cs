@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using FluentAssertions;
 using Pulse.Examples.RestMediatrPostgres.Api.Books.Dtos;
-using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections;
+using Pulse.Examples.RestMediatrPostgres.Domain;
 using Pulse.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
 using Pulse.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Commands;
 using Pulse.Examples.RestMediatrPostgres.Tests.TestSetup;
@@ -62,7 +62,46 @@ public class BookJourney(
     }
 
     [Fact, TestSequence(3)]
-    public async Task RegisteredBookIsAvailable()
+    public async Task RegisteredBookIsAvailableForCheckOut()
+    {
+        await fixture.WaitForProjections();
+
+        var getBooksResponse = await fixture.Client.GetAsync(
+            "/books",
+            TestContext.Current.CancellationToken
+        );
+
+        getBooksResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var books = await getBooksResponse.GetContent<IReadOnlyCollection<BookDto>>(
+            TestContext.Current.CancellationToken
+        );
+
+        books.Should().HaveCount(1);
+        books.First().Title.Should().Be("The Great Gatsby");
+        books.First().Status.Should().Be(BookStatus.Available);
+
+        var checkOutBookCommand = new CheckOutBookCommand(
+            BookId: books.First().Id,
+            UserId: Guid.NewGuid()
+        );
+        var request = new StringContent(
+            JsonSerializer.Serialize(checkOutBookCommand),
+            Encoding.UTF8,
+            MediaTypeNames.Application.Json
+        );
+
+        var checkOutBookResponse = await fixture.Client.PostAsync(
+            "/books/checkout",
+            request,
+            TestContext.Current.CancellationToken
+        );
+
+        checkOutBookResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact, TestSequence(4)]
+    public async Task StatusIsCheckedOut()
     {
         await fixture.WaitForProjections();
 
@@ -75,7 +114,6 @@ public class BookJourney(
 
         var books = await response.GetContent<IReadOnlyCollection<BookDto>>(TestContext.Current.CancellationToken);
 
-        books.Should().HaveCount(1);
-        books.Should().Contain(book => book.Title == "The Great Gatsby");
+        books.First().Status.Should().Be(BookStatus.CheckedOut);
     }
 }

@@ -28,5 +28,5 @@ public class BookRegisteredEventV1Reducer : ICreateReducer<BookState, Guid, Book
 public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookState, Guid, BookCheckedOutEventV1>
 {
     public BookState Apply(BookState state, Event<BookCheckedOutEventV1> @event) =>
-        state with { Status = BookStatus.Reserved, UserId = @event.Data.UserId };
+        state with { Status = BookStatus.CheckedOut, UserId = @event.Data.UserId };
 }

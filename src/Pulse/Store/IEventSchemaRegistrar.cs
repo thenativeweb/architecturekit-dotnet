@@ -1,6 +1,6 @@
 namespace Pulse.Store;
 
-internal interface IEventSchemaRegistrar
+public interface IEventSchemaRegistrar
 {
     public Task RegisterEventSchemasIfApplicable(CancellationToken cancellationToken);
 }

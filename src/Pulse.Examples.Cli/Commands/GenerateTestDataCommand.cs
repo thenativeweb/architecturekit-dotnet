@@ -10,12 +10,14 @@ namespace Pulse.Examples.Cli.Commands;
 ///
 ///     Use the docker compose file to start the containers beforehand.
 /// </summary>
-public class GenerateTestDataCommand(IEventStore eventStore)
+public class GenerateTestDataCommand(IEventStore eventStore, IEventSchemaRegistrar registrar)
 {
     /// <summary>Generate test data (users, books, reservations, checkouts, returns).</summary>
     [Command("generate-testdata")]
     public async Task GenerateTestData(CancellationToken cancellationToken)
     {
+        await registrar.RegisterEventSchemasIfApplicable(cancellationToken);
+
         var users = new[]
         {
             (Id: Guid.CreateVersion7(), Name: "Alice Johnson", Email: "alice@example.com"),

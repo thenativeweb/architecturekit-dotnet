@@ -1,4 +1,5 @@
 using ConsoleAppFramework;
+using Microsoft.Extensions.Logging;
 using Pulse.Examples.Cli.Events;
 using Pulse.Store;
 
@@ -10,7 +11,11 @@ namespace Pulse.Examples.Cli.Commands;
 ///
 ///     Use the docker compose file to start the containers beforehand.
 /// </summary>
-public class GenerateTestDataCommand(IEventStore eventStore, IEventSchemaRegistrar registrar)
+public class GenerateTestDataCommand(
+    IEventStore eventStore,
+    IEventSchemaRegistrar registrar,
+    ILogger<GenerateTestDataCommand> logger
+)
 {
     /// <summary>Generate test data (users, books, reservations, checkouts, returns).</summary>
     [Command("generate-testdata")]
@@ -34,7 +39,7 @@ public class GenerateTestDataCommand(IEventStore eventStore, IEventSchemaRegistr
             );
         }
 
-        Console.WriteLine($"Created {users.Length} users");
+        logger.LogInformation("Created {Count} users", users.Length);
 
         var books = new[]
         {
@@ -54,7 +59,7 @@ public class GenerateTestDataCommand(IEventStore eventStore, IEventSchemaRegistr
             );
         }
 
-        Console.WriteLine($"Registered {books.Length} books");
+        logger.LogInformation("Registered {Count} books", books.Length);
 
         // Book 1: Reserved by Alice
         await eventStore.StoreEvents(
@@ -65,7 +70,7 @@ public class GenerateTestDataCommand(IEventStore eventStore, IEventSchemaRegistr
             ],
             cancellationToken: cancellationToken
         );
-        Console.WriteLine($"Book '{books[0].Title}' reserved by Alice");
+        logger.LogInformation("Book '{Title}' reserved by Alice", books[0].Title);
 
         // Book 2: Reserved, then checked out by Bob
         await eventStore.StoreEvents(
@@ -87,7 +92,7 @@ public class GenerateTestDataCommand(IEventStore eventStore, IEventSchemaRegistr
             ],
             cancellationToken: cancellationToken
         );
-        Console.WriteLine($"Book '{books[1].Title}' reserved and checked out by Bob");
+        logger.LogInformation("Book '{Title}' reserved and checked out by Bob", books[1].Title);
 
         // Book 3: Reserved, checked out, and returned by Carol
         await eventStore.StoreEvents(
@@ -120,7 +125,7 @@ public class GenerateTestDataCommand(IEventStore eventStore, IEventSchemaRegistr
             ],
             cancellationToken: cancellationToken
         );
-        Console.WriteLine($"Book '{books[2].Title}' reserved, checked out, and returned by Carol");
+        logger.LogInformation("Book '{Title}' reserved, checked out, and returned by Carol", books[2].Title);
 
         await Task.Delay(500, cancellationToken);
 
@@ -155,20 +160,19 @@ public class GenerateTestDataCommand(IEventStore eventStore, IEventSchemaRegistr
             ],
             cancellationToken: cancellationToken
         );
-        Console.WriteLine($"Book '{books[3].Title}' reserved, checked out, and returned by Alice");
+        logger.LogInformation("Book '{Title}' reserved, checked out, and returned by Alice", books[3].Title);
 
         // Book 5: Stays available (no operations)
-        Console.WriteLine($"Book '{books[4].Title}' remains available");
+        logger.LogInformation("Book '{Title}' remains available", books[4].Title);
 
-        Console.WriteLine();
-        Console.WriteLine("=== Test Data Generation Complete ===");
-        Console.WriteLine("Summary:");
-        Console.WriteLine($"- {users.Length} users created");
-        Console.WriteLine($"- {books.Length} books registered");
-        Console.WriteLine("- Book 1: Reserved by Alice");
-        Console.WriteLine("- Book 2: Checked out by Bob");
-        Console.WriteLine("- Book 3: Returned by Carol (complete cycle)");
-        Console.WriteLine("- Book 4: Returned by Alice (complete cycle)");
-        Console.WriteLine("- Book 5: Available");
+        logger.LogInformation("=== Test Data Generation Complete ===");
+        logger.LogInformation("Summary:");
+        logger.LogInformation("- {Count} users created", users.Length);
+        logger.LogInformation("- {Count} books registered", books.Length);
+        logger.LogInformation("- Book 1: Reserved by Alice");
+        logger.LogInformation("- Book 2: Checked out by Bob");
+        logger.LogInformation("- Book 3: Returned by Carol (complete cycle)");
+        logger.LogInformation("- Book 4: Returned by Alice (complete cycle)");
+        logger.LogInformation("- Book 5: Available");
     }
 }

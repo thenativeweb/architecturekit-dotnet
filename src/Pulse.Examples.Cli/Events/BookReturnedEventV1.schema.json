@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pulse.de/schemas/events/BookReturnedEventV1.json",
+  "title": "BookReturnedEventV1",
+  "description": "A book was returned by a user",
+  "type": "object",
+  "properties": {
+    "bookId": {
+      "description": "The unique identifier for a book",
+      "type": "string"
+    },
+    "userId": {
+      "description": "The unique identifier for the user",
+      "type": "string"
+    }
+  },
+  "required": [
+    "bookId",
+    "userId"
+  ]
+}

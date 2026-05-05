@@ -37,10 +37,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Content Include="appsettings.TestContainer.json">
-            <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-        </Content>
-        <Content Include="appsettings.StaticContainer.json">
+        <Content Include="appsettings.json">
             <CopyToOutputDirectory>Always</CopyToOutputDirectory>
         </Content>
     </ItemGroup>

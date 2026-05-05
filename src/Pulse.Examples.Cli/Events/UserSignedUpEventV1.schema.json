@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pulse.de/schemas/events/UserSignedUpEventV1.json",
+  "title": "UserSignedUpEventV1",
+  "description": "A user signed up",
+  "type": "object",
+  "properties": {
+    "userId": {
+      "description": "The unique identifier for the user",
+      "type": "string"
+    },
+    "fullName": {
+      "description": "The full name of the user",
+      "type": "string"
+    },
+    "email": {
+      "description": "The email address of the user",
+      "type": "string"
+    }
+  },
+  "required": [
+    "userId",
+    "fullName",
+    "email"
+  ]
+}

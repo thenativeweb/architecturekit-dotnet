@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pulse.de/schemas/events/BookRegisteredEventV1.json",
+  "title": "BookRegisteredEventV1",
+  "description": "A book was registered in the library",
+  "type": "object",
+  "properties": {
+    "bookId": {
+      "description": "The unique identifier for a book",
+      "type": "string"
+    },
+    "title": {
+      "description": "The title of the book",
+      "type": "string"
+    },
+    "author": {
+      "description": "The author of the book",
+      "type": "string"
+    }
+  },
+  "required": [
+    "bookId",
+    "title",
+    "author"
+  ]
+}

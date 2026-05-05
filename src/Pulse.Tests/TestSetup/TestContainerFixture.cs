@@ -54,7 +54,7 @@ public class TestContainerFixture : TestBedFixture
 
     protected override IEnumerable<TestAppSettings> GetTestAppSettings()
     {
-        yield return new TestAppSettings { Filename = "appsettings.TestContainer.json", IsOptional = false };
+        yield return new TestAppSettings { Filename = "appsettings.json", IsOptional = false };
     }
 
     public async Task PauseEventSourcingDbContainer(CancellationToken cancellationToken)

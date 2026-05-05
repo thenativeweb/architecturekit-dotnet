@@ -29,4 +29,12 @@
         </Content>
     </ItemGroup>
 
+    <ItemGroup>
+        <EmbeddedResource Include="Events\UserSignedUpEventV1.schema.json"/>
+        <EmbeddedResource Include="Events\BookRegisteredEventV1.schema.json"/>
+        <EmbeddedResource Include="Events\BookReservedEventV1.schema.json"/>
+        <EmbeddedResource Include="Events\BookCheckedOutEventV1.schema.json"/>
+        <EmbeddedResource Include="Events\BookReturnedEventV1.schema.json"/>
+    </ItemGroup>
+
 </Project>

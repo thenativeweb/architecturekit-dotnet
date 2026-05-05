@@ -1,7 +1,6 @@
 using ConsoleAppFramework;
 using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Pulse;
 using Pulse.Examples.Cli.Commands;
 using Pulse.Examples.Cli.Events;

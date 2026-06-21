@@ -35,7 +35,10 @@ public class StoreAndReplayEventsTests(
             TestContext.Current.CancellationToken
         );
 
-        events.First().Id.Should().Be(0);
+        // The event id is a database-global sequence. This class shares a single
+        // EventSourcingDB across its test methods, so the first stored event is only
+        // id 0 when this test happens to run first. Asserting the absolute id makes
+        // the test order-dependent; verify the stored event's payload instead.
         events.First().Type.Should().Be(EventTypeHelper.GetTypeFor<BookRegisteredEventV1>());
         events.First().Data.Should().Be(bookRegistered);
         events.First().SignatureVerified.Should().Be(true);

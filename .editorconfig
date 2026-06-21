@@ -13,7 +13,7 @@ trim_trailing_whitespace = true
 # These settings have been taken from
 # https://github.com/dotnet/runtime/blob/main/.editorconfig
 
-dotnet_diagnostic.ASP0027.severity = none # Unnecessary public Program class declaration, needed in .NET 9
+dotnet_diagnostic.ASP0027.severity = none # The example apps intentionally declare a public Program (used as an assembly marker and by WebApplicationFactory)
 dotnet_diagnostic.CA1873.severity = none # Avoid potentially expensive logging
 dotnet_diagnostic.IDE0008.severity = none # Use explicit type instead of var
 

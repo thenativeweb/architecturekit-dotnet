@@ -36,7 +36,7 @@ app.MapGraphQL();
 
 app.RunWithGraphQLCommands(args);
 
-// Not needed from .NET 10 onwards, but we target .NET 9 as well
+// Exposes Program as a public, referenceable type: used as the assembly marker above and by WebApplicationFactory in the tests.
 namespace EventSourcingKit.Examples.GraphQlMassTransitMongo
 {
     public partial class Program;

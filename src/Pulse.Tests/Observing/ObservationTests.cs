@@ -4,21 +4,19 @@ using Pulse.Store;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestSetup;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace Pulse.Tests.Observing;
 
 public class ObservationTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    ITestOutputHelper testOutputHelper
+) : TestBase(testOutputHelper)
 {
     [Fact]
     public async Task ObserveEvents()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = Get<IEventStore>();
 
-        await fixture.StartObserver(testOutputHelper);
+        await StartObserver();
 
         var userId = Guid.CreateVersion7();
         var userSignedUpEvent = new UserSignedUpEventV1(
@@ -55,12 +53,12 @@ public class ObservationTests(
             Data: bookCheckedOut
         );
 
-        await _fixture.PauseEventSourcingDbContainer(TestContext.Current.CancellationToken);
+        await PauseEventSourcingDbContainer(TestContext.Current.CancellationToken);
         _ = Task.Run(
             async () =>
             {
                 await Task.Delay(1000);
-                await _fixture.UnpauseEventSourcingDbContainer(TestContext.Current.CancellationToken);
+                await UnpauseEventSourcingDbContainer(TestContext.Current.CancellationToken);
             }, TestContext.Current.CancellationToken
         );
 
@@ -73,8 +71,8 @@ public class ObservationTests(
 
         // This will be retried according to the retry policy
         // configured in the appsettings
-        await fixture.WaitForProjections(2, testOutputHelper);
-        var checkpointStore = fixture.Get<ICheckpointStore>(testOutputHelper);
+        await WaitForProjections(2);
+        var checkpointStore = Get<ICheckpointStore>();
 
         var checkpoint = await checkpointStore.GetLastCheckpoint(TestContext.Current.CancellationToken);
         checkpoint.EventId.Should().Be(2);

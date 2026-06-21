@@ -5,19 +5,17 @@ using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.State;
 using Pulse.Tests.TestSetup;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace Pulse.Tests.Replaying;
 
 public class StoreAndReplayEventsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    ITestOutputHelper testOutputHelper
+) : TestBase(testOutputHelper)
 {
     [Fact]
     public async Task StoreAndReplayEventsIntoUniqueState()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = Get<IEventStore>();
 
         var bookId = Guid.CreateVersion7();
         var bookRegistered = new BookRegisteredEventV1(
@@ -79,7 +77,7 @@ public class StoreAndReplayEventsTests(
     [Fact]
     public async Task StoreAndReplayEventsIntoState()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = Get<IEventStore>();
 
         IEnumerable<UserSignedUpEventV1> userSignedUpEvents =
         [

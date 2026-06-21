@@ -10,6 +10,25 @@
         <AssemblyName>EventSourcingKit</AssemblyName>
     </PropertyGroup>
 
+    <PropertyGroup>
+        <PackageId>EventSourcingKit</PackageId>
+        <Authors>the native web GmbH</Authors>
+        <Company>the native web GmbH</Company>
+        <Description>A lightweight event sourcing library for .NET, built on top of EventSourcingDB.</Description>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageProjectUrl>https://www.eventsourcingkit.net</PackageProjectUrl>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <RepositoryUrl>https://github.com/thenativeweb/eventsourcingkit-dotnet</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageTags>event sourcing;eventsourcing;eventsourcingdb;esdb;cqrs;ddd;event store;dotnet</PackageTags>
+        <IncludeSymbols>false</IncludeSymbols>
+        <IncludeSource>false</IncludeSource>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="..\..\README.md" Pack="true" PackagePath="" />
+    </ItemGroup>
+
     <ItemGroup>
         <PackageReference Include="EventSourcingDb"/>
         <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions"/>

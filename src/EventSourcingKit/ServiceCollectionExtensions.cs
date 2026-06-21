@@ -17,7 +17,7 @@ public static class ServiceCollectionExtensions
         Action<EventSourcingKitOptions>? configureOptions = null
     )
     {
-        services.AddSingleton<IValidateOptions<EventSourcingKitOptions>, PulseOptionsValidator>();
+        services.AddSingleton<IValidateOptions<EventSourcingKitOptions>, EventSourcingKitOptionsValidator>();
         services
             .AddOptions<EventSourcingKitOptions>()
             .Bind(configuration.GetSection("EventSourcingKit"))

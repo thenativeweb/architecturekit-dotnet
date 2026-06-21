@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace EventSourcingKit;
 
-internal sealed class PulseOptionsValidator : IValidateOptions<EventSourcingKitOptions>
+internal sealed class EventSourcingKitOptionsValidator : IValidateOptions<EventSourcingKitOptions>
 {
     public ValidateOptionsResult Validate(string? name, EventSourcingKitOptions options)
     {

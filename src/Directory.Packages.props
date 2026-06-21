@@ -3,7 +3,7 @@
         <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     </PropertyGroup>
     <ItemGroup>
-        <PackageVersion Include="EventSourcingDb" Version="1.7.1"/>
+        <PackageVersion Include="EventSourcingDb" Version="1.7.2"/>
         <PackageVersion Include="FluentAssertions" Version="6.7.0"/>
         <PackageVersion Include="HotChocolate.AspNetCore" Version="15.1.11"/>
         <PackageVersion Include="HotChocolate.AspNetCore.CommandLine" Version="15.1.11"/>

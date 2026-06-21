@@ -1,6 +1,6 @@
+using EventSourcingKit.Tests.TestSetup;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
-using EventSourcingKit.Tests.TestSetup;
 using Xunit;
 
 namespace EventSourcingKit.Tests;

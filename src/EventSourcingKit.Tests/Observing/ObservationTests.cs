@@ -1,8 +1,8 @@
-using FluentAssertions;
 using EventSourcingKit.Observing;
 using EventSourcingKit.Store;
 using EventSourcingKit.Tests.TestDomain.Events;
 using EventSourcingKit.Tests.TestSetup;
+using FluentAssertions;
 using Xunit;
 
 namespace EventSourcingKit.Tests.Observing;

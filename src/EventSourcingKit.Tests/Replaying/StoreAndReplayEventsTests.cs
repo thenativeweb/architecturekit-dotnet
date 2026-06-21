@@ -1,9 +1,9 @@
-using FluentAssertions;
 using EventSourcingKit.Store;
 using EventSourcingKit.Tests.TestDomain;
 using EventSourcingKit.Tests.TestDomain.Events;
 using EventSourcingKit.Tests.TestDomain.State;
 using EventSourcingKit.Tests.TestSetup;
+using FluentAssertions;
 using Xunit;
 
 namespace EventSourcingKit.Tests.Replaying;

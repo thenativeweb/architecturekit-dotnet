@@ -1,4 +1,3 @@
-using FluentAssertions;
 using EventSourcingKit.Defaults;
 using EventSourcingKit.Store;
 using EventSourcingKit.Tests.TestDomain;
@@ -8,6 +7,7 @@ using EventSourcingKit.Tests.TestDomain.Projections.Stats;
 using EventSourcingKit.Tests.TestDomain.Projections.UserBookHistory;
 using EventSourcingKit.Tests.TestDomain.Projectors;
 using EventSourcingKit.Tests.TestSetup;
+using FluentAssertions;
 using Xunit;
 
 namespace EventSourcingKit.Tests.Projecting;

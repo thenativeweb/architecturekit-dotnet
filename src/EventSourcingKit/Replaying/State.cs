@@ -5,7 +5,7 @@ namespace EventSourcingKit.Replaying;
 /// </summary>
 public abstract record State<TId> : State, IUnique<TId>
 {
-    public required TId Id { get; init; } = default!;
+    public required TId Id { get; init; }
 }
 
 /// <summary>

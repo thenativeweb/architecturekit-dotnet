@@ -163,7 +163,7 @@ public class EventStoreObserver(
                         }
                         catch (TaskCanceledException)
                         {
-                            logger.LogDebug("Reconnect cancelled.");
+                            logger.LogDebug("Reconnect canceled.");
                             AddState(new StoppedState());
 
                             return;
@@ -231,8 +231,8 @@ public class EventStoreObserver(
             }
             catch (OperationCanceledException)
             {
-                // Either the worker itself was cancelled or the caller's
-                // cancellation token tripped — both are expected during shutdown.
+                // Either the worker itself was canceled or the caller's
+                // cancellation token tripped - both are expected during shutdown.
             }
         }
     }

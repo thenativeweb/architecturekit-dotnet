@@ -14,7 +14,7 @@ public class TestContainerService(
 
         foreach (var testContainer in testContainers)
         {
-            await testContainer.Start(cancellationToken);
+            await testContainer.Start(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -22,7 +22,7 @@ public class TestContainerService(
     {
         foreach (var testContainer in testContainers)
         {
-            await testContainer.DisposeAsync();
+            await testContainer.DisposeAsync().ConfigureAwait(false);
         }
     }
 }

@@ -22,7 +22,7 @@ public class EventStoreObserverTests(
     [Fact]
     public async Task ObservationIsResilient()
     {
-        var ct = TestContext.Current.CancellationToken;
+        var cancellationToken = TestContext.Current.CancellationToken;
         var timeout = TimeSpan.FromSeconds(10);
         var logger = new TestOutputLogger<EventStoreObserver>(testOutputHelper);
 
@@ -34,7 +34,7 @@ public class EventStoreObserverTests(
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns(GenerateTestEvents(0, 1, ct));
+            .Returns(GenerateTestEvents(0, 1, cancellationToken));
         eventStoreMock
             .Setup(s => s.ObserveEvents(
                     new Subject("/"),
@@ -42,23 +42,23 @@ public class EventStoreObserverTests(
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns(GenerateTestEvents(1, 2, ct));
+            .Returns(GenerateTestEvents(1, 2, cancellationToken));
 
         var projectorMock = new Mock<IProjector>();
         var exception = new Exception("Projection failed for some reasons.");
         const int simulatedDelayInMs = 2000;
         projectorMock
             .SetupSequence(p => p.Project(It.IsAny<Event<BookRegisteredEventV1>>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.Delay(simulatedDelayInMs, ct)) // Successfully process event 0 with simulated delay
+            .Returns(Task.Delay(simulatedDelayInMs, cancellationToken)) // Successfully process event 0 with simulated delay
             .ThrowsAsync(exception) // Fail on event 1
             .Returns(async () =>
                 {
-                    await Task.Delay(simulatedDelayInMs, ct);
+                    await Task.Delay(simulatedDelayInMs, cancellationToken);
 
                     throw exception;
                 }
             ) // Fail again on event 1 (retry), afterward observation stops due to max retry attempts reached
-            .Returns(Task.Delay(simulatedDelayInMs, ct)) // Successfully process event 1 with simulated delay after restarting the observations
+            .Returns(Task.Delay(simulatedDelayInMs, cancellationToken)) // Successfully process event 1 with simulated delay after restarting the observations
             .Returns(Task.CompletedTask) // Successfully process event 2 on retry
             .Returns(Task.CompletedTask); // Successfully process event 3
 
@@ -85,7 +85,7 @@ public class EventStoreObserverTests(
         // Before starting, the observer is not started yet (default state)
         observer.States.Last().Should().BeOfType<NotYetStartedState>();
 
-        await observer.Start(ct);
+        await observer.Start(cancellationToken);
 
         // After starting, the state is observing
         observer.States.Last().Should().BeOfType<ObservingState>();
@@ -95,7 +95,7 @@ public class EventStoreObserverTests(
         //   - ObserveEvents("0") was called exactly once
         //   - Project(Id=0) was called successfully
         //   - Project(Id=1) was called and threw
-        await WaitForStateAsync<FailedWillRetryState>(observer, timeout, ct);
+        await WaitForStateAsync<FailedWillRetryState>(observer, timeout, cancellationToken);
 
         eventStoreMock
             .Verify(s => s.ObserveEvents(
@@ -120,20 +120,20 @@ public class EventStoreObserverTests(
 
         // Wait until event 1 has failed twice and the observer stops after max retries.
         // Reaching StoppedAfterRetryState guarantees Project(Id=1) was called twice.
-        await WaitForStateAsync<StoppedAfterRetryState>(observer, timeout, ct);
+        await WaitForStateAsync<StoppedAfterRetryState>(observer, timeout, cancellationToken);
 
         var checkpointStore = serviceProvider.GetRequiredService<ICheckpointStore>();
-        var lastCheckpoint = await checkpointStore.GetLastCheckpoint(ct);
+        var lastCheckpoint = await checkpointStore.GetLastCheckpoint(cancellationToken);
         lastCheckpoint.EventId.Should().Be(0);
 
-        // Restart the observer — event 1 now succeeds and event 2 gets processed.
-        await observer.Start(ct);
+        // Restart the observer - event 1 now succeeds and event 2 gets processed.
+        await observer.Start(cancellationToken);
 
         // Reaching CompletedState guarantees that:
         //   - ObserveEvents("1") was called twice (retry run + restart)
         //   - Project(Id=1) was called three times (2 failures + 1 success)
         //   - Project(Id=2) was called once
-        await WaitForStateAsync<CompletedState>(observer, timeout, ct);
+        await WaitForStateAsync<CompletedState>(observer, timeout, cancellationToken);
 
         eventStoreMock
             .Verify(s => s.ObserveEvents(
@@ -159,7 +159,7 @@ public class EventStoreObserverTests(
             Times.Once
         );
 
-        lastCheckpoint = await checkpointStore.GetLastCheckpoint(ct);
+        lastCheckpoint = await checkpointStore.GetLastCheckpoint(cancellationToken);
         lastCheckpoint.EventId.Should().Be(2);
 
         observer.States.Last().Should().BeOfType<CompletedState>();

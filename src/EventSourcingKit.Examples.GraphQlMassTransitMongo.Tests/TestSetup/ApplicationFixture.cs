@@ -61,7 +61,7 @@ public class ApplicationFixture : TestBedFixture
     protected override async ValueTask DisposeAsyncCore()
     {
         // MassTransit needs async disposal
-        var sp = GetServiceProvider(new NoopTestOutputHelper());
-        await sp.DisposeAsync();
+        var serviceProvider = GetServiceProvider(new NoopTestOutputHelper());
+        await serviceProvider.DisposeAsync();
     }
 }

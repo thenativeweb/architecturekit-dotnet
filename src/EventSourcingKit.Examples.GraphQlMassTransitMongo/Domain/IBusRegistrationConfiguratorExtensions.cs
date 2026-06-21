@@ -17,11 +17,11 @@ public static class IBusRegistrationConfiguratorExtensions
 
         configurator.AddDelayedMessageScheduler();
 
-        configurator.UsingInMemory((context, cfg) =>
+        configurator.UsingInMemory((context, busConfigurator) =>
             {
-                cfg.UseDelayedMessageScheduler();
-                cfg.UseConsumeFilter(typeof(LoggerFilter<>), context);
-                cfg.ConfigureEndpoints(context);
+                busConfigurator.UseDelayedMessageScheduler();
+                busConfigurator.UseConsumeFilter(typeof(LoggerFilter<>), context);
+                busConfigurator.ConfigureEndpoints(context);
             }
         );
     }

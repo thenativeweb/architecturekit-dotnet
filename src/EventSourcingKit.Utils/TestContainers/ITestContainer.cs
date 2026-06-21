@@ -24,9 +24,9 @@ public abstract class TestContainer<TOptions>(
 
     protected readonly bool RandomizeHostPort = configuration.GetSection("RandomizeHostPort").Get<bool>();
 
-    public async Task Start(CancellationToken cancellationToken) => await Container.StartAsync(cancellationToken);
-    public async Task Pause(CancellationToken cancellationToken) => await Container.PauseAsync(cancellationToken);
-    public async Task Unpause(CancellationToken cancellationToken) => await Container.UnpauseAsync(cancellationToken);
+    public async Task Start(CancellationToken cancellationToken) => await Container.StartAsync(cancellationToken).ConfigureAwait(false);
+    public async Task Pause(CancellationToken cancellationToken) => await Container.PauseAsync(cancellationToken).ConfigureAwait(false);
+    public async Task Unpause(CancellationToken cancellationToken) => await Container.UnpauseAsync(cancellationToken).ConfigureAwait(false);
 
-    public async ValueTask DisposeAsync() => await Container.DisposeAsync();
+    public async ValueTask DisposeAsync() => await Container.DisposeAsync().ConfigureAwait(false);
 }

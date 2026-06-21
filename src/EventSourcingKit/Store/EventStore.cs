@@ -23,6 +23,8 @@ internal sealed class EventStore(
 {
     private readonly EventSourcingKitOptions _options = options.Value;
 
+    // Both methods are referenced via nameof and are guaranteed to exist on this
+    // type, so these reflection lookups never return null.
     private static readonly MethodInfo ApplyEventToUniqueStateMethod =
         typeof(EventStore).GetMethod(
             nameof(ApplyEventToUniqueState),
@@ -213,6 +215,8 @@ internal sealed class EventStore(
         {
             await foreach (var @event in client.RunEventQlQueryAsync<T>(query, cancellationToken).ConfigureAwait(false))
             {
+                // T is Event in this branch and the query yields non-null events, so
+                // cast back to the underlying EventSourcingDB event type for conversion.
                 yield return (T)(object)eventConverter.Convert(
                     (EventSourcingDb.Types.Event)(object)@event!,
                     _options.SubjectPrefix is not null

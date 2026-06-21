@@ -1,8 +1,8 @@
-﻿# Welcome to EventSourcingKit .NET
+﻿# Welcome to EventSourcingKit
 
 ## Overview
 
-Event Sourcing Kit is a lightweight event sourcing library for .NET applications, built on top of EventSourcingDb from the native web.
+EventSourcingKit is a lightweight event sourcing library for .NET applications, built on top of EventSourcingDb from the native web.
 It provides a simple and efficient way to implement event sourcing patterns in your Microsoft DI powered apps.
 
 ### Assumptions EventSourcingKit is build on

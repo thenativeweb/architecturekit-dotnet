@@ -1,21 +1,19 @@
+using FluentAssertions;
 using EventSourcingKit.Store;
 using EventSourcingKit.Tests.TestDomain.Events;
 using EventSourcingKit.Tests.TestSetup;
-using FluentAssertions;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace EventSourcingKit.Tests.Store;
 
 public class GetSubjectsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    ITestOutputHelper testOutputHelper
+) : TestBase(testOutputHelper)
 {
     [Fact]
     public async Task GetSubjects()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = Get<IEventStore>();
 
         var bookRegistered = new BookRegisteredEventV1(
             Guid.CreateVersion7(),

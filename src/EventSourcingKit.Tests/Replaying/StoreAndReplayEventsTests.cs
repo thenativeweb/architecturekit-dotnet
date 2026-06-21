@@ -1,23 +1,21 @@
+using FluentAssertions;
 using EventSourcingKit.Store;
 using EventSourcingKit.Tests.TestDomain;
 using EventSourcingKit.Tests.TestDomain.Events;
 using EventSourcingKit.Tests.TestDomain.State;
 using EventSourcingKit.Tests.TestSetup;
-using FluentAssertions;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace EventSourcingKit.Tests.Replaying;
 
 public class StoreAndReplayEventsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    ITestOutputHelper testOutputHelper
+) : TestBase(testOutputHelper)
 {
     [Fact]
     public async Task StoreAndReplayEventsIntoUniqueState()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = Get<IEventStore>();
 
         var bookId = Guid.CreateVersion7();
         var bookRegistered = new BookRegisteredEventV1(
@@ -79,7 +77,7 @@ public class StoreAndReplayEventsTests(
     [Fact]
     public async Task StoreAndReplayEventsIntoState()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = Get<IEventStore>();
 
         IEnumerable<UserSignedUpEventV1> userSignedUpEvents =
         [

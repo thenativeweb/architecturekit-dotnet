@@ -1,20 +1,18 @@
-using EventSourcingKit.Tests.TestSetup;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
+using EventSourcingKit.Tests.TestSetup;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace EventSourcingKit.Tests;
 
 public class EventSourcingKitOptionsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    ITestOutputHelper testOutputHelper
+) : TestBase(testOutputHelper)
 {
     [Fact]
     public void ParsesAppsettingsCorrectly()
     {
-        var options = fixture.Get<IOptions<EventSourcingKitOptions>>(testOutputHelper).Value;
+        var options = Get<IOptions<EventSourcingKitOptions>>().Value;
 
         options.Source.Should().Be("https://tests.eventsourcingkit.net");
         options.EventVerificationPolicy.Should().Be(EventVerificationPolicy.VerifySignature);

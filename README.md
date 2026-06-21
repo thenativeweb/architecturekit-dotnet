@@ -1,19 +1,19 @@
-﻿# Welcome to Pulse
+﻿# Welcome to EventSourcingKit .NET
 
 ## Overview
 
-Pulse is a lightweight event sourcing library for .NET applications, built on top of EventSourcingDb from the native web.
+Event Sourcing Kit is a lightweight event sourcing library for .NET applications, built on top of EventSourcingDb from the native web.
 It provides a simple and efficient way to implement event sourcing patterns in your Microsoft DI powered apps.
 
-### Assumptions Pulse is build on
+### Assumptions EventSourcingKit is build on
 
 - You are using EventSourcingDb as your event store.
 - You are using Microsoft Dependency Injection (DI) for managing your app's dependencies.
-- Pulse does not impose any architectural patterns on your app like CQRS or DDD (although those are highly recommended).
-- Pulse does not provide a persistence mechanism for projections, because you most probably want to bring your own based on your experience and requirements (e.g., SQL, NoSQL, in-memory, cache-based, etc.).
-- Pulse does not provide an event publishing mechanism, you need to handle that yourself (e.g., via message brokers like MediatR, RabbitMQ, Kafka, etc.).
+- No architectural patterns are imposed on your app like CQRS or DDD (although those are highly recommended).
+- No persistence mechanism is provided for projections, because you most probably want to bring your own based on your experience and requirements (e.g., SQL, NoSQL, in-memory, cache-based, etc.).
+- No event publishing mechanism is provided, you need to handle that yourself (e.g., via message brokers like MediatR, RabbitMQ, Kafka, etc.).
 
-You can find example code on how to integrate with well-known libraries and techniques (REST, GraphQL, MediatR, MassTransit, Postgres via EF, MongoDB, etc.) in the `Pulse.Examples.*` projects.
+You can find example code on how to integrate with well-known libraries and techniques (REST, GraphQL, MediatR, MassTransit, Postgres via EF, MongoDB, etc.) in the `*.Examples.*` projects.
 
 ### Features
 
@@ -28,11 +28,11 @@ You can find example code on how to integrate with well-known libraries and tech
 
 ## Quick start
 
-### 1. Install the EventSourcingDb and Pulse NuGet packages:
+### 1. Install the EventSourcingDb and EventSourcingKit NuGet packages:
 
 ```
 dotnet add package EventSourcingDb
-dotnet add package EventSourcingDb.Pulse
+dotnet add package EventSourcingKit
 ```
 
 ### 2. Model Domain events
@@ -40,7 +40,7 @@ dotnet add package EventSourcingDb.Pulse
 Annotate your event types with the `EventType` attribute and mark them with the `IEventData` interface:
 
 ```csharp
-[EventType("de.pulse.tests.book-registered.v1")]
+[EventType("net.eventsourcingkit.tests.book-registered.v1")]
 public record BookRegisteredEventV1(
   uint BookId,
   string Title,
@@ -117,7 +117,7 @@ services.AddEventSourcingDb(configuration);
 
 var assembly = typeof(Program).Assembly; // The assembly containing your event types
 
-services.AddPulse(configuration, [assembly])
+services.AddEventSourcingKit(configuration, [assembly])
   .AddProjector<BookProjector>();
 
 services.AddScoped<IBookRepository, BookRepository>(); // Your implementation of the repository for the read model
@@ -127,7 +127,7 @@ services.AddScoped<IBookRepository, BookRepository>(); // Your implementation of
 
 ### Require events
 
-By setting the `RequireEvents` to `true`, Pulse will throw an exception if there are event types in the event store
+By setting the `RequireEvents` to `true`, EventSourcingKit will throw an exception if there are event types in the event store
 that are not registered in the application.
 This is useful to prevent situations where events are deleted from the codebase accidentally, leading to data loss during replays and projections.
 
@@ -145,22 +145,22 @@ However, it can be located in any folder.
 
 Opt in to schema registration by setting `AutoRegisterEventSchemas` to `true` in the configuration.
 
-By setting `RequireSchemasForAllEvents` to `true`, Pulse will throw an exception if there are event types without corresponding schemas.
+By setting `RequireSchemasForAllEvents` to `true`, EventSourcingKit will throw an exception if there are event types without corresponding schemas.
 This is useful to ensure that all event types are properly documented and validated, and that there are no typos in the schema file names.
 
 ### Event verification
 
 The EventSourcingDb has strong support for event signing and verification.
-Pulse can automatically verify event signatures if you provide public key file path and configure the `EventVerificationPolicy` option accordingly.
+EventSourcingKit can automatically verify event signatures if you provide public key file path and configure the `EventVerificationPolicy` option accordingly.
 
 
 ## Advanced features
 
-Pulse provides advanced features that may solve common scenarios and reduce boilerplate code.
+EventSourcingKit provides advanced features that may solve common scenarios and reduce boilerplate code.
 
 ### State replaying
 
-To let Pulse replay into states automatically, define state data model inheriting from `State<TId>`:
+To let EventSourcingKit replay into states automatically, define state data model inheriting from `State<TId>`:
 
 ```csharp
 public record BookState : State<Guid>
@@ -172,7 +172,7 @@ public record BookState : State<Guid>
 }
 ```
 
-Next, write reducers to let Pulse know how to create and update the state based on events.
+Next, write reducers to let EventSourcingKit know how to create and update the state based on events.
 
 ```csharp
 public class BookRegisteredEventV1Reducer : ICreateReducer<BookState, Guid, BookRegisteredEventV1>
@@ -194,13 +194,13 @@ public class BookCheckedOutEventV1Reducer : IUpdateReducer<BookState, Guid, Book
 ```
 Instead of getting events and replaying them manually, you now can use the `ReplayToCurrentState` method on the `IEventStore` to get the current state.
 
-Make sure to use reducers from the `Pulse.Replaying` namespace.
+Make sure to use reducers from the `EventSourcingKit.Replaying` namespace.
 
 ### Projecting
 
 The same mechanism applies to projections, you define projections and reducers - but there is one more step.
 Contrary to states (on the write-side), projections (on the read-side) are persisted, so you need to implement you own `IProjectionDataStore<TProjection, TId>`.
-Based on projections, reducers and your data store, Pulse will create appropriate projectors and automatically project events to your read models.
+Based on projections, reducers and your data store, EventSourcingKit will create appropriate projectors and automatically project events to your read models.
 
 ```csharp
 public record Book : Projection<Guid>
@@ -228,12 +228,12 @@ public class BookLostEventV1Reducer : IUpdateReducer<Book, Guid, BookLostEventV1
 }
 ```
 
-Make sure to use reducers from the `Pulse.Projecting` namespace.
+Make sure to use reducers from the `EventSourcingKit.Projecting` namespace.
 
 To register the projections, use the corresponding extension methods:
 
 ```csharp
-services.AddPulse(configuration, [assembly])
+services.AddEventSourcingKit(configuration, [assembly])
     .AddProjection<Book, Guid, InMemoryProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>()
 ```
 
@@ -244,19 +244,18 @@ See the example projects for reference.
 ### Checkpoints
 
 If you wish to resume event observation and projecting after disconnects (e.g. transient errors or container restarts), you need to implement and register
-the `ICheckpointStore` interface, which is used by Pulse to load and save the last processed event id.
+the `ICheckpointStore` interface, which is used by EventSourcingKit to load and save the last processed event id.
 
 You can use the provided in-memory `DefaultCheckpointStore` for testing and prototyping.
 
 ### Event publishing
 
-Use an implementation of the `IEventPublisher` interface to integrate with your preferred message broker and publish events to other systems.
-This interface looks like the `IProjector` interface, but the implementation is called after all projections have been run successfully.
+Use an implementation of the `IProjector` interface to integrate with your preferred message broker and publish events to other systems.
 
-Register the publisher in the Pulse configuration:
+Register the publisher in the EventSourcingKit configuration:
 
 ```csharp
-services.AddPulse(configuration, [assembly])
-    .AddEventPublisher<YourEventPublisher>();
+services.AddEventSourcingKit(configuration, [assembly])
+    .AddProjector<YourEventPublisher>();
 ```
 

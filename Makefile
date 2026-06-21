@@ -5,8 +5,8 @@ else
 OPEN := xdg-open
 endif
 
-LIBRARY := src/Pulse/Pulse.csproj
-SOLUTION := src/Pulse.sln
+LIBRARY := src/EventSourcingKit/EventSourcingKit.csproj
+SOLUTION := src/EventSourcingKit.sln
 
 DOTNET_MAJOR := $(shell dotnet --version | cut -d. -f1)
 TEST_FRAMEWORK := net$(DOTNET_MAJOR).0

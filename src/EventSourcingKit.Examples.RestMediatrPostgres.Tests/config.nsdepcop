@@ -1,0 +1,4 @@
+<NsDepCopConfig IsEnabled="true" ChildCanDependOnParentImplicitly="true" InheritanceDepth="1">
+    <Allowed From="EventSourcingKit.Examples.RestMediatrPostgres.Tests.*" To="MediatR.*" />
+    <Allowed From="EventSourcingKit.Examples.RestMediatrPostgres.Tests.*" To="Npgsql.*" />
+</NsDepCopConfig>

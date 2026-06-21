@@ -22,7 +22,7 @@ internal class EventSchemaRegistrar(
                 .Where(t => t.Value.Schema is null)
                 .Select(t => t.Key)
                 .ToList();
-            if (typesWithoutSchema.Any())
+            if (typesWithoutSchema.Count > 0)
             {
                 throw new Exception(
                     $"Did not find schemas for event types: {string.Join(", ", typesWithoutSchema)}. " +
@@ -39,7 +39,7 @@ internal class EventSchemaRegistrar(
             .Where(t => t.EventDataType is null)
             .Select(t => t.Type)
             .ToList();
-        if (unknownEventTypes.Any())
+        if (unknownEventTypes.Count > 0)
         {
             if (_options.RequireEvents)
             {

@@ -14,8 +14,8 @@ public sealed record Event<T> : EventMetadata where T : class, IEventData
         Subject = @event.Subject;
         Signature = @event.Signature;
         Hash = @event.Hash;
-        SignatureVerified = @event.SignatureVerified;
-        HashVerified = @event.HashVerified;
+        IsSignatureVerified = @event.IsSignatureVerified;
+        IsHashVerified = @event.IsHashVerified;
     }
 
     public Event ToEvent()
@@ -29,8 +29,8 @@ public sealed record Event<T> : EventMetadata where T : class, IEventData
             Subject = Subject,
             Signature = Signature,
             Hash = Hash,
-            SignatureVerified = SignatureVerified,
-            HashVerified = HashVerified
+            IsSignatureVerified = IsSignatureVerified,
+            IsHashVerified = IsHashVerified
         };
 }
 
@@ -62,8 +62,8 @@ public record EventMetadata
     public required Subject Subject { get; init; }
     public required string? Signature { get; init; }
     public required string? Hash { get; init; }
-    public bool SignatureVerified { get; init; }
-    public bool HashVerified { get; init; }
+    public bool IsSignatureVerified { get; init; }
+    public bool IsHashVerified { get; init; }
 }
 
 public sealed record EventCandidate(

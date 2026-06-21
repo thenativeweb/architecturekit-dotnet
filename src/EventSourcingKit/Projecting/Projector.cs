@@ -23,7 +23,6 @@ internal sealed class Projector<TProjection, TId>(
 
         switch (reducer)
         {
-            // Check for async reducers first
             case IAsyncCreateReducer<TProjection, TId, TEvent> asyncCreateReducer:
             {
                 var projection = await asyncCreateReducer.Create(@event, cancellationToken).ConfigureAwait(false);

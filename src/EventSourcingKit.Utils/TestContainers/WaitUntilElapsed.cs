@@ -3,11 +3,11 @@ using DotNet.Testcontainers.Containers;
 
 namespace EventSourcingKit.Utils.TestContainers;
 
-public class WaitUntilSecondsElapsed(int seconds = 1000) : IWaitUntil
+public class WaitUntilElapsed(TimeSpan delay) : IWaitUntil
 {
     public async Task<bool> UntilAsync(IContainer container)
     {
-        await Task.Delay(seconds);
+        await Task.Delay(delay).ConfigureAwait(false);
 
         return true;
     }

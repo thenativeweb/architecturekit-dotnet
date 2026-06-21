@@ -4,15 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventSourcingKit.Examples.RestMediatrPostgres.Infrastructure;
 
-public class PostgreSqlDbContext : DbContext
+public class PostgreSqlDbContext(DbContextOptions<PostgreSqlDbContext> options) : DbContext(options)
 {
     public DbSet<Checkpoint> Checkpoints { get; set; } = null!;
     public DbSet<Book> Books { get; set; } = null!;
-
-    public PostgreSqlDbContext(DbContextOptions<PostgreSqlDbContext> options)
-        : base(options)
-    {
-    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -10,9 +10,9 @@ public class DbInitializationService(
         logger.LogInformation("Starting test containers");
 
         using var scope = serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<PostgreSqlDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<PostgreSqlDbContext>();
 
-        await db.Database.EnsureCreatedAsync(cancellationToken);
+        await dbContext.Database.EnsureCreatedAsync(cancellationToken);
     }
 
     public Task StopAsync(CancellationToken _) => Task.CompletedTask;

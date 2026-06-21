@@ -46,11 +46,12 @@ internal class EventConverter(
         {
             case EventVerificationPolicy.VerifyHashOnly:
                 @event.VerifyHash();
-                convertedEvent = convertedEvent with { HashVerified = true };
+                convertedEvent = convertedEvent with { IsHashVerified = true };
                 break;
             case EventVerificationPolicy.VerifySignature:
+                // The VerifySignature policy requires a configured public key, so Key is non-null here.
                 @event.VerifySignature(eventVerificationOptionsProvider.Key!);
-                convertedEvent = convertedEvent with { HashVerified = true, SignatureVerified = true };
+                convertedEvent = convertedEvent with { IsHashVerified = true, IsSignatureVerified = true };
                 break;
             case EventVerificationPolicy.None:
                 break;

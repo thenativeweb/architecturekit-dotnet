@@ -46,8 +46,19 @@ else
 		build
 endif
 
+build-docker:
+	$(eval VERSION_RAW=$(shell git tag --points-at HEAD))
+	$(eval VERSION=$(shell echo $(VERSION_RAW) | sed 's/^v//'))
+	$(eval IMAGE_VERSION=$(or $(VERSION), latest))
+
+	@docker build \
+		-t thenativeweb/eventsourcingkit-documentation:latest \
+		-t thenativeweb/eventsourcingkit-documentation:$(IMAGE_VERSION) \
+		./documentation/
+
 .PHONY: analyze \
 		build \
+		build-docker \
 		build-documentation \
 		clean \
 		dev-documentation \

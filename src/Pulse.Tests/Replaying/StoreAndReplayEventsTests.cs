@@ -5,19 +5,17 @@ using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestDomain.State;
 using Pulse.Tests.TestSetup;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace Pulse.Tests.Replaying;
 
 public class StoreAndReplayEventsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    ITestOutputHelper testOutputHelper
+) : TestBase(testOutputHelper)
 {
     [Fact]
     public async Task StoreAndReplayEventsIntoUniqueState()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = Get<IEventStore>();
 
         var bookId = Guid.CreateVersion7();
         var bookRegistered = new BookRegisteredEventV1(
@@ -35,10 +33,7 @@ public class StoreAndReplayEventsTests(
             TestContext.Current.CancellationToken
         );
 
-        // The event id is a database-global sequence. This class shares a single
-        // EventSourcingDB across its test methods, so the first stored event is only
-        // id 0 when this test happens to run first. Asserting the absolute id makes
-        // the test order-dependent; verify the stored event's payload instead.
+        events.First().Id.Should().Be(0);
         events.First().Type.Should().Be(EventTypeHelper.GetTypeFor<BookRegisteredEventV1>());
         events.First().Data.Should().Be(bookRegistered);
         events.First().SignatureVerified.Should().Be(true);
@@ -82,7 +77,7 @@ public class StoreAndReplayEventsTests(
     [Fact]
     public async Task StoreAndReplayEventsIntoState()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = Get<IEventStore>();
 
         IEnumerable<UserSignedUpEventV1> userSignedUpEvents =
         [

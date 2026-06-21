@@ -2,19 +2,17 @@ using FluentAssertions;
 using Microsoft.Extensions.Options;
 using Pulse.Tests.TestSetup;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace Pulse.Tests;
 
 public class PulseOptionsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    ITestOutputHelper testOutputHelper
+) : TestBase(testOutputHelper)
 {
     [Fact]
     public void ParsesAppsettingsCorrectly()
     {
-        var options = fixture.Get<IOptions<PulseOptions>>(testOutputHelper).Value;
+        var options = Get<IOptions<PulseOptions>>().Value;
 
         options.Source.Should().Be("https://tests.pulse.de");
         options.EventVerificationPolicy.Should().Be(EventVerificationPolicy.VerifySignature);

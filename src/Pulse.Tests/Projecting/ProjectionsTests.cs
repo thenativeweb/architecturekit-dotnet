@@ -9,24 +9,22 @@ using Pulse.Tests.TestDomain.Projections.UserBookHistory;
 using Pulse.Tests.TestDomain.Projectors;
 using Pulse.Tests.TestSetup;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace Pulse.Tests.Projecting;
 
 public class ProjectionsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    ITestOutputHelper testOutputHelper
+) : TestBase(testOutputHelper)
 {
     [Fact]
     public async Task Projections()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
-        var userBookHistoryRepo = fixture.Get<IProjectionRepository<UserBookHistory, Guid>>(testOutputHelper);
-        var bookRepo = fixture.Get<IProjectionRepository<Book, Guid>>(testOutputHelper);
-        var libraryStatsRepo = fixture.Get<InMemoryProjectionRepository<LibraryStats, string>>(testOutputHelper);
+        var eventStore = Get<IEventStore>();
+        var userBookHistoryRepo = Get<IProjectionRepository<UserBookHistory, Guid>>();
+        var bookRepo = Get<IProjectionRepository<Book, Guid>>();
+        var libraryStatsRepo = Get<InMemoryProjectionRepository<LibraryStats, string>>();
 
-        await fixture.StartObserver(testOutputHelper);
+        await StartObserver();
 
         var bookId = Guid.CreateVersion7();
         var userId = Guid.CreateVersion7();
@@ -55,7 +53,7 @@ public class ProjectionsTests(
             TestContext.Current.CancellationToken
         );
 
-        await fixture.WaitForProjections(1, testOutputHelper);
+        await WaitForProjections(1);
 
         var book = await bookRepo.GetById(bookId, TestContext.Current.CancellationToken);
         book.Should().NotBeNull();
@@ -75,7 +73,7 @@ public class ProjectionsTests(
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        await fixture.WaitForProjections(2, testOutputHelper);
+        await WaitForProjections(2);
 
         var userBookHistory = await userBookHistoryRepo.GetById(userId, TestContext.Current.CancellationToken);
         userBookHistory.Should().NotBeNull();
@@ -101,7 +99,7 @@ public class ProjectionsTests(
             cancellationToken: TestContext.Current.CancellationToken
         );
 
-        await fixture.WaitForProjections(3, testOutputHelper);
+        await WaitForProjections(3);
 
         userBookHistory = await userBookHistoryRepo.GetById(userId, TestContext.Current.CancellationToken);
 
@@ -112,7 +110,7 @@ public class ProjectionsTests(
         libraryStats.TotalBooksCheckedOut.Should().Be(0);
         libraryStats.EventMetadata.Id.Should().Be(3);
 
-        var customProjector = _fixture.Get<CustomProjector>(testOutputHelper);
+        var customProjector = Get<CustomProjector>();
         customProjector.EventMetadata.Count.Should().Be(4);
     }
 }

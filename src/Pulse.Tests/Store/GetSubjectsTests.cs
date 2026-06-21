@@ -3,19 +3,17 @@ using Pulse.Store;
 using Pulse.Tests.TestDomain.Events;
 using Pulse.Tests.TestSetup;
 using Xunit;
-using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace Pulse.Tests.Store;
 
 public class GetSubjectsTests(
-    ITestOutputHelper testOutputHelper,
-    Fixture fixture
-) : TestBed<Fixture>(testOutputHelper, fixture)
+    ITestOutputHelper testOutputHelper
+) : TestBase(testOutputHelper)
 {
     [Fact]
     public async Task GetSubjects()
     {
-        var eventStore = fixture.Get<IEventStore>(testOutputHelper);
+        var eventStore = Get<IEventStore>();
 
         var bookRegistered = new BookRegisteredEventV1(
             Guid.CreateVersion7(),

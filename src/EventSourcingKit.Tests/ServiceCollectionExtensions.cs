@@ -10,7 +10,6 @@ using EventSourcingKit.Tests.TestDomain.Projections.Stats;
 using EventSourcingKit.Tests.TestDomain.Projections.UserBookHistory;
 using EventSourcingKit.Tests.TestDomain.Projectors;
 using EventSourcingKit.Tests.TestSetup;
-using EventSourcingKit.Tests.Projecting;
 using EventSourcingKit.Utils.TestContainers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

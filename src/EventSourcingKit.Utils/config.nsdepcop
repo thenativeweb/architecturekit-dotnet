@@ -1,0 +1,5 @@
+<NsDepCopConfig IsEnabled="true" ChildCanDependOnParentImplicitly="true" InheritanceDepth="1">
+    <Allowed From="EventSourcingKit.Utils.*" To="Xunit.*" />
+    <Allowed From="EventSourcingKit.Utils.TestContainers.*" To="NSec.*" />
+    <Allowed From="EventSourcingKit.Utils.TestContainers.*" To="DotNet.Testcontainers.*" />
+</NsDepCopConfig>

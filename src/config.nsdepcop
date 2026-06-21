@@ -3,10 +3,10 @@
     <Allowed From="*" To="Microsoft.*" />
     <Allowed From="*" To="EventSourcingDb.*" />
 
-    <Allowed From="*" To="Pulse.*" />
+    <Allowed From="*" To="EventSourcingKit.*" />
 
-    <Allowed From="Pulse.Examples.*" To="Pulse.*" />
-    <Allowed From="Pulse.Examples.*.Tests.*" To="Pulse.Examples.*" />
+    <Allowed From="EventSourcingKit.Examples.*" To="EventSourcingKit.*" />
+    <Allowed From="EventSourcingKit.Examples.*.Tests.*" To="EventSourcingKit.Examples.*" />
 
     <Allowed From="*.Tests.*" To="Moq.*" />
     <Allowed From="*.Tests.*" To="Xunit.*" />

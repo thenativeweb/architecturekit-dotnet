@@ -1,7 +1,0 @@
-<NsDepCopConfig IsEnabled="true" ChildCanDependOnParentImplicitly="true" InheritanceDepth="1">
-    <Allowed From="Pulse.Examples.GraphQlMassTransitMongo.*" To="MassTransit.*" />
-    <Allowed From="*" To="HotChocolate.*" />
-    <Allowed From="Pulse.Examples.GraphQlMassTransitMongo.*" To="GreenDonut.*" />
-    <Allowed From="Pulse.Examples.GraphQlMassTransitMongo.*" To="MongoDB.*" />
-    <Allowed From="Pulse.Examples.GraphQlMassTransitMongo.*" To="EventSourcingDb.*" />
-</NsDepCopConfig>

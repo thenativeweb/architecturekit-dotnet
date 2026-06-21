@@ -1,5 +1,0 @@
-<NsDepCopConfig IsEnabled="true" ChildCanDependOnParentImplicitly="true" InheritanceDepth="1">
-    <Allowed From="Pulse.Utils.*" To="Xunit.*" />
-    <Allowed From="Pulse.Utils.TestContainers.*" To="NSec.*" />
-    <Allowed From="Pulse.Utils.TestContainers.*" To="DotNet.Testcontainers.*" />
-</NsDepCopConfig>

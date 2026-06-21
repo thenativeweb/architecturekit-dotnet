@@ -1,5 +1,5 @@
-site_name: Pulse
-site_url: https://docs.pulse.example.com/
+site_name: EventSourcingKit
+site_url: https://docs.eventsourcingkit.net/
 
 theme:
   name: material

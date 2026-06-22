@@ -24,7 +24,7 @@ When the policy is `VerifySignature`, you also set **`PublicKeyFilePath`** to a 
 ```json
 {
   "EventSourcingKit": {
-    "Source": "https://library.example.com",
+    "Source": "https://library.eventsourcingkit.net",
     "EventVerificationPolicy": "VerifySignature",
     "PublicKeyFilePath": "./public-key.pem"
   }

@@ -19,7 +19,7 @@ A typical configuration section looks like this:
 ```json
 {
   "EventSourcingKit": {
-    "Source": "https://library.example.com",
+    "Source": "https://library.eventsourcingkit.net",
     "SubjectPrefix": "/library",
     "RequireEvents": true,
     "RequireSchemasForAllEvents": false,
@@ -57,7 +57,7 @@ A typical configuration section looks like this:
 ```json
 {
   "EventSourcingKit": {
-    "Source": "https://library.example.com",
+    "Source": "https://library.eventsourcingkit.net",
     "ObservationRetryPolicy": {
       "MaxRetryAttempts": 5,
       "InitialDelayInMs": 500,

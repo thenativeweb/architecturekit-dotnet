@@ -2,7 +2,7 @@
 
 EventSourcingKit is configured through **`EventSourcingKitOptions`**, bound from the **`EventSourcingKit`** section of your configuration. This page lists every option; the features they control are covered on their own pages.
 
-## Configuring the options
+## Configuring the Options
 
 The options are read from configuration when you call `AddEventSourcingKit`. You can also set them in code through the optional delegate, which runs **after** the configuration is bound and so overrides it:
 
@@ -28,7 +28,7 @@ A typical configuration section looks like this:
 }
 ```
 
-## Available options
+## Available Options
 
 | Option | Type | Default | Purpose |
 | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ A typical configuration section looks like this:
 
 **`Source`** is the only **required** option. The rest have safe defaults, so a minimal configuration sets just `Source`.
 
-## The observation retry policy
+## The Observation Retry Policy
 
 `ObservationRetryPolicy` controls how the background observer recovers from a failure while processing an event. It is its own section with four settings:
 
@@ -70,7 +70,7 @@ A typical configuration section looks like this:
 
 The options are **validated at startup**: an empty `Source`, an out-of-range retry setting, or a `MaxDelayInMs` smaller than `InitialDelayInMs` fails fast, so a misconfiguration surfaces immediately rather than at runtime.
 
-## For more information
+## For More Information
 
 - **[Connecting to EventSourcingDB](/configuration/connecting-to-eventsourcingdb.md)** covers the separate connection options.
 - **[Event Verification](/features/event-verification.md)** and **[Event Schemas](/features/event-schemas.md)** explain the options they rely on.

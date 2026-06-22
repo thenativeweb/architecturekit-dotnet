@@ -1,9 +1,21 @@
-# EventSourcingKit Documentation
+# EventSourcingKit
 
-Welcome to the official documentation for **EventSourcingKit** – a lightweight Event Sourcing library for .NET applications, built on top of EventSourcingDB.
+Welcome to the documentation for **EventSourcingKit** – a lightweight Event Sourcing library for .NET, built on top of EventSourcingDB and Microsoft's dependency injection.
 
-**EventSourcingKit** provides a simple and efficient way to implement Event Sourcing patterns in your Microsoft DI powered apps, with support for automatic event discovery, replay mechanisms, and projections.
+EventSourcingKit lets you store, replay, and project events with minimal ceremony, while staying unopinionated about the rest of your architecture: you bring your own command handling, projection storage, and messaging.
+
+!!! note "New to Event Sourcing or EventSourcingDB?"
+
+    EventSourcingKit builds on **EventSourcingDB**. For Event Sourcing concepts and the database itself, see the **[EventSourcingDB documentation](https://docs.eventsourcingdb.io/)**.
 
 ## Getting Started
 
-Documentation is currently being built. Check back soon for comprehensive guides and references.
+- **[Installation](getting-started/installation.md)** – add the NuGet packages.
+- **[Running EventSourcingDB](getting-started/running-eventsourcingdb.md)** – start the database you build on.
+- **[Defining Events](getting-started/defining-events.md)** – model your domain events.
+
+## Explore
+
+- **[Features](features/event-types-and-discovery.md)** – the library's capabilities in depth.
+- **[Configuration](configuration/options.md)** – the available options and how to connect.
+- **[Integration](integration/command-handling-with-mediatr.md)** – wiring into MediatR, MassTransit, projection stores, and APIs.

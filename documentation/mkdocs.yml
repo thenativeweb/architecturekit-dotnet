@@ -58,5 +58,30 @@ validation:
 
 nav:
   - "": index.md
+  - Getting Started:
+      - Installation: getting-started/installation.md
+      - Running EventSourcingDB: getting-started/running-eventsourcingdb.md
+      - Defining Events: getting-started/defining-events.md
+      - Registering EventSourcingKit: getting-started/registering-eventsourcingkit.md
+      - Storing and Reading Events: getting-started/storing-and-reading-events.md
+      - Replaying into State: getting-started/replaying-into-state.md
+      - Projecting: getting-started/projecting.md
+  - Features:
+      - Event Types and Discovery: features/event-types-and-discovery.md
+      - Storing Events and Preconditions: features/storing-events-and-preconditions.md
+      - State and Reducers: features/state-and-reducers.md
+      - Projections and Projectors: features/projections-and-projectors.md
+      - Observing Events and Checkpoints: features/observing-events-and-checkpoints.md
+      - Event Schemas: features/event-schemas.md
+      - Event Verification: features/event-verification.md
+      - Publishing Events: features/publishing-events.md
+  - Configuration:
+      - Options: configuration/options.md
+      - Connecting to EventSourcingDB: configuration/connecting-to-eventsourcingdb.md
+  - Integration:
+      - Command Handling with MediatR: integration/command-handling-with-mediatr.md
+      - Publishing Events with MassTransit: integration/publishing-events-with-masstransit.md
+      - Persisting Projections: integration/persisting-projections.md
+      - Exposing an API: integration/exposing-an-api.md
   - Privacy Policy: https://www.thenativeweb.io/company/privacy-policy
   - Legal Notice: https://www.thenativeweb.io/company/legal-notice

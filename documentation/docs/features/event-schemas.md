@@ -2,7 +2,7 @@
 
 An **event schema** is a JSON Schema that describes the structure of an event type. EventSourcingKit can **register** your schemas with EventSourcingDB and **require** that every event type has one, which lets the database reject malformed events before they enter the store.
 
-## Associating a schema with an event
+## Associating a Schema with an Event
 
 Schemas are discovered by **file-name convention**, not registered in code. You add a JSON Schema file named after your event's **C# class**, with the suffix `.schema.json`, and embed it in your assembly. For an event class `BookRegistered`, the file is **`BookRegistered.schema.json`**:
 
@@ -29,7 +29,7 @@ Mark the file as an embedded resource in your project file so EventSourcingKit c
 
 During discovery, EventSourcingKit matches each embedded `*.schema.json` resource to the event class of the same name and attaches the schema to that event type.
 
-## Requiring and registering schemas
+## Requiring and Registering Schemas
 
 Two options control what happens with schemas at startup:
 
@@ -40,7 +40,7 @@ Two options control what happens with schemas at startup:
 
     EventSourcingKit **discovers and registers** schemas; it does not validate event payloads itself. Enforcing a payload against its registered schema is **EventSourcingDB's** responsibility. EventSourcingKit's own check is the startup presence check gated by `RequireSchemasForAllEvents`.
 
-## For more information
+## For More Information
 
 - **[Event Types and Discovery](/features/event-types-and-discovery.md)** explains the discovery that schemas hook into.
 - **[Configuration](/configuration/options.md)** documents both schema options.

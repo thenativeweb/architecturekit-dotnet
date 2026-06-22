@@ -2,7 +2,7 @@
 
 A **projection** is a read model that EventSourcingKit keeps current as events are stored. Where replaying builds state on demand, a projection is maintained **continuously** in the background, ready to be queried at any time. A **projector** is the component that applies events to a projection.
 
-## Defining a projection
+## Defining a Projection
 
 A projection derives from **`Projection<TId>`** and holds the shape you want to query. Every projection also carries the **`EventMetadata`** of the last event applied to it, which the library uses to stay idempotent:
 
@@ -14,7 +14,7 @@ public record Book : Projection<Guid>
 }
 ```
 
-## Projection reducers
+## Projection Reducers
 
 Projection reducers live in the **`EventSourcingKit.Projecting`** namespace and come in more variants than their replaying counterparts, because a projection is written to storage rather than reduced in memory:
 
@@ -34,7 +34,7 @@ public class BookCheckedOutReducer : IUpdateReducer<Book, Guid, BookCheckedOut>
 }
 ```
 
-## Persisting projections
+## Persisting Projections
 
 A projection is stored through an **`IProjectionDataStore<TProjection, TId>`**, the contract the projector uses to read and write your read model:
 
@@ -56,13 +56,13 @@ You register a projection with **`AddProjection`**, naming the projection, its i
 
 The built-in **`InMemoryProjectionRepository`** is convenient for getting started; for durable storage you provide your own data store, as shown in **[Persisting Projections](/integration/persisting-projections.md)**.
 
-## How the projector stays correct
+## How the Projector Stays Correct
 
 You rarely write a projector yourself: `AddProjection` supplies one. It runs the matching reducer for each event, stamps the projection with the event's metadata, and **skips events it has already applied** by comparing event ids. This makes projecting **idempotent**, so reprocessing an event never corrupts a read model.
 
 For side effects that are not a stored read model, such as forwarding events elsewhere, you can implement the **`IProjector`** interface directly and register it with `AddProjector`.
 
-## For more information
+## For More Information
 
 - **[Projecting](/getting-started/projecting.md)** is the introductory walkthrough.
 - **[Observing Events and Checkpoints](/features/observing-events-and-checkpoints.md)** explains how events reach your projectors.

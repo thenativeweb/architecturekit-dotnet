@@ -2,7 +2,7 @@
 
 Writing to the event store is a single, atomic operation: you hand EventSourcingKit one or more **event candidates** and, optionally, a set of **preconditions** that must hold for the write to be accepted. If any precondition fails, **nothing** is written.
 
-## Event candidates and subjects
+## Event Candidates and Subjects
 
 You never store a bare event. Instead, you wrap it in an **`EventCandidate`**, which pairs the event data with a **`Subject`**:
 
@@ -15,7 +15,7 @@ A **subject** is a hierarchical path that identifies the entity an event belongs
 
 If you configure a **`SubjectPrefix`**, it is prepended to every subject automatically, on both writing and reading, which lets several applications share one store without colliding.
 
-## Storing one or many events
+## Storing One or Many Events
 
 Use **`StoreEvent`** for a single event and **`StoreEvents`** for several. Storing several at once is **atomic**: they are written together or not at all.
 
@@ -40,7 +40,7 @@ Preconditions are how you enforce consistency at the moment of writing. EventSou
 
 Because preconditions are checked by the store itself, they hold even when several writers act at the same time.
 
-## For more information
+## For More Information
 
 - **[Storing and Reading Events](/getting-started/storing-and-reading-events.md)** is the introductory walkthrough.
 - **[State and Reducers](/features/state-and-reducers.md)** shows how to load an entity's state before deciding what to write.

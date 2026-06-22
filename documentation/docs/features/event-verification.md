@@ -2,7 +2,7 @@
 
 EventSourcingDB can **sign** every event it stores, giving each one a cryptographic **hash** and **signature**. EventSourcingKit can verify these as it reads events, so you can prove that an event's contents are intact and that they genuinely came from your store.
 
-## What can be verified
+## What Can Be Verified
 
 Every **`Event`** exposes two flags that tell you what was checked:
 
@@ -11,7 +11,7 @@ Every **`Event`** exposes two flags that tell you what was checked:
 
 By default, both flags are `false`, because verification is opt-in.
 
-## Choosing a policy
+## Choosing a Policy
 
 You enable verification with the **`EventVerificationPolicy`** option, which has three levels:
 
@@ -35,7 +35,7 @@ When the policy is `VerifySignature`, you also set **`PublicKeyFilePath`** to a 
 
     Signatures only exist if EventSourcingDB was started with a signing key. If you enable `VerifySignature` against a store that does not sign its events, verification cannot succeed. See the **[EventSourcingDB documentation](https://docs.eventsourcingdb.io/)** for how signing works.
 
-## For more information
+## For More Information
 
 - **[Running EventSourcingDB](/getting-started/running-eventsourcingdb.md)** shows the signing-key flag for a local instance.
 - **[Configuration](/configuration/options.md)** documents the verification options.

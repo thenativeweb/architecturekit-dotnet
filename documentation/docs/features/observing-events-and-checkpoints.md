@@ -2,7 +2,7 @@
 
 Projecting and publishing are both driven by a single background component: the **observer**. It watches the event store, hands each new event to your projectors, and records how far it has progressed with a **checkpoint** so it can resume after a restart.
 
-## The observer
+## The Observer
 
 EventSourcingKit registers an **`IEventStoreObserver`** and starts it for you through a hosted background service, so you do not call `Start` yourself. Once running, the observer:
 
@@ -33,11 +33,11 @@ By default, EventSourcingKit uses an **in-memory** checkpoint store, so progress
 
 A durable checkpoint store and a durable projection store belong together; **[Persisting Projections](/integration/persisting-projections.md)** shows both backed by PostgreSQL.
 
-## Observer states and retries
+## Observer States and Retries
 
 The observer exposes its current condition as an **`ObserverState`** – for example observing, stopped, or failing and about to retry – and raises `StateChanged` as it transitions. When processing an event throws, the observer retries with **exponential backoff** governed by the **`ObservationRetryPolicy`**: `MaxRetryAttempts`, `InitialDelayInMs`, `BackOffFactor`, and `MaxDelayInMs`. Once the attempts are exhausted, it stops rather than silently dropping events.
 
-## For more information
+## For More Information
 
 - **[Projecting](/getting-started/projecting.md)** is the introductory walkthrough.
 - **[Configuration](/configuration/options.md)** documents the `ObservationRetryPolicy`.

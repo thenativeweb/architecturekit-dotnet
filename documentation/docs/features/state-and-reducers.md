@@ -2,7 +2,7 @@
 
 **State** is what you get when you fold a subject's events into a single value: the current title of a book, whether it is checked out, who holds it. EventSourcingKit builds state on demand by **replaying** events through **reducers**, and this is the model you use on the **write side** to make decisions before storing new events.
 
-## Defining state
+## Defining State
 
 A state type derives from **`State<TId>`**, where `TId` is the type of the entity's identifier:
 
@@ -16,7 +16,7 @@ public record BookState : State<Guid>
 
 Every replayed state also exposes the **`Event`** it was last updated from, so you always know which event produced the current value. If a state spans more than one subject, derive from the non-generic **`State`** instead, which carries no identifier.
 
-## Writing reducers
+## Writing Reducers
 
 A **reducer** describes how one event type changes the state. The reducer interfaces live in the **`EventSourcingKit.Replaying`** namespace:
 
@@ -47,11 +47,11 @@ var book = await eventStore.ReplayToCurrentState<BookState, Guid>(subject, cance
 
 The natural use is to **load an entity, check an invariant, and write**: replay the state, confirm the action is allowed, then store the new event guarded by a precondition.
 
-## State versus projections
+## State versus Projections
 
 State is built **on demand** and is ideal for write-side decisions. When you instead need a **continuously maintained, queryable** read model, use a projection, which applies the same reducer idea in the background.
 
-## For more information
+## For More Information
 
 - **[Replaying into State](/getting-started/replaying-into-state.md)** is the introductory walkthrough.
 - **[Storing Events and Preconditions](/features/storing-events-and-preconditions.md)** shows how replayed state guards a write.

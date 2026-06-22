@@ -14,7 +14,7 @@
         <PackageId>EventSourcingKit</PackageId>
         <Authors>the native web GmbH</Authors>
         <Company>the native web GmbH</Company>
-        <Description>A lightweight event sourcing library for .NET, built on top of EventSourcingDB.</Description>
+        <Description>A lightweight Event Sourcing library for .NET, built on top of EventSourcingDB.</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://www.eventsourcingkit.net</PackageProjectUrl>
         <PackageReadmeFile>README.md</PackageReadmeFile>

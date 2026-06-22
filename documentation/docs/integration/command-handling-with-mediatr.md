@@ -2,7 +2,7 @@
 
 EventSourcingKit deals in **events**, not commands: it stores what has happened and replays it. The step before that, **turning an intent into events**, is the job of a command handler. **MediatR** is a common way to structure those handlers, and it fits EventSourcingKit naturally.
 
-## The pattern
+## The Pattern
 
 A command names something a user wants to do, such as registering a book. With MediatR, a command is an **`IRequest`**, and its handler is an **`IRequestHandler`** that injects **`IEventStore`**. The handler validates the request, then stores one or more events:
 
@@ -35,7 +35,7 @@ public class RegisterBookCommandHandler(IEventStore eventStore)
 }
 ```
 
-## Deciding against current state
+## Deciding against Current State
 
 When a command depends on what has already happened, **load the state first**. Replay the subject, check the invariant, then store the new event guarded by a precondition. This is the **load, decide, store** cycle:
 
@@ -64,7 +64,7 @@ builder.Services.AddMediatR(c => c.RegisterServicesFromAssembly(assembly));
 
 Both libraries take the same assembly, so your events, reducers, and command handlers become available together.
 
-## For more information
+## For More Information
 
 - **[Storing Events and Preconditions](/features/storing-events-and-preconditions.md)** explains the precondition guards used above.
 - **[State and Reducers](/features/state-and-reducers.md)** explains the replay step.

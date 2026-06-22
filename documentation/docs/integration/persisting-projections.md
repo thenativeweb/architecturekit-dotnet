@@ -2,7 +2,7 @@
 
 The in-memory projection store is perfect for getting started, but real read models need to **survive restarts** and **scale beyond one process**. You get that by implementing **`IProjectionDataStore<TProjection, TId>`** against a real database, and by giving the observer a durable checkpoint store to match.
 
-## The contract
+## The Contract
 
 EventSourcingKit's projector writes through **`IProjectionDataStore`**. Your repository implements that contract, and usually a read interface as well, so the same class serves both the projector (writes) and your application (queries):
 
@@ -62,7 +62,7 @@ public async Task Update(TProjection projection, CancellationToken cancellationT
 
 Registration mirrors the PostgreSQL case: register your `IMongoDatabase`, then call `AddProjection` with your Mongo-backed repository.
 
-## For more information
+## For More Information
 
 - **[Projections and Projectors](/features/projections-and-projectors.md)** explains the data-store contract.
 - **[Observing Events and Checkpoints](/features/observing-events-and-checkpoints.md)** explains why a durable checkpoint store matters.

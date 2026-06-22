@@ -2,14 +2,14 @@
 
 EventSourcingKit is transport-agnostic: it does not care whether requests arrive over REST, GraphQL, or anything else. You expose your application by wiring its two sides to an API of your choice: **commands** on the write side and **projections** on the read side.
 
-## The two sides
+## The Two Sides
 
 - The **write side** accepts a command and dispatches it to a handler, which stores events. This is where MediatR or MassTransit comes in.
 - The **read side** answers queries from a projection, through the read interface you registered with `AddProjection`.
 
 An API endpoint is therefore thin: it translates a request into a command or a query and returns the result.
 
-## REST with controllers
+## REST with Controllers
 
 A controller injects the dispatcher and the projection repository. A `POST` sends a command; a `GET` reads from the projection and maps it to a response model:
 
@@ -73,7 +73,7 @@ descriptor
     );
 ```
 
-## For more information
+## For More Information
 
 - **[Command Handling with MediatR](/integration/command-handling-with-mediatr.md)** and **[Command Handling with MassTransit](/integration/command-handling-with-masstransit.md)** cover the write side.
 - **[Persisting Projections](/integration/persisting-projections.md)** covers the read side.

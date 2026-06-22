@@ -6,7 +6,7 @@ Like MediatR, **MassTransit** sits in front of EventSourcingKit and turns comman
 
     This page is about handling **commands** with MassTransit. MassTransit is used here as a request/response command bus; the resulting **events** are stored and observed by EventSourcingKit itself. To forward events outward through a broker, see **[Publishing Events](/features/publishing-events.md)**.
 
-## The pattern
+## The Pattern
 
 A command is a plain message, paired with a result. Its handler is an **`IConsumer`** that injects **`IEventStore`**, stores the events, and replies with **`RespondAsync`**:
 
@@ -57,7 +57,7 @@ builder.Services.AddMassTransit(c =>
 
 A caller then sends the command through an **`IRequestClient<RegisterBookCommand>`** and awaits the `RegisterBookCommandResult`.
 
-## For more information
+## For More Information
 
 - **[Storing Events and Preconditions](/features/storing-events-and-preconditions.md)** explains the write the consumer performs.
 - **[Publishing Events](/features/publishing-events.md)** covers forwarding events outward to a broker.

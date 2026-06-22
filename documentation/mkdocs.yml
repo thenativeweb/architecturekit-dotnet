@@ -11,6 +11,7 @@ theme:
   palette:
     scheme: slate
     primary: black
+    accent: custom
 
   features:
     - content.code.annotate

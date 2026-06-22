@@ -2,11 +2,11 @@
 
 Replaying builds state **on demand**, one entity at a time. A **projection** is the complement: a **read model** that EventSourcingKit keeps up to date **continuously**, in the background, as events are stored. Projections are how you build queryable views – a catalog of all books, say – without replaying them on every request.
 
-## How projecting works
+## How Projecting Works
 
 EventSourcingKit runs a background **observer** that watches the event store. Whenever a new event is stored, the observer feeds it to your projections, which update their read models through reducers. The observer remembers its position with a **checkpoint**, so it resumes exactly where it left off after a restart – all of this is set up for you.
 
-## Defining the projection
+## Defining the Projection
 
 A projection derives from **`Projection<TId>`** and holds the shape you want to query:
 
@@ -49,7 +49,7 @@ public class BookCheckedOutReducer
 }
 ```
 
-## Registering the projection
+## Registering the Projection
 
 A projection needs a **data store** that persists its read model. To get started, use the built-in **`InMemoryProjectionRepository`**, registered alongside EventSourcingKit:
 
@@ -71,7 +71,7 @@ You can now inject **`IProjectionRepository<Book, Guid>`** anywhere in your appl
 
     The in-memory store is perfect for getting started, but its data is lost on restart. For durable read models backed by PostgreSQL or MongoDB, see **[Persisting Projections](/integration/persisting-projections.md)**.
 
-## For more information
+## For More Information
 
 - **[Projections and Projectors](/features/projections-and-projectors.md)** covers the full set of reducer types and how projecting works under the hood.
 - **[Observing Events and Checkpoints](/features/observing-events-and-checkpoints.md)** explains the observer and how checkpoints make projecting resumable.

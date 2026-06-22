@@ -2,7 +2,7 @@
 
 A stream of events tells you everything that happened, but most of the time you want the **current state** of an entity: is this book checked out, and by whom? EventSourcingKit builds that state for you by **replaying** a subject's events through **reducers**.
 
-## Defining the state
+## Defining the State
 
 State is a record that derives from **`State<TId>`**, where `TId` is the type of the entity's identifier. It holds only the fields you care about:
 
@@ -18,7 +18,7 @@ public record BookState : State<Guid>
 }
 ```
 
-## Defining the reducers
+## Defining the Reducers
 
 A **reducer** says how a single event changes the state, and you write one per event type. The **first** event uses an **`ICreateReducer`**, which builds the initial state; every **subsequent** event uses an **`IUpdateReducer`**, which evolves it:
 
@@ -48,7 +48,7 @@ public class BookCheckedOutReducer
 
 Reducers are **discovered automatically** from the assemblies you registered, so there is nothing else to wire up. Each reducer receives a strongly typed **`Event<T>`**, giving you direct access to the event's `Data`.
 
-## Replaying to the current state
+## Replaying to the Current State
 
 With state and reducers in place, ask the event store to replay a subject:
 
@@ -61,7 +61,7 @@ var book = await eventStore.ReplayToCurrentState<BookState, Guid>(
 
 **`ReplayToCurrentState`** folds every event under the subject into a single, up-to-date `BookState`. This is the ideal way to **load an entity before making a decision** – for example, to confirm that a book is available before you store a `BookCheckedOut` event.
 
-## For more information
+## For More Information
 
 - **[State and Reducers](/features/state-and-reducers.md)** explains the full set of reducer types.
 - **[Projecting](/getting-started/projecting.md)** builds read models that update continuously, rather than on demand.

@@ -36,13 +36,13 @@ Both calls read from your configuration. Add an **`EventSourcingDb`** section fo
     "ApiToken": "secret"
   },
   "EventSourcingKit": {
-    "Source": "https://library.example.com"
+    "Source": "https://library.eventsourcingkit.net"
   }
 }
 ```
 
 - **`BaseUrl`** and **`ApiToken`** are the connection details from **[Running EventSourcingDB](/getting-started/running-eventsourcingdb.md)**.
-- **`Source`** is **required**. It identifies your application as the origin of the events it writes and is stored with every event. Use a stable URI that names your service.
+- **`Source`** is **required**. It identifies your application as the origin of the events it writes and is stored with every event. Use a stable URI that names your service. The `library.eventsourcingkit.net` shown throughout the examples is a fictional domain; use one that identifies your own service.
 
 With this in place, you can inject **`IEventStore`** anywhere in your application and start storing events.
 

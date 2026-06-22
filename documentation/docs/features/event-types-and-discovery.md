@@ -8,7 +8,11 @@ A type becomes an event by implementing the **`IEventData`** marker interface an
 
 ```csharp
 [EventType("book-registered")]
-public record BookRegistered(Guid BookId, string Title, string Author) : IEventData;
+public record BookRegistered(
+    Guid BookId,
+    string Title,
+    string Author
+) : IEventData;
 ```
 
 `IEventData` is what discovery looks for; `[EventType]` supplies the **stable type name** that is persisted with every event and used when reading it back. The name is part of your event store's contract, so choose it deliberately.

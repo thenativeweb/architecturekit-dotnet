@@ -8,7 +8,10 @@ You never store a bare event. Instead, you wrap it in an **`EventCandidate`**, w
 
 ```csharp
 var subject = new Subject($"/books/{bookId}");
-var candidate = new EventCandidate(subject, new BookRegistered(bookId, title, author));
+var candidate = new EventCandidate(
+    subject,
+    new BookRegistered(bookId, title, author)
+);
 ```
 
 A **subject** is a hierarchical path that identifies the entity an event belongs to, and it always starts with a slash, for example `/books/42`. You do not supply the event's type name or source: EventSourcingKit derives the type from the `[EventType]` attribute and the source from your configuration.

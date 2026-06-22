@@ -39,9 +39,14 @@ public class BookCheckedOutReducer : IUpdateReducer<Book, Guid, BookCheckedOut>
 A projection is stored through an **`IProjectionDataStore<TProjection, TId>`**, the contract the projector uses to read and write your read model:
 
 ```csharp
-public interface IProjectionDataStore<TProjection, TId> where TProjection : Projection<TId>
+public interface IProjectionDataStore<TProjection, TId>
+    where TProjection : Projection<TId>
 {
-    Task<TProjection?> GetByIdIfExisting(TId id, CancellationToken cancellationToken);
+    Task<TProjection?> GetByIdIfExisting(
+        TId id,
+        CancellationToken cancellationToken
+    );
+
     Task Create(TProjection projection, CancellationToken cancellationToken);
     Task Update(TProjection projection, CancellationToken cancellationToken);
     Task DeleteById(TId id, CancellationToken cancellationToken);
@@ -51,7 +56,12 @@ public interface IProjectionDataStore<TProjection, TId> where TProjection : Proj
 You register a projection with **`AddProjection`**, naming the projection, its id type, the data store, and the interface your application queries it through:
 
 ```csharp
-.AddProjection<Book, Guid, InMemoryProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>();
+.AddProjection<
+    Book,
+    Guid,
+    InMemoryProjectionRepository<Book, Guid>,
+    IProjectionRepository<Book, Guid>
+>();
 ```
 
 The built-in **`InMemoryProjectionRepository`** is convenient for getting started; for durable storage you provide your own data store, as shown in **[Persisting Projections](/integration/persisting-projections.md)**.

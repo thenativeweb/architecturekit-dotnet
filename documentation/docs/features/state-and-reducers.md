@@ -25,7 +25,8 @@ A **reducer** describes how one event type changes the state. The reducer interf
 - **`IUpsertReducer<TState, TEvent>`** handles a state that is not keyed by a single subject, creating or updating it in one method.
 
 ```csharp
-public class BookRegisteredReducer : ICreateReducer<BookState, Guid, BookRegistered>
+public class BookRegisteredReducer
+    : ICreateReducer<BookState, Guid, BookRegistered>
 {
     public BookState Create(Event<BookRegistered> @event) =>
         new() { Id = @event.Data.BookId, Title = @event.Data.Title };
@@ -42,7 +43,10 @@ Two methods turn events into state, each available for a subject or an EventQL q
 - **`Replay<TState, TId>`** streams the state after every event, which is useful for auditing how a value evolved over time.
 
 ```csharp
-var book = await eventStore.ReplayToCurrentState<BookState, Guid>(subject, cancellationToken);
+var book = await eventStore.ReplayToCurrentState<BookState, Guid>(
+    subject,
+    cancellationToken
+);
 ```
 
 The natural use is to **load an entity, check an invariant, and write**: replay the state, confirm the action is allowed, then store the new event guarded by a precondition.

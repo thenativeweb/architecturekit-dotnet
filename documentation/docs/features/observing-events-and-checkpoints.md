@@ -20,7 +20,11 @@ A checkpoint is the id of the last processed event, kept by the **`ICheckpointSt
 ```csharp
 public interface ICheckpointStore
 {
-    Task StoreCheckpoint(Checkpoint checkpoint, CancellationToken cancellationToken);
+    Task StoreCheckpoint(
+        Checkpoint checkpoint,
+        CancellationToken cancellationToken
+    );
+
     Task<Checkpoint> GetLastCheckpoint(CancellationToken cancellationToken);
 }
 ```

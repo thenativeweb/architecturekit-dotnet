@@ -1,6 +1,6 @@
 # Registering EventSourcingKit
 
-EventSourcingKit is configured through **Microsoft's dependency injection**. You register two things: the **EventSourcingDB client**, which holds the database connection, and **EventSourcingKit** itself, which scans your code for events and reducers and wires up the event store.
+EventSourcingKit is configured through **Microsoft's dependency injection**. You register two things: the **[EventSourcingDB client](https://www.nuget.org/packages/EventSourcingDb)**, which holds the database connection, and **EventSourcingKit** itself, which scans your code for events and reducers and wires up the event store.
 
 ## Registering the Services
 

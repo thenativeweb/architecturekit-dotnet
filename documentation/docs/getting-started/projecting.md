@@ -74,7 +74,7 @@ You can now inject **`IProjectionRepository<Book, Guid>`** anywhere in your appl
 
 !!! tip "Moving beyond in-memory"
 
-    The in-memory store is perfect for getting started, but its data is lost on restart. For durable read models backed by PostgreSQL or MongoDB, see **[Persisting Projections](/integration/persisting-projections.md)**.
+    The in-memory store is perfect for getting started, but its data is lost on restart. For durable read models backed by **[PostgreSQL](https://www.postgresql.org/)** or **[MongoDB](https://www.mongodb.com/)**, see **[Persisting Projections](/integration/persisting-projections.md)**.
 
 ## For More Information
 

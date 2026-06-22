@@ -1,6 +1,6 @@
 # Event Schemas
 
-An **event schema** is a JSON Schema that describes the structure of an event type. EventSourcingKit can **register** your schemas with EventSourcingDB and **require** that every event type has one, which lets the database reject malformed events before they enter the store.
+An **event schema** is a JSON Schema that describes the structure of an event type. EventSourcingKit can **register** your schemas with **[EventSourcingDB](https://docs.eventsourcingdb.io/)** and **require** that every event type has one, which lets the database reject malformed events before they enter the store.
 
 ## Associating a Schema with an Event
 

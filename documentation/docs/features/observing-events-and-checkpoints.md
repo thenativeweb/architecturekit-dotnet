@@ -35,7 +35,7 @@ By default, EventSourcingKit uses an **in-memory** checkpoint store, so progress
 .AddCheckpointStore<PostgresCheckpointStore>()
 ```
 
-A durable checkpoint store and a durable projection store belong together; **[Persisting Projections](/integration/persisting-projections.md)** shows both backed by PostgreSQL.
+A durable checkpoint store and a durable projection store belong together; **[Persisting Projections](/integration/persisting-projections.md)** shows both backed by **[PostgreSQL](https://www.postgresql.org/)**.
 
 ## Observer States and Retries
 

@@ -1,6 +1,6 @@
 # Command Handling with MassTransit
 
-Like MediatR, **MassTransit** sits in front of EventSourcingKit and turns commands into events. The difference is the transport: MassTransit dispatches commands as **messages over a bus**, which lets a handler run in process today and move out of process later without changing its shape.
+Like **[MediatR](https://mediatr.io/)**, **[MassTransit](https://masstransit.io/)** sits in front of EventSourcingKit and turns commands into events. The difference is the transport: MassTransit dispatches commands as **messages over a bus**, which lets a handler run in process today and move out of process later without changing its shape.
 
 !!! info "Commands, not events"
 

@@ -1,6 +1,6 @@
 # Command Handling with MediatR
 
-EventSourcingKit deals in **events**, not commands: it stores what has happened and replays it. The step before that, **turning an intent into events**, is the job of a command handler. **MediatR** is a common way to structure those handlers, and it fits EventSourcingKit naturally.
+EventSourcingKit deals in **events**, not commands: it stores what has happened and replays it. The step before that, **turning an intent into events**, is the job of a command handler. **[MediatR](https://mediatr.io/)** is a common way to structure those handlers, and it fits EventSourcingKit naturally.
 
 ## The Pattern
 

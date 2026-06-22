@@ -1,10 +1,10 @@
 # Installation
 
-EventSourcingKit is published as a single NuGet package. You add it together with **EventSourcingDb**, the client for the database it builds on, so a project needs **two** packages in total.
+EventSourcingKit is published as a single NuGet package. You add it together with **[EventSourcingDb](https://www.nuget.org/packages/EventSourcingDb)**, the client for the database it builds on, so a project needs **two** packages in total.
 
 !!! info "Prerequisites"
 
-    EventSourcingKit targets **.NET 10**, so you need the .NET 10 SDK. You also need a running EventSourcingDB instance, which you set up in **[Running EventSourcingDB](/getting-started/running-eventsourcingdb.md)**.
+    EventSourcingKit targets **.NET 10**, so you need the .NET 10 SDK. You also need a running **[EventSourcingDB](https://docs.eventsourcingdb.io/)** instance, which you set up in **[Running EventSourcingDB](/getting-started/running-eventsourcingdb.md)**.
 
 ## Adding the Packages
 

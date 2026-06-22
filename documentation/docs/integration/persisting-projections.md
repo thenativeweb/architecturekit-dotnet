@@ -37,7 +37,7 @@ Here `IProjectionRepository` is the read interface you query through; it is the 
 
 ## PostgreSQL with Entity Framework Core
 
-With EF Core, the repository works against a `DbContext` and `dbContext.Set<TProjection>()`. Register the context, then the projection, then a **durable checkpoint store** so the observer resumes where it left off:
+With **[EF Core](https://learn.microsoft.com/en-us/ef/core/)**, the repository works against a `DbContext` and `dbContext.Set<TProjection>()`. Register the context, then the projection, then a **durable checkpoint store** so the observer resumes where it left off:
 
 ```csharp
 builder.Services.AddDbContext<MyDbContext>(options =>
@@ -57,7 +57,7 @@ The checkpoint store is a small class that implements **`ICheckpointStore`** ove
 
 ## MongoDB
 
-With MongoDB, the repository works against an `IMongoCollection<TProjection>`. An **upsert** keeps the write path simple, since the observer may revisit a projection while catching up:
+With **[MongoDB](https://www.mongodb.com/)**, the repository works against an `IMongoCollection<TProjection>`. An **upsert** keeps the write path simple, since the observer may revisit a projection while catching up:
 
 ```csharp
 public async Task Update(
@@ -77,7 +77,7 @@ public async Task Update(
 }
 ```
 
-Registration mirrors the PostgreSQL case: register your `IMongoDatabase`, then call `AddProjection` with your Mongo-backed repository.
+Registration mirrors the **[PostgreSQL](https://www.postgresql.org/)** case: register your `IMongoDatabase`, then call `AddProjection` with your Mongo-backed repository.
 
 ## For More Information
 

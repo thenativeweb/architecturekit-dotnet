@@ -4,7 +4,7 @@ EventSourcingKit is transport-agnostic: it does not care whether requests arrive
 
 ## The Two Sides
 
-- The **write side** accepts a command and dispatches it to a handler, which stores events. This is where MediatR or MassTransit comes in.
+- The **write side** accepts a command and dispatches it to a handler, which stores events. This is where **[MediatR](https://mediatr.io/)** or **[MassTransit](https://masstransit.io/)** comes in.
 - The **read side** answers queries from a projection, through the read interface you registered with `AddProjection`.
 
 An API endpoint is therefore thin: it translates a request into a command or a query and returns the result.
@@ -42,7 +42,7 @@ public class BookController(
 
 ## GraphQL with HotChocolate
 
-With HotChocolate, a mutation field dispatches a command and a query field reads a projection. Here the command is sent over MassTransit's request client, which shows how the same projection feeds either transport:
+With **[HotChocolate](https://chillicream.com/docs/hotchocolate/)**, a mutation field dispatches a command and a query field reads a projection. Here the command is sent over MassTransit's request client, which shows how the same projection feeds either transport:
 
 ```csharp
 public class BookMutationType : ObjectTypeExtension<Mutation>

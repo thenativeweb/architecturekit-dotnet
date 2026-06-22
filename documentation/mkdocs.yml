@@ -57,29 +57,29 @@ validation:
     absolute_links: relative_to_docs
 
 nav:
-  - Introduction: index.md
+  - "": index.md
   - Getting Started:
       - Installation: getting-started/installation.md
       - Running EventSourcingDB: getting-started/running-eventsourcingdb.md
-      - Defining events: getting-started/defining-events.md
+      - Defining Events: getting-started/defining-events.md
       - Registering EventSourcingKit: getting-started/registering-eventsourcingkit.md
-      - Storing and reading events: getting-started/storing-and-reading-events.md
-      - Replaying into state: getting-started/replaying-into-state.md
+      - Storing and Reading Events: getting-started/storing-and-reading-events.md
+      - Replaying into State: getting-started/replaying-into-state.md
       - Projecting: getting-started/projecting.md
   - Features:
-      - Event types and discovery: features/event-types-and-discovery.md
-      - Storing events and preconditions: features/storing-events-and-preconditions.md
-      - State and reducers: features/state-and-reducers.md
-      - Projections and projectors: features/projections-and-projectors.md
-      - Observing events and checkpoints: features/observing-events-and-checkpoints.md
-      - Event schemas: features/event-schemas.md
-      - Event verification: features/event-verification.md
-      - Publishing events: features/publishing-events.md
+      - Event Types and Discovery: features/event-types-and-discovery.md
+      - Storing Events and Preconditions: features/storing-events-and-preconditions.md
+      - State and Reducers: features/state-and-reducers.md
+      - Projections and Projectors: features/projections-and-projectors.md
+      - Observing Events and Checkpoints: features/observing-events-and-checkpoints.md
+      - Event Schemas: features/event-schemas.md
+      - Event Verification: features/event-verification.md
+      - Publishing Events: features/publishing-events.md
   - Configuration: configuration.md
   - Integration:
-      - Command handling with MediatR: integration/command-handling-with-mediatr.md
-      - Publishing events with MassTransit: integration/publishing-events-with-masstransit.md
-      - Persisting projections: integration/persisting-projections.md
+      - Command Handling with MediatR: integration/command-handling-with-mediatr.md
+      - Publishing Events with MassTransit: integration/publishing-events-with-masstransit.md
+      - Persisting Projections: integration/persisting-projections.md
       - Exposing an API: integration/exposing-an-api.md
   - Privacy Policy: https://www.thenativeweb.io/company/privacy-policy
   - Legal Notice: https://www.thenativeweb.io/company/legal-notice

@@ -17,5 +17,5 @@ EventSourcingKit lets you store, replay, and project events with minimal ceremon
 ## Explore
 
 - **[Features](features/event-types-and-discovery.md)** – the library's capabilities in depth.
-- **[Configuration](configuration.md)** – the available options.
+- **[Configuration](configuration/options.md)** – the available options and how to connect.
 - **[Integration](integration/command-handling-with-mediatr.md)** – wiring into MediatR, MassTransit, projection stores, and APIs.

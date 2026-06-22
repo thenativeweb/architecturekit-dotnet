@@ -75,7 +75,9 @@ nav:
       - Event Schemas: features/event-schemas.md
       - Event Verification: features/event-verification.md
       - Publishing Events: features/publishing-events.md
-  - Configuration: configuration.md
+  - Configuration:
+      - Options: configuration/options.md
+      - Connecting to EventSourcingDB: configuration/connecting-to-eventsourcingdb.md
   - Integration:
       - Command Handling with MediatR: integration/command-handling-with-mediatr.md
       - Publishing Events with MassTransit: integration/publishing-events-with-masstransit.md

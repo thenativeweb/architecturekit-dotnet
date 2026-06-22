@@ -30,6 +30,7 @@ Rules for English prose in the documentation under `documentation/`. These build
 - Aim for roughly 20 percent of the text in bold.
 - Write links in bold: `**[text](url)**`.
 - For internal links, use absolute paths without the domain and keep the `.md` extension, for example `/getting-started/installing-eventsourcingkit.md`. Place them organically in the text, not bundled at the end.
+- When the documentation names an external product or library (for example the EventSourcingDB client SDK on NuGet, MediatR, or MassTransit), link its first mention on each page to its official page.
 - For an inserted clause, use a spaced en-dash (U+2013), not an em-dash (U+2014). Do not over-apply this: the plain ASCII hyphen (U+002D) stays in compound words, kebab-case identifiers, CLI flags, YAML sequences, and YAML's `---` document separator; never replace those with en-dashes.
 - Avoid generic closing headings such as "Summary", "Conclusion", "Where to Go From Here", or "Final Thoughts"; use a content-specific heading instead.
 - Include a code example only when it adds value; do not add code that carries no weight.

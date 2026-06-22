@@ -1,6 +1,6 @@
 # Event Types and Discovery
 
-Every event in EventSourcingKit has two identities: the **C# type** you work with in code, and the **event type name** stored in EventSourcingDB. Discovery is the mechanism that connects the two, so you can store and read strongly typed events without registering each one by hand.
+Every event in EventSourcingKit has two identities: the **C# type** you work with in code, and the **event type name** stored in **[EventSourcingDB](https://docs.eventsourcingdb.io/)**. Discovery is the mechanism that connects the two, so you can store and read strongly typed events without registering each one by hand.
 
 ## Marking a Type as an Event
 

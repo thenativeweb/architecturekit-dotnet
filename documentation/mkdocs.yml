@@ -80,7 +80,7 @@ nav:
       - Connecting to EventSourcingDB: configuration/connecting-to-eventsourcingdb.md
   - Integration:
       - Command Handling with MediatR: integration/command-handling-with-mediatr.md
-      - Publishing Events with MassTransit: integration/publishing-events-with-masstransit.md
+      - Command Handling with MassTransit: integration/command-handling-with-masstransit.md
       - Persisting Projections: integration/persisting-projections.md
       - Exposing an API: integration/exposing-an-api.md
   - Privacy Policy: https://www.thenativeweb.io/company/privacy-policy

@@ -62,7 +62,12 @@ builder.Services.AddEventSourcingKit(
         builder.Configuration,
         [typeof(BookRegistered).Assembly]
     )
-    .AddProjection<Book, Guid, InMemoryProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>();
+    .AddProjection<
+        Book,
+        Guid,
+        InMemoryProjectionRepository<Book, Guid>,
+        IProjectionRepository<Book, Guid>
+    >();
 ```
 
 You can now inject **`IProjectionRepository<Book, Guid>`** anywhere in your application to query the projection through `GetById`, `GetAll`, and more.

@@ -1,0 +1,19 @@
+/*
+ * Brand the documentation with the .NET accent color (#512BD4) instead of the
+ * mkdocs-material default. We override the theme variables directly rather than
+ * picking a built-in palette name, because none of them match the .NET violet
+ * exactly.
+ *
+ * On the dark "slate" scheme the pure brand violet is too low-contrast for body
+ * text, so links use a lightened variant while interactive accents (hover,
+ * active navigation) keep the fuller, more saturated tone.
+ */
+
+:root {
+  --md-accent-fg-color: #8b6dff;
+  --md-accent-fg-color--transparent: #512bd41a;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-typeset-a-color: #9d7bff;
+}

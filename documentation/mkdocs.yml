@@ -11,7 +11,6 @@ theme:
   palette:
     scheme: slate
     primary: black
-    accent: cyan
 
   features:
     - content.code.annotate
@@ -45,6 +44,9 @@ markdown_extensions:
 
 plugins:
   - search
+
+extra_css:
+  - stylesheets/extra.css
 
 extra:
   generator: false

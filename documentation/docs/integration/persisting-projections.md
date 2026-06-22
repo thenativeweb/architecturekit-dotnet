@@ -8,7 +8,8 @@ EventSourcingKit's projector writes through **`IProjectionDataStore`**. Your rep
 
 ```csharp
 public class ProjectionRepository<TProjection, TId>(MyDbContext dbContext)
-    : IProjectionDataStore<TProjection, TId>, IProjectionRepository<TProjection, TId>
+    : IProjectionDataStore<TProjection, TId>,
+        IProjectionRepository<TProjection, TId>
     where TProjection : Projection<TId>, new()
 {
     public async Task<TProjection?> GetByIdIfExisting(
@@ -18,7 +19,10 @@ public class ProjectionRepository<TProjection, TId>(MyDbContext dbContext)
         await dbContext.Set<TProjection>().AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id!.Equals(id), cancellationToken);
 
-    public async Task Create(TProjection projection, CancellationToken cancellationToken)
+    public async Task Create(
+        TProjection projection,
+        CancellationToken cancellationToken
+    )
     {
         dbContext.Set<TProjection>().Add(projection);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -41,7 +45,12 @@ builder.Services.AddDbContext<MyDbContext>(options =>
 
 builder.Services.AddEventSourcingKit(builder.Configuration, [assembly])
     .AddCheckpointStore<PostgresCheckpointStore>()
-    .AddProjection<Book, Guid, ProjectionRepository<Book, Guid>, IProjectionRepository<Book, Guid>>();
+    .AddProjection<
+        Book,
+        Guid,
+        ProjectionRepository<Book, Guid>,
+        IProjectionRepository<Book, Guid>
+    >();
 ```
 
 The checkpoint store is a small class that implements **`ICheckpointStore`** over the same database, so projecting progress and read models stay consistent across restarts.
@@ -51,12 +60,20 @@ The checkpoint store is a small class that implements **`ICheckpointStore`** ove
 With MongoDB, the repository works against an `IMongoCollection<TProjection>`. An **upsert** keeps the write path simple, since the observer may revisit a projection while catching up:
 
 ```csharp
-public async Task Update(TProjection projection, CancellationToken cancellationToken)
+public async Task Update(
+    TProjection projection,
+    CancellationToken cancellationToken
+)
 {
     var filter = Builders<TProjection>.Filter.Eq(p => p.Id, projection.Id);
     var options = new FindOneAndReplaceOptions<TProjection> { IsUpsert = true };
 
-    await _collection.FindOneAndReplaceAsync(filter, projection, options, cancellationToken);
+    await _collection.FindOneAndReplaceAsync(
+        filter,
+        projection,
+        options,
+        cancellationToken
+    );
 }
 ```
 

@@ -29,7 +29,10 @@ public class BookController(
         mediator.Send(command, cancellationToken);
 
     [HttpGet("{id}")]
-    public async Task<BookResponse> GetBook(Guid id, CancellationToken cancellationToken)
+    public async Task<BookResponse> GetBook(
+        Guid id,
+        CancellationToken cancellationToken
+    )
     {
         var book = await books.GetById(id, cancellationToken);
         return book.ToResponse();
@@ -44,22 +47,26 @@ With HotChocolate, a mutation field dispatches a command and a query field reads
 ```csharp
 public class BookMutationType : ObjectTypeExtension<Mutation>
 {
-    protected override void Configure(IObjectTypeDescriptor<Mutation> descriptor) =>
+    protected override void Configure(
+        IObjectTypeDescriptor<Mutation> descriptor
+    ) =>
         descriptor
             .Field("registerBook")
             .Argument("input", a => a.Type<RegisterBookCommandType>())
-            .Resolve<Guid>(async context =>
-            {
-                var command = context.ArgumentValue<RegisterBookCommand>("input");
-                var client = context.Service<IRequestClient<RegisterBookCommand>>();
+            .Resolve<Guid>(RegisterBook);
 
-                var response = await client.GetResponse<RegisterBookCommandResult>(
-                    command,
-                    context.RequestAborted
-                );
+    private static async Task<Guid> RegisterBook(IResolverContext context)
+    {
+        var command = context.ArgumentValue<RegisterBookCommand>("input");
+        var client = context.Service<IRequestClient<RegisterBookCommand>>();
 
-                return response.Message.BookId;
-            });
+        var response = await client.GetResponse<RegisterBookCommandResult>(
+            command,
+            context.RequestAborted
+        );
+
+        return response.Message.BookId;
+    }
 }
 ```
 
@@ -69,7 +76,9 @@ A query field, on the query type, is even simpler, resolving straight from the p
 descriptor
     .Field("books")
     .Resolve<IEnumerable<Book>>(context =>
-        context.Service<IProjectionRepository<Book, Guid>>().GetAll(context.RequestAborted)
+        context
+            .Service<IProjectionRepository<Book, Guid>>()
+            .GetAll(context.RequestAborted)
     );
 ```
 

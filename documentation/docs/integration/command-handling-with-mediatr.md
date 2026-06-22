@@ -40,7 +40,10 @@ public class RegisterBookCommandHandler(IEventStore eventStore)
 When a command depends on what has already happened, **load the state first**. Replay the subject, check the invariant, then store the new event guarded by a precondition. This is the **load, decide, store** cycle:
 
 ```csharp
-var book = await eventStore.ReplayToCurrentState<BookState, Guid>(subject, cancellationToken);
+var book = await eventStore.ReplayToCurrentState<BookState, Guid>(
+    subject,
+    cancellationToken
+);
 
 if (book.IsCheckedOut)
 {

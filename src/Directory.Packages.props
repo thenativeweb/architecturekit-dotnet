@@ -8,7 +8,7 @@
         <PackageVersion Include="HotChocolate.AspNetCore" Version="15.1.11"/>
         <PackageVersion Include="HotChocolate.AspNetCore.CommandLine" Version="15.1.11"/>
         <PackageVersion Include="MassTransit" Version="8.5.7"/>
-        <PackageVersion Include="MediatR" Version="13.1.0"/>
+        <PackageVersion Include="MediatR" Version="14.1.0"/>
         <PackageVersion Include="Microsoft.AspNetCore.Http" Version="2.3.0"/>
         <PackageVersion Include="Microsoft.AspNetCore.Http.Abstractions" Version="10.0.1"/>
         <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.1"/>

@@ -31,8 +31,11 @@
 
     <ItemGroup>
         <PackageReference Include="EventSourcingDb"/>
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions"/>
+        <PackageReference Include="Microsoft.Extensions.Logging" />
         <PackageReference Include="NSec.Cryptography"/>
+        <PackageReference Include="Testcontainers" />
     </ItemGroup>
 
     <ItemGroup>

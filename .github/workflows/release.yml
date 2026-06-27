@@ -21,13 +21,13 @@ jobs:
         with:
           fetch-depth: "0"
       - name: Use .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v5.3.0
         with:
           dotnet-version: |
             9.0.x
             10.0.x
       - name: Use Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v6.2.0
         with:
           python-version: 3.14
       - name: Install mkdocs-material with imaging support
@@ -40,7 +40,7 @@ jobs:
         run: make build-documentation
       - name: Get next version
         id: get_next_version
-        uses: thenativeweb/get-next-version@2.7.1
+        uses: thenativeweb/get-next-version@2.7.2
       - name: Create new version
         if: ${{ steps.get_next_version.outputs.hasNextVersion == 'true' }}
         run: |

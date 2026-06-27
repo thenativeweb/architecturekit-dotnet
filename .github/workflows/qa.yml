@@ -20,11 +20,11 @@ jobs:
       - name: Clone repository
         uses: actions/checkout@v6.0.3
       - name: Use .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v5.3.0
         with:
           dotnet-version: ${{ matrix.dotnet-version }}
       - name: Use Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v6.2.0
         with:
           python-version: 3.14
       - name: Install mkdocs-material with imaging support

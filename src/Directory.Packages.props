@@ -3,10 +3,10 @@
         <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     </PropertyGroup>
     <ItemGroup>
-        <PackageVersion Include="EventSourcingDb" Version="1.7.2"/>
+        <PackageVersion Include="EventSourcingDb" Version="1.7.3"/>
         <PackageVersion Include="FluentAssertions" Version="8.10.0"/>
-        <PackageVersion Include="HotChocolate.AspNetCore" Version="16.2.2"/>
-        <PackageVersion Include="HotChocolate.AspNetCore.CommandLine" Version="16.2.2"/>
+        <PackageVersion Include="HotChocolate.AspNetCore" Version="16.3.0"/>
+        <PackageVersion Include="HotChocolate.AspNetCore.CommandLine" Version="16.3.0"/>
         <PackageVersion Include="MassTransit" Version="8.5.10"/>
         <PackageVersion Include="MediatR" Version="14.1.0"/>
         <PackageVersion Include="Microsoft.AspNetCore.Http" Version="2.3.0"/>
@@ -26,13 +26,13 @@
         <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.1"/>
         <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.1"/>
         <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.1"/>
-        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.6.0"/>
+        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.7.0"/>
         <PackageVersion Include="MongoDB.Driver" Version="3.9.0"/>
         <PackageVersion Include="Moq" Version="4.20.72"/>
         <PackageVersion Include="NSec.Cryptography" Version="26.4.0"/>
         <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.2"/>
         <PackageVersion Include="NsDepCop" Version="3.0.0"/>
-        <PackageVersion Include="StrawberryShake.Server" Version="16.2.2"/>
+        <PackageVersion Include="StrawberryShake.Server" Version="16.3.0"/>
         <PackageVersion Include="System.Linq.Async" Version="7.0.1"/>
         <PackageVersion Include="Testcontainers" Version="4.12.0"/>
         <PackageVersion Include="Xunit.Microsoft.DependencyInjection" Version="10.0.4"/>

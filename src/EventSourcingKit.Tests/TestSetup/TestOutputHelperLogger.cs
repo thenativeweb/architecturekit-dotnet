@@ -7,7 +7,7 @@ public class TestOutputLogger<T>(
     ITestOutputHelper testOutputHelper
 ) : ILogger<T>
 {
-    public IDisposable BeginScope<TState>(TState state) => null!;
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
     public bool IsEnabled(LogLevel logLevel) => true;
 
@@ -16,7 +16,7 @@ public class TestOutputLogger<T>(
         EventId eventId,
         TState state,
         Exception? exception,
-        Func<TState, Exception, string> formatter
+        Func<TState, Exception?, string> formatter
     )
     {
         testOutputHelper.WriteLine($"{logLevel}: {formatter(state, exception)}");

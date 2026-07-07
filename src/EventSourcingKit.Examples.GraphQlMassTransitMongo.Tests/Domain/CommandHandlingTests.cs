@@ -16,7 +16,7 @@ public class CommandHandlingTests(
     [Fact]
     public async Task RegisterBookCommandHandling()
     {
-        var harness = await _fixture.StartTestHarness(testOutputHelper);
+        var harness = await _fixture.StartTestHarness(_testOutputHelper);
 
         var client = harness.Provider.GetRequiredService<IRequestClient<RegisterBookCommand>>();
         var command = new RegisterBookCommand(

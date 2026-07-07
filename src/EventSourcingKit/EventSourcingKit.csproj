@@ -6,7 +6,7 @@
         <Nullable>enable</Nullable>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
         <EnableNETAnalyzers>true</EnableNETAnalyzers>
-        <WarningsAsErrors>CA2007</WarningsAsErrors>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
         <AssemblyName>EventSourcingKit</AssemblyName>
     </PropertyGroup>
 

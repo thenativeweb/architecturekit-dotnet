@@ -15,7 +15,7 @@ public class CommandHandlingTests(
     [Fact]
     public async Task RegisterBookCommandHandling()
     {
-        var mediator = fixture.Get<IMediator>(testOutputHelper);
+        var mediator = _fixture.Get<IMediator>(_testOutputHelper);
         var command = new RegisterBookCommand(
             "Test Book",
             "Test Author"

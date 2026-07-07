@@ -18,10 +18,10 @@ public class PersistenceTests(
     [Fact]
     public async Task BookPersistence()
     {
-        var dbContext = fixture.Get<PostgreSqlDbContext>(testOutputHelper);
+        var dbContext = _fixture.Get<PostgreSqlDbContext>(_testOutputHelper);
         await dbContext.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
 
-        var projectionDataStore = fixture.Get<IProjectionDataStore<Book, Guid>>(testOutputHelper);
+        var projectionDataStore = _fixture.Get<IProjectionDataStore<Book, Guid>>(_testOutputHelper);
 
         var bookRegisteredEvent = new BookRegisteredEventV1(
             Guid.NewGuid(),
@@ -42,7 +42,7 @@ public class PersistenceTests(
 
         await projectionDataStore.Create(book, TestContext.Current.CancellationToken);
 
-        var projectionRepository = fixture.Get<IProjectionRepository<Book, Guid>>(testOutputHelper);
+        var projectionRepository = _fixture.Get<IProjectionRepository<Book, Guid>>(_testOutputHelper);
 
         var retrievedBook = await projectionRepository.GetById(book.Id, TestContext.Current.CancellationToken);
 

@@ -23,7 +23,7 @@ public class BookJourney(
     [Fact, TestSequence(1)]
     public async Task NoBooksAvailableInitially()
     {
-        var response = await fixture.Client.GetAsync(
+        var response = await _fixture.Client.GetAsync(
             "/books",
             TestContext.Current.CancellationToken
         );
@@ -48,7 +48,7 @@ public class BookJourney(
             MediaTypeNames.Application.Json
         );
 
-        var response = await fixture.Client.PostAsync(
+        var response = await _fixture.Client.PostAsync(
             "/books/register",
             request,
             TestContext.Current.CancellationToken
@@ -64,9 +64,9 @@ public class BookJourney(
     [Fact, TestSequence(3)]
     public async Task RegisteredBookIsAvailableForCheckOut()
     {
-        await fixture.WaitForProjections();
+        await _fixture.WaitForProjections();
 
-        var getBooksResponse = await fixture.Client.GetAsync(
+        var getBooksResponse = await _fixture.Client.GetAsync(
             "/books",
             TestContext.Current.CancellationToken
         );
@@ -91,7 +91,7 @@ public class BookJourney(
             MediaTypeNames.Application.Json
         );
 
-        var checkOutBookResponse = await fixture.Client.PostAsync(
+        var checkOutBookResponse = await _fixture.Client.PostAsync(
             "/books/checkout",
             request,
             TestContext.Current.CancellationToken
@@ -103,9 +103,9 @@ public class BookJourney(
     [Fact, TestSequence(4)]
     public async Task StatusIsCheckedOut()
     {
-        await fixture.WaitForProjections();
+        await _fixture.WaitForProjections();
 
-        var response = await fixture.Client.GetAsync(
+        var response = await _fixture.Client.GetAsync(
             "/books",
             TestContext.Current.CancellationToken
         );

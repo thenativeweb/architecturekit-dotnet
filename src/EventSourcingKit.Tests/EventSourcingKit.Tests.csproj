@@ -7,7 +7,7 @@
         <IsPackable>false</IsPackable>
         <UseAppHost>true</UseAppHost>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-        <WarningsAsErrors>NSDEPCOP01</WarningsAsErrors>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
         <AssemblyName>EventSourcingKit.Tests</AssemblyName>
     </PropertyGroup>
 

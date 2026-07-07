@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 namespace EventSourcingKit.Examples.RestMediatrPostgres.Api;
 
 public static class ServiceCollectionExtensions

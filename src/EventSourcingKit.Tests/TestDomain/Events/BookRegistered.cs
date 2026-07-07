@@ -1,3 +1,4 @@
+using System;
 namespace EventSourcingKit.Tests.TestDomain.Events;
 
 [EventType("net.eventsourcingkit.tests.book-registered.v1")]

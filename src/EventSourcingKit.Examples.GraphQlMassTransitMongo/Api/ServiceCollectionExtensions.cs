@@ -1,4 +1,6 @@
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Api.Books;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace EventSourcingKit.Examples.GraphQlMassTransitMongo.Api;
 

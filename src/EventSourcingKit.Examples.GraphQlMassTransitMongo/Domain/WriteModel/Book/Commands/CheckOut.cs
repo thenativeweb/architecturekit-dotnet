@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Events;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.State;
 using EventSourcingKit.Store;

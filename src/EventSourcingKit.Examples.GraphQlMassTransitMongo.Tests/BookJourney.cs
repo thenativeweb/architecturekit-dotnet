@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Tests.TestSetup;
 using EventSourcingKit.Utils;
 using FluentAssertions;

@@ -1,4 +1,5 @@
 using HotChocolate.Execution.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace EventSourcingKit.Examples.GraphQlMassTransitMongo.Api.Books;
 

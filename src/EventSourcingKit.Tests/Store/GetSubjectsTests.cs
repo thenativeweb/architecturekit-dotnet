@@ -1,3 +1,6 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
 using EventSourcingKit.Store;
 using EventSourcingKit.Tests.TestDomain.Events;
 using EventSourcingKit.Tests.TestSetup;

@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
 using EventSourcingKit.Examples.RestMediatrPostgres.Infrastructure;

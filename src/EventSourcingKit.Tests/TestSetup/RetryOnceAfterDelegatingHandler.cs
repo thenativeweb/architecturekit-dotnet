@@ -1,3 +1,7 @@
+using System;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 namespace EventSourcingKit.Tests.TestSetup;
 
 public class RetryOnceAfterDelegatingHandler(int delayInMs) : DelegatingHandler

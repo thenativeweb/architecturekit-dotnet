@@ -1,3 +1,4 @@
+using System;
 namespace EventSourcingKit.Observing;
 
 public abstract record ObserverState

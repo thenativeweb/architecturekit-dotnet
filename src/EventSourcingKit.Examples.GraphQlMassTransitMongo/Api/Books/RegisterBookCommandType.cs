@@ -1,4 +1,5 @@
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Commands;
+using HotChocolate.Types;
 
 namespace EventSourcingKit.Examples.GraphQlMassTransitMongo.Api.Books;
 

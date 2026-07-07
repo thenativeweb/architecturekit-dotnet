@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 namespace EventSourcingKit.Examples.GraphQlMassTransitMongo.Api.Books;
 
 public static class ServiceCollectionExtensions

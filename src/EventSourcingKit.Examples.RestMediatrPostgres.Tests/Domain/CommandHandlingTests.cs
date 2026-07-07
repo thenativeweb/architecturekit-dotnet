@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Commands;
 using EventSourcingKit.Examples.RestMediatrPostgres.Tests.TestSetup;
 using FluentAssertions;

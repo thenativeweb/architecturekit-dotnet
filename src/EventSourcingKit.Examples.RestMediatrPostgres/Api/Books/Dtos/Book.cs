@@ -1,3 +1,4 @@
+using System;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain;
 
 namespace EventSourcingKit.Examples.RestMediatrPostgres.Api.Books.Dtos;

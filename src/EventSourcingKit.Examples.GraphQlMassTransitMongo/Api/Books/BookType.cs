@@ -1,4 +1,6 @@
+using System;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections.Catalog;
+using HotChocolate.Types;
 
 namespace EventSourcingKit.Examples.GraphQlMassTransitMongo.Api.Books;
 

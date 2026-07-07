@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections.Catalog;
 
 namespace EventSourcingKit.Examples.GraphQlMassTransitMongo.Infrastructure;

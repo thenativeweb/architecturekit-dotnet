@@ -1,3 +1,4 @@
+using System;
 namespace EventSourcingKit;
 
 public sealed record Event<T> : EventMetadata where T : class, IEventData

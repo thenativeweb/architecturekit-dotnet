@@ -1,5 +1,10 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using EventSourcingKit.Examples.RestMediatrPostgres.Api.Books;
 using EventSourcingKit.Examples.RestMediatrPostgres.Api.Books.Dtos;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;

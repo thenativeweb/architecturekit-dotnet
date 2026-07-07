@@ -1,3 +1,4 @@
+using System;
 using EventSourcingKit.Projecting;
 using EventSourcingKit.Tests.TestDomain.Events;
 

@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using EventSourcingKit.Store;
 using EventSourcingKit.Tests.TestDomain;
 using EventSourcingKit.Tests.TestDomain.Events;

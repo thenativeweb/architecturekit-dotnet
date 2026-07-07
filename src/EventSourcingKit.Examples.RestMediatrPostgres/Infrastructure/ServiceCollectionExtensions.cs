@@ -1,5 +1,8 @@
+using System;
 using EventSourcingKit.Utils.TestContainers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace EventSourcingKit.Examples.RestMediatrPostgres.Infrastructure;

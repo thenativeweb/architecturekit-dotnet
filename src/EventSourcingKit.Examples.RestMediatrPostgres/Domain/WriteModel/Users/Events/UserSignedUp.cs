@@ -1,3 +1,4 @@
+using System;
 namespace EventSourcingKit.Examples.RestMediatrPostgres.Domain.WriteModel.Users.Events;
 
 [EventType("net.eventsourcingkit.tests.user-signed-up.v1")]

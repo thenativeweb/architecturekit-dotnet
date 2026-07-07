@@ -1,3 +1,6 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Events;
 using EventSourcingKit.Store;
 using MediatR;

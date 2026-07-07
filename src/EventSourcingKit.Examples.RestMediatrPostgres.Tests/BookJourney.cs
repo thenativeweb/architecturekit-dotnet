@@ -1,7 +1,12 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Net.Mime;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using EventSourcingKit.Examples.RestMediatrPostgres.Api.Books.Dtos;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain.ReadModel.Projections.Catalog;
@@ -23,7 +28,7 @@ public class BookJourney(
     [Fact, TestSequence(1)]
     public async Task NoBooksAvailableInitially()
     {
-        var response = await fixture.Client.GetAsync(
+        var response = await _fixture.Client.GetAsync(
             "/books",
             TestContext.Current.CancellationToken
         );
@@ -48,7 +53,7 @@ public class BookJourney(
             MediaTypeNames.Application.Json
         );
 
-        var response = await fixture.Client.PostAsync(
+        var response = await _fixture.Client.PostAsync(
             "/books/register",
             request,
             TestContext.Current.CancellationToken
@@ -64,9 +69,9 @@ public class BookJourney(
     [Fact, TestSequence(3)]
     public async Task RegisteredBookIsAvailableForCheckOut()
     {
-        await fixture.WaitForProjections();
+        await _fixture.WaitForProjections();
 
-        var getBooksResponse = await fixture.Client.GetAsync(
+        var getBooksResponse = await _fixture.Client.GetAsync(
             "/books",
             TestContext.Current.CancellationToken
         );
@@ -91,7 +96,7 @@ public class BookJourney(
             MediaTypeNames.Application.Json
         );
 
-        var checkOutBookResponse = await fixture.Client.PostAsync(
+        var checkOutBookResponse = await _fixture.Client.PostAsync(
             "/books/checkout",
             request,
             TestContext.Current.CancellationToken
@@ -103,9 +108,9 @@ public class BookJourney(
     [Fact, TestSequence(4)]
     public async Task StatusIsCheckedOut()
     {
-        await fixture.WaitForProjections();
+        await _fixture.WaitForProjections();
 
-        var response = await fixture.Client.GetAsync(
+        var response = await _fixture.Client.GetAsync(
             "/books",
             TestContext.Current.CancellationToken
         );

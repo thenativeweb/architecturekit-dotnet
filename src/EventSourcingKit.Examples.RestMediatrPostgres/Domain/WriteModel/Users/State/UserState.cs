@@ -1,3 +1,4 @@
+using System;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain.WriteModel.Users.Events;
 using EventSourcingKit.Replaying;
 

@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 namespace EventSourcingKit.Defaults;
 
 public interface IProjectionRepository<T, TId>

@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using EventSourcingKit.Observing;
 using EventSourcingKit.Store;
 using EventSourcingKit.Tests.TestDomain.Events;

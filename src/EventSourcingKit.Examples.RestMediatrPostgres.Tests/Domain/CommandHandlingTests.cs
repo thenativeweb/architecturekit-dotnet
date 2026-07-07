@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain.WriteModel.Books.Commands;
 using EventSourcingKit.Examples.RestMediatrPostgres.Tests.TestSetup;
 using FluentAssertions;
@@ -15,7 +16,7 @@ public class CommandHandlingTests(
     [Fact]
     public async Task RegisterBookCommandHandling()
     {
-        var mediator = fixture.Get<IMediator>(testOutputHelper);
+        var mediator = _fixture.Get<IMediator>(_testOutputHelper);
         var command = new RegisterBookCommand(
             "Test Book",
             "Test Author"

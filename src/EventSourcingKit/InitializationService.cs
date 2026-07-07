@@ -1,3 +1,6 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using EventSourcingKit.Observing;
 using EventSourcingKit.Store;
 using Microsoft.Extensions.DependencyInjection;

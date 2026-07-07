@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 namespace EventSourcingKit.Examples.RestMediatrPostgres.Infrastructure;
 
 public interface IProjectionRepository<TProjection, TId>

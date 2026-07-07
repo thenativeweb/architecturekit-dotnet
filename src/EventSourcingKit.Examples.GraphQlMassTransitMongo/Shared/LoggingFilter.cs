@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Threading.Tasks;
 using MassTransit;
+using Microsoft.Extensions.Logging;
 
 namespace EventSourcingKit.Examples.GraphQlMassTransitMongo.Shared;
 

@@ -1,3 +1,5 @@
+using System.Threading;
+using System.Threading.Tasks;
 namespace EventSourcingKit.Projecting;
 
 public interface IReducer<TProjection, TId, TEvent> where TProjection : IUnique<TId> where TEvent : class, IEventData;

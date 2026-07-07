@@ -1,3 +1,4 @@
+using System;
 namespace EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.WriteModel.User.Events;
 
 [EventType("net.eventsourcingkit.tests.user-signed-up.v1")]

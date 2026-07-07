@@ -1,3 +1,4 @@
+using System;
 using EventSourcingKit.Replaying;
 using EventSourcingKit.Tests.TestDomain.Events;
 

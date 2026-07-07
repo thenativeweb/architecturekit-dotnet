@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using EventSourcingDb.DependencyInjection;
 using EventSourcingKit.Defaults;
 using EventSourcingKit.Examples.RestMediatrPostgres.Domain;

@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Projections.Catalog;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Events;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Infrastructure;
@@ -18,7 +20,7 @@ public class PersistenceTests(
     [Fact]
     public async Task BookPersistence()
     {
-        var projectionDataStore = fixture.Get<IProjectionDataStore<Book, Guid>>(testOutputHelper);
+        var projectionDataStore = _fixture.Get<IProjectionDataStore<Book, Guid>>(_testOutputHelper);
 
         var bookRegisteredEvent = new BookRegisteredEventV1(
             Guid.NewGuid(),
@@ -39,7 +41,7 @@ public class PersistenceTests(
 
         await projectionDataStore.Update(book, TestContext.Current.CancellationToken);
 
-        var projectionRepository = fixture.Get<IProjectionRepository<Book, Guid>>(testOutputHelper);
+        var projectionRepository = _fixture.Get<IProjectionRepository<Book, Guid>>(_testOutputHelper);
 
         var retrievedBook = await projectionRepository.GetById(book.Id, TestContext.Current.CancellationToken);
 

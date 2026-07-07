@@ -1,4 +1,8 @@
+using System;
+using System.Threading;
 using EventSourcingKit.Utils.TestContainers;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Serializers;

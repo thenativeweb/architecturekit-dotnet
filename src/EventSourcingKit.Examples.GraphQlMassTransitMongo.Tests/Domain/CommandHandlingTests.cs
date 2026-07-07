@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.WriteModel.Book.Commands;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Tests.TestSetup;
 using FluentAssertions;
@@ -16,7 +17,7 @@ public class CommandHandlingTests(
     [Fact]
     public async Task RegisterBookCommandHandling()
     {
-        var harness = await _fixture.StartTestHarness(testOutputHelper);
+        var harness = await _fixture.StartTestHarness(_testOutputHelper);
 
         var client = harness.Provider.GetRequiredService<IRequestClient<RegisterBookCommand>>();
         var command = new RegisterBookCommand(

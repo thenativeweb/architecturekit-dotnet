@@ -1,3 +1,4 @@
+using System;
 using EventSourcingDb.DependencyInjection;
 using EventSourcingKit;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Api;
@@ -6,6 +7,9 @@ using EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.ReadModel.Project
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Infrastructure;
 using EventSourcingKit.Projecting;
 using EventSourcingKit.Utils.TestContainers;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -1,3 +1,4 @@
+using System;
 namespace EventSourcingKit.Utils;
 
 public class EventBuilder

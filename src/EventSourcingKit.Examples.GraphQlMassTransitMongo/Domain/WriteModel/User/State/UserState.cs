@@ -1,3 +1,4 @@
+using System;
 using EventSourcingKit.Examples.GraphQlMassTransitMongo.Domain.WriteModel.User.Events;
 using EventSourcingKit.Replaying;
 

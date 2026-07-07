@@ -1,3 +1,4 @@
+using System;
 using EventSourcingDb.DependencyInjection;
 using EventSourcingKit;
 using EventSourcingKit.Examples.RestMediatrPostgres.Api;
@@ -7,6 +8,9 @@ using EventSourcingKit.Examples.RestMediatrPostgres.Infrastructure;
 using EventSourcingKit.Observing;
 using EventSourcingKit.Projecting;
 using EventSourcingKit.Utils.TestContainers;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
 

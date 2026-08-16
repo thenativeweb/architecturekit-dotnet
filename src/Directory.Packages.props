@@ -5,8 +5,8 @@
     <ItemGroup>
         <PackageVersion Include="EventSourcingDb" Version="1.7.4"/>
         <PackageVersion Include="FluentAssertions" Version="8.10.0"/>
-        <PackageVersion Include="HotChocolate.AspNetCore" Version="16.5.1"/>
-        <PackageVersion Include="HotChocolate.AspNetCore.CommandLine" Version="16.5.1"/>
+        <PackageVersion Include="HotChocolate.AspNetCore" Version="16.6.0"/>
+        <PackageVersion Include="HotChocolate.AspNetCore.CommandLine" Version="16.6.0"/>
         <PackageVersion Include="MassTransit" Version="8.5.10"/>
         <PackageVersion Include="MediatR" Version="14.2.0"/>
         <PackageVersion Include="Microsoft.AspNetCore.Http" Version="2.3.0"/>
@@ -32,7 +32,7 @@
         <PackageVersion Include="NSec.Cryptography" Version="26.4.0"/>
         <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3"/>
         <PackageVersion Include="NsDepCop" Version="3.1.0"/>
-        <PackageVersion Include="StrawberryShake.Server" Version="16.5.1"/>
+        <PackageVersion Include="StrawberryShake.Server" Version="16.6.0"/>
         <PackageVersion Include="System.Linq.Async" Version="7.0.1"/>
         <PackageVersion Include="Testcontainers" Version="4.13.0"/>
         <PackageVersion Include="Xunit.Microsoft.DependencyInjection" Version="10.0.5"/>

@@ -19,78 +19,73 @@ using Xunit.Microsoft.DependencyInjection.Abstracts;
 
 namespace EventSourcingKit.Examples.RestMediatrPostgres.Tests;
 
-[TestCaseOrderer(typeof(SequenceOrderer))]
 public class BookJourney(
     ITestOutputHelper testOutputHelper,
     ApiFixture fixture
 ) : TestBed<ApiFixture>(testOutputHelper, fixture)
 {
-    [Fact, TestSequence(1)]
-    public async Task NoBooksAvailableInitially()
+    [Fact]
+    public async Task RegisteringABookMakesItAvailableAndCheckingItOutChangesItsStatus()
     {
-        var response = await _fixture.Client.GetAsync(
+        var catalogResponse = await _fixture.Client.GetAsync(
             "/books",
             TestContext.Current.CancellationToken
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        catalogResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var books = await response.GetContent<IReadOnlyCollection<Book>>(TestContext.Current.CancellationToken);
+        var catalog = await catalogResponse.GetContent<IReadOnlyCollection<Book>>(
+            TestContext.Current.CancellationToken
+        );
 
-        books.Should().BeEmpty();
-    }
+        catalog.Should().BeEmpty("no book has been registered yet");
 
-    [Fact, TestSequence(2)]
-    public async Task RegisterBookReturnsBookId()
-    {
         var registerBookCommand = new RegisterBookCommand(
             Title: "The Great Gatsby",
             Author: "F. Scott Fitzgerald"
         );
-        var request = new StringContent(
+        var registerBookRequest = new StringContent(
             JsonSerializer.Serialize(registerBookCommand),
             Encoding.UTF8,
             MediaTypeNames.Application.Json
         );
 
-        var response = await _fixture.Client.PostAsync(
+        var registerBookResponse = await _fixture.Client.PostAsync(
             "/books/register",
-            request,
+            registerBookRequest,
             TestContext.Current.CancellationToken
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        registerBookResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var bookId = await response.GetContent<Guid>(TestContext.Current.CancellationToken);
+        var bookId = await registerBookResponse.GetContent<Guid>(
+            TestContext.Current.CancellationToken
+        );
 
-        bookId.Should().NotBeEmpty();
-    }
+        bookId.Should().NotBeEmpty("registering a book returns its id");
 
-    [Fact, TestSequence(3)]
-    public async Task RegisteredBookIsAvailableForCheckOut()
-    {
         await _fixture.WaitForProjections();
 
-        var getBooksResponse = await _fixture.Client.GetAsync(
+        var availableBooksResponse = await _fixture.Client.GetAsync(
             "/books",
             TestContext.Current.CancellationToken
         );
 
-        getBooksResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        availableBooksResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var books = await getBooksResponse.GetContent<IReadOnlyCollection<BookDto>>(
+        var availableBooks = await availableBooksResponse.GetContent<IReadOnlyCollection<BookDto>>(
             TestContext.Current.CancellationToken
         );
 
-        books.Should().HaveCount(1);
-        books.First().Title.Should().Be("The Great Gatsby");
-        books.First().Status.Should().Be(BookStatus.Available);
+        availableBooks.Should().HaveCount(1, "the registered book reached the catalog projection");
+        availableBooks.First().Title.Should().Be("The Great Gatsby");
+        availableBooks.First().Status.Should().Be(BookStatus.Available);
 
         var checkOutBookCommand = new CheckOutBookCommand(
-            BookId: books.First().Id,
+            BookId: availableBooks.First().Id,
             UserId: Guid.NewGuid()
         );
-        var request = new StringContent(
+        var checkOutBookRequest = new StringContent(
             JsonSerializer.Serialize(checkOutBookCommand),
             Encoding.UTF8,
             MediaTypeNames.Application.Json
@@ -98,27 +93,28 @@ public class BookJourney(
 
         var checkOutBookResponse = await _fixture.Client.PostAsync(
             "/books/checkout",
-            request,
+            checkOutBookRequest,
             TestContext.Current.CancellationToken
         );
 
         checkOutBookResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-    }
 
-    [Fact, TestSequence(4)]
-    public async Task StatusIsCheckedOut()
-    {
         await _fixture.WaitForProjections();
 
-        var response = await _fixture.Client.GetAsync(
+        var checkedOutBooksResponse = await _fixture.Client.GetAsync(
             "/books",
             TestContext.Current.CancellationToken
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        checkedOutBooksResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var books = await response.GetContent<IReadOnlyCollection<BookDto>>(TestContext.Current.CancellationToken);
+        var checkedOutBooks = await checkedOutBooksResponse.GetContent<IReadOnlyCollection<BookDto>>(
+            TestContext.Current.CancellationToken
+        );
 
-        books.First().Status.Should().Be(BookStatus.CheckedOut);
+        checkedOutBooks.First().Status.Should().Be(
+            BookStatus.CheckedOut,
+            "checking the book out reached the catalog projection"
+        );
     }
 }

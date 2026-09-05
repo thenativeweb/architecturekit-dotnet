@@ -29,7 +29,7 @@ public class ApiFixture : TestBedFixture, IAsyncLifetime
 
     public Task WaitForProjections() => Task.Delay(500);
 
-    public ValueTask InitializeAsync()
+    protected override ValueTask InitializeAsyncCore()
     {
         _messageSink.OnMessage(new DiagnosticMessage("Initializing ApiFixture"));
 

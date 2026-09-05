@@ -8,16 +8,13 @@ endif
 LIBRARY := src/EventSourcingKit/EventSourcingKit.csproj
 SOLUTION := src/EventSourcingKit.sln
 
-DOTNET_MAJOR := $(shell dotnet --version | cut -d. -f1)
-TEST_FRAMEWORK := net$(DOTNET_MAJOR).0
-
 qa: analyze test
 
 analyze:
 	@dotnet format $(SOLUTION) --verify-no-changes
 
 test:
-	@dotnet test $(SOLUTION) --framework $(TEST_FRAMEWORK) --verbosity normal
+	@dotnet test --solution $(SOLUTION)
 
 format:
 	@dotnet format $(SOLUTION)

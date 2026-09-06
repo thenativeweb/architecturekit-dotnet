@@ -64,7 +64,7 @@ You register a projection with **`AddProjection`**, naming the projection, its i
 >();
 ```
 
-The built-in **`InMemoryProjectionRepository`** is convenient for getting started; for durable storage you provide your own data store, as shown in **[Persisting Projections](/integration/persisting-projections.md)**.
+The built-in **`InMemoryProjectionRepository`** is convenient for getting started; for durable storage you provide your own data store, as shown in **[Persisting Projections](/features/persisting-projections.md)**.
 
 ## How the Projector Stays Correct
 

@@ -16,8 +16,7 @@ Everything is under `src/`, with central package versions in `Directory.Packages
 
 - `EventSourcingKit/` – the library.
 - `EventSourcingKit.Utils/` – shared test utilities, including the Testcontainers setup.
-- `EventSourcingKit.Tests/` – the library's tests.
-- `EventSourcingKit.Examples.RestMediatrPostgres/` and `EventSourcingKit.Examples.GraphQlMassTransitMongo/` (each with a matching `.Tests` project) – runnable examples integrating with common stacks.
+- `EventSourcingKit.Tests/` – the library's tests, run against a real EventSourcingDB via Testcontainers.
 
 ## Conventions
 

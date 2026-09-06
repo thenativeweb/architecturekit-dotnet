@@ -70,11 +70,11 @@ builder.Services.AddEventSourcingKit(
     >();
 ```
 
-You can now inject **`IProjectionRepository<Book, Guid>`** anywhere in your application to query the projection through `GetById`, `GetAll`, and more.
+You can now inject **`IProjectionRepository<Book, Guid>`** anywhere in your application to query the projection through `GetById`, `GetManyById` and `GetAll`. That interface is the **fourth type argument** above, and **[Persisting Projections](/features/persisting-projections.md)** shows it in full.
 
 !!! tip "Moving beyond in-memory"
 
-    The in-memory store is perfect for getting started, but its data is lost on restart. For durable read models backed by **[PostgreSQL](https://www.postgresql.org/)** or **[MongoDB](https://www.mongodb.com/)**, see **[Persisting Projections](/integration/persisting-projections.md)**.
+    The in-memory store is perfect for getting started, but its data is lost on restart. For durable read models backed by **[PostgreSQL](https://www.postgresql.org/)** or **[MongoDB](https://www.mongodb.com/)**, see **[Persisting Projections](/features/persisting-projections.md)**.
 
 ## For More Information
 

@@ -1,7 +1,0 @@
-﻿query getBooks {
-    getBooks {
-        id
-        author
-        title
-  }
-}

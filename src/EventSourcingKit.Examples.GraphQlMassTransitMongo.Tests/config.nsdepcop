@@ -1,5 +1,0 @@
-<NsDepCopConfig IsEnabled="true" ChildCanDependOnParentImplicitly="true" InheritanceDepth="1">
-    <Allowed From="EventSourcingKit.Examples.GraphQlMassTransitMongo.*" To="MassTransit.*" />
-    <Allowed From="EventSourcingKit.Examples.GraphQlMassTransitMongo.*" To="MassTransit.Testing.*" />
-    <Allowed From="EventSourcingKit.Examples.GraphQlMassTransitMongo.*" To="StrawberryShake.*" />
-</NsDepCopConfig>

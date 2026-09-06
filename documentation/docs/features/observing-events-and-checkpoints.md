@@ -32,10 +32,10 @@ public interface ICheckpointStore
 By default, EventSourcingKit uses an **in-memory** checkpoint store, so progress is lost when the process ends and projecting starts from the beginning on the next run. That is fine for development, but in production you want a **durable** store so the observer truly resumes. Register one with **`AddCheckpointStore`**:
 
 ```csharp
-.AddCheckpointStore<PostgresCheckpointStore>()
+.AddCheckpointStore<MyCheckpointStore>()
 ```
 
-A durable checkpoint store and a durable projection store belong together; **[Persisting Projections](/integration/persisting-projections.md)** shows both backed by **[PostgreSQL](https://www.postgresql.org/)**.
+A durable checkpoint store and a durable projection store belong together; **[Persisting Projections](/features/persisting-projections.md)** shows how to implement and register both against the same database.
 
 ## Observer States and Retries
 
@@ -45,4 +45,4 @@ The observer exposes its current condition as an **`ObserverState`** – for exa
 
 - **[Projecting](/getting-started/projecting.md)** is the introductory walkthrough.
 - **[Configuration](/configuration/options.md)** documents the `ObservationRetryPolicy`.
-- **[Persisting Projections](/integration/persisting-projections.md)** shows a durable checkpoint store.
+- **[Persisting Projections](/features/persisting-projections.md)** shows a durable checkpoint store.

@@ -6,7 +6,7 @@ It lets you store, replay, and project events with minimal ceremony, while stayi
 
 ## Documentation
 
-The full documentation is hosted at **[www.eventsourcingkit.net](https://www.eventsourcingkit.net/)**. It covers getting started, the library's features, configuration, and integration with common stacks.
+The full documentation is hosted at **[www.eventsourcingkit.net](https://www.eventsourcingkit.net/)**. It covers getting started, the library's features, and configuration.
 
 For Event Sourcing concepts and the database EventSourcingKit builds on, see the **[EventSourcingDB documentation](https://docs.eventsourcingdb.io/)**.
 

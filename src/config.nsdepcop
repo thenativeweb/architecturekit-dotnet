@@ -5,9 +5,6 @@
 
     <Allowed From="*" To="EventSourcingKit.*" />
 
-    <Allowed From="EventSourcingKit.Examples.*" To="EventSourcingKit.*" />
-    <Allowed From="EventSourcingKit.Examples.*.Tests.*" To="EventSourcingKit.Examples.*" />
-
     <Allowed From="*.Tests.*" To="Moq.*" />
     <Allowed From="*.Tests.*" To="Xunit.*" />
     <Allowed From="*.Tests.*" To="FluentAssertions.*" />

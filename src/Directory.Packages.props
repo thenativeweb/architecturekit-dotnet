@@ -3,7 +3,7 @@
         <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     </PropertyGroup>
     <ItemGroup>
-        <PackageVersion Include="EventSourcingDb" Version="1.7.4"/>
+        <PackageVersion Include="EventSourcingDb" Version="1.8.0"/>
         <PackageVersion Include="FluentAssertions" Version="8.11.0"/>
         <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.12"/>
         <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.12"/>
@@ -11,7 +11,7 @@
         <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12"/>
         <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.12"/>
         <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.12"/>
-        <PackageVersion Include="Moq" Version="4.20.72"/>
+        <PackageVersion Include="Moq" Version="4.21.0"/>
         <PackageVersion Include="NSec.Cryptography" Version="26.4.0"/>
         <PackageVersion Include="NsDepCop" Version="3.1.0"/>
         <PackageVersion Include="Testcontainers" Version="4.15.0"/>

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using EventSourcingDb;
 using EventSourcingDb.Types;
 using EventSourcingKit.Defaults;
 using EventSourcingKit.Observing;
@@ -168,6 +170,106 @@ public class EventStoreObserverTests(
         lastCheckpoint.EventId.Should().Be(2);
 
         observer.States.Last().Should().BeOfType<CompletedState>();
+    }
+
+    public enum BrokenConnection
+    {
+        Stalled,
+        EndedByServer
+    }
+
+    [Theory]
+    [InlineData(BrokenConnection.Stalled)]
+    [InlineData(BrokenConnection.EndedByServer)]
+    public async Task ObservationReconnectsAfterTheConnectionBreaksOff(BrokenConnection brokenConnection)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var timeout = TimeSpan.FromSeconds(10);
+        var logger = new TestOutputLogger<EventStoreObserver>(testOutputHelper);
+
+        // These are the exceptions the client SDK throws when nothing arrives from
+        // the server for too long, and when the server ends an observation, which
+        // never ends on its own.
+        Exception exception = brokenConnection switch
+        {
+            BrokenConnection.Stalled => new ConnectionStalledException("Nothing arrived from the server for 30 seconds."),
+            BrokenConnection.EndedByServer => new HttpIOException(HttpRequestError.ResponseEnded, "The stream ended before it was complete."),
+            _ => throw new ArgumentOutOfRangeException(nameof(brokenConnection), brokenConnection, null)
+        };
+
+        var eventStoreMock = new Mock<IEventStore>();
+        eventStoreMock
+            .Setup(s => s.ObserveEvents(
+                    new Subject("/"),
+                    new ObserveEventsOptions(true, new Bound("0", BoundType.Inclusive)),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(GenerateTestEventsThenFail(0, 0, exception, cancellationToken));
+        eventStoreMock
+            .Setup(s => s.ObserveEvents(
+                    new Subject("/"),
+                    new ObserveEventsOptions(true, new Bound("1", BoundType.Inclusive)),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(GenerateTestEvents(1, 2, cancellationToken));
+
+        var projectorMock = new Mock<IProjector>();
+        projectorMock
+            .Setup(p => p.Project(It.IsAny<Event<BookRegisteredEventV1>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton(eventStoreMock.Object);
+        serviceCollection.AddSingleton<ICheckpointStore, InMemoryCheckpointStore>();
+        serviceCollection.AddScoped(_ => projectorMock.Object);
+
+        var serviceProvider = serviceCollection.BuildServiceProvider();
+
+        var policy = new ObservationRetryPolicy
+        {
+            MaxRetryAttempts = 1,
+            InitialDelayInMs = 10,
+            BackOffFactor = 1,
+            MaxDelayInMs = 100
+        };
+        var observer = new EventStoreObserver(
+            logger,
+            serviceProvider,
+            policy
+        );
+
+        await observer.Start(cancellationToken);
+
+        // The second observation ends once its events are delivered, which only a
+        // mock does, so reaching CompletedState shows the observer went on reading.
+        await WaitForStateAsync<CompletedState>(observer, timeout, cancellationToken);
+
+        observer.States.OfType<FailedWillRetryState>()
+            .Should().ContainSingle()
+            .Which.Exception.Should().Be(exception);
+
+        observer.States.Should().NotContain(state => state is StoppedState || state is StoppedAfterRetryState);
+
+        var checkpointStore = serviceProvider.GetRequiredService<ICheckpointStore>();
+        var lastCheckpoint = await checkpointStore.GetLastCheckpoint(cancellationToken);
+        lastCheckpoint.EventId.Should().Be(2);
+    }
+
+    private static async IAsyncEnumerable<Event> GenerateTestEventsThenFail(
+        int startEventId,
+        int eventsCount,
+        Exception exception,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default
+    )
+    {
+        await foreach (var @event in GenerateTestEvents(startEventId, eventsCount, cancellationToken))
+        {
+            yield return @event;
+        }
+
+        throw exception;
     }
 
     private static async Task WaitForStateAsync<TState>(

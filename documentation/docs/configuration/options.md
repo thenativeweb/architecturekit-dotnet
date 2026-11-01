@@ -45,7 +45,7 @@ A typical configuration section looks like this:
 
 ## The Observation Retry Policy
 
-`ObservationRetryPolicy` controls how the background observer recovers from a failure while processing an event. It is its own section with four settings:
+`ObservationRetryPolicy` controls how the background observer recovers when processing an event fails or the connection to **[EventSourcingDB](https://docs.eventsourcingdb.io/)** breaks off or stalls. It is its own section with four settings:
 
 | Setting | Type | Default | Purpose |
 | --- | --- | --- | --- |

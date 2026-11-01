@@ -39,7 +39,7 @@ A durable checkpoint store and a durable projection store belong together; **[Pe
 
 ## Observer States and Retries
 
-The observer exposes its current condition as an **`ObserverState`** – for example observing, stopped, or failing and about to retry – and raises `StateChanged` as it transitions. When processing an event throws, the observer retries with **exponential backoff** governed by the **`ObservationRetryPolicy`**: `MaxRetryAttempts`, `InitialDelayInMs`, `BackOffFactor`, and `MaxDelayInMs`. Once the attempts are exhausted, it stops rather than silently dropping events.
+The observer exposes its current condition as an **`ObserverState`** – for example observing, stopped, or failing and about to retry – and raises `StateChanged` as it transitions. When processing an event throws, or the connection to **[EventSourcingDB](https://docs.eventsourcingdb.io/)** breaks off or stalls, for example while the server restarts, the observer retries with **exponential backoff** governed by the **`ObservationRetryPolicy`**: `MaxRetryAttempts`, `InitialDelayInMs`, `BackOffFactor`, and `MaxDelayInMs`. **Each retry resumes after the last checkpoint**, and the attempts count anew once an event has been processed. Once the attempts are exhausted, it stops rather than silently dropping events.
 
 ## For More Information
 

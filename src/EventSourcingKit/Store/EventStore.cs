@@ -251,8 +251,12 @@ internal sealed class EventStore(
         [EnumeratorCancellation] CancellationToken token = default
     )
     {
+        // GetSubjects returns the subjects below the base subject as well, as it
+        // always has; the client SDK reads the base subject alone unless asked to
+        // be recursive.
         var subjects = client.ReadSubjectsAsync(
             baseSubject.PrependPrefix(_options.SubjectPrefix),
+            new ReadSubjectsOptions(Recursive: true),
             token
         );
         await foreach (var subject in subjects.ConfigureAwait(false))

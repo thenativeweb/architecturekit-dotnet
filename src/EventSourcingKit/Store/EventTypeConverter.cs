@@ -12,7 +12,9 @@ internal class EventTypeConverter(
         return new EventType(
             Type: eventType.Type,
             EventDataType: eventDiscovery.EventTypes.GetValueOrDefault(eventType.Type)?.Type,
-            IsPhantom: eventType.IsPhantom,
+            // The client SDK tells whether a type has events; EventSourcingKit keeps
+            // calling a type without any a phantom, so its own API stays as it is.
+            IsPhantom: !eventType.HasEvents,
             Schema: eventType.Schema
         );
     }

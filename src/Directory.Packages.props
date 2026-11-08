@@ -5,12 +5,12 @@
     <ItemGroup>
         <PackageVersion Include="EventSourcingDb" Version="2.2.2"/>
         <PackageVersion Include="FluentAssertions" Version="8.11.0"/>
-        <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.13"/>
-        <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.13"/>
-        <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.13"/>
-        <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.13"/>
-        <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.13"/>
-        <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.13"/>
+        <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.14"/>
+        <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.14"/>
+        <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14"/>
+        <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14"/>
+        <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.14"/>
+        <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.14"/>
         <PackageVersion Include="Moq" Version="4.21.0"/>
         <PackageVersion Include="NSec.Cryptography" Version="26.4.0"/>
         <PackageVersion Include="NsDepCop" Version="3.2.0"/>

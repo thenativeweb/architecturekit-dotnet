@@ -8,13 +8,9 @@ concurrency:
 
 jobs:
   qa:
-    name: QA (.NET ${{ matrix.dotnet-version }})
+    name: QA
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
-    strategy:
-      matrix:
-        dotnet-version: ["10.0.x"]
 
     steps:
       - name: Clone repository
@@ -22,7 +18,9 @@ jobs:
       - name: Use .NET
         uses: actions/setup-dotnet@v6.1.0
         with:
-          dotnet-version: ${{ matrix.dotnet-version }}
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - name: Use Python
         uses: actions/setup-python@v7.1.0
         with:

@@ -4,7 +4,7 @@ EventSourcingKit is published as a single NuGet package. You add it together wit
 
 !!! info "Prerequisites"
 
-    EventSourcingKit targets **.NET 10**, so you need the .NET 10 SDK. You also need a running **[EventSourcingDB](https://docs.eventsourcingdb.io/)** instance, which you set up in **[Running EventSourcingDB](/getting-started/running-eventsourcingdb.md)**.
+    EventSourcingKit targets **.NET 10** and **.NET 11**, so you need the SDK for one of them. You also need a running **[EventSourcingDB](https://docs.eventsourcingdb.io/)** instance, which you set up in **[Running EventSourcingDB](/getting-started/running-eventsourcingdb.md)**.
 
 ## Adding the Packages
 

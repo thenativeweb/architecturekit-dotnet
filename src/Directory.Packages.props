@@ -6,8 +6,8 @@
         <PackageVersion Include="EventSourcingDb" Version="2.3.1"/>
         <PackageVersion Include="FluentAssertions" Version="8.11.0"/>
         <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.15"/>
-        <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.15"/>
-        <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.15"/>
+        <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="11.0.0"/>
+        <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0"/>
         <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15"/>
         <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.15"/>
         <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.15"/>

@@ -1,3 +1,0 @@
-[*.cs]
-# Require ConfigureAwait on every awaited Task in the EventSourcingKit.Utils library.
-dotnet_diagnostic.CA2007.severity = error

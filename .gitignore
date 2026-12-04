@@ -273,9 +273,6 @@ __pycache__/
 *.pyc
 /src/.config/dotnet-tools.json
 
-# MkDocs build output
-documentation/site/
-
 # Claude Code (developer-local)
 .claude/settings.local.json
 .claude/worktrees/

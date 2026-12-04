@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: nuget
-    directory: "/src"
+    directory: "/src/ArchitectureKit"
     cooldown:
       default-days: 7
     schedule:
@@ -15,36 +15,8 @@ updates:
       - dependency-type: direct
     commit-message:
       prefix: fix
-    ignore:
-      # Microsoft.Extensions follows the oldest target framework, net10.0, so
-      # that EventSourcingKit does not force newer packages on an application
-      # than its platform brings. Lift this together with the version that
-      # drops net10.0, when .NET 10 leaves support on Nov 14, 2028.
-      - dependency-name: "Microsoft.Extensions.*"
-        update-types: ["version-update:semver-major"]
     groups:
       nuget:
-        patterns:
-          - "*"
-        update-types:
-          - minor
-          - patch
-
-  - package-ecosystem: docker
-    directory: "/documentation"
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 10
-    assignees:
-      - goloroden
-    labels:
-      - Dependencies
-    commit-message:
-      prefix: chore
-    groups:
-      docker:
         patterns:
           - "*"
         update-types:

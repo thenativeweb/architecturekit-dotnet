@@ -8,28 +8,27 @@ concurrency:
 
 jobs:
   qa:
-    name: QA
+    name: QA (${{ matrix.image-tag }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        image-tag: ['latest', 'preview']
 
     steps:
       - name: Clone repository
         uses: actions/checkout@v7.0.1
-      - name: Use .NET
+      - name: Use .NET 10.0
         uses: actions/setup-dotnet@v6.1.0
         with:
-          dotnet-version: |
-            10.0.x
-            11.0.x
-      - name: Use Python
-        uses: actions/setup-python@v7.1.0
+          dotnet-version: '10.0.x'
+      - name: Use .NET 11.0
+        uses: actions/setup-dotnet@v6.1.0
         with:
-          python-version: 3.14
-      - name: Install mkdocs-material with imaging support
-        run: |
-          pip install mkdocs-material
-          pip install "mkdocs-material[imaging]"
+          dotnet-version: '11.0.x'
       - name: Run QA
+        env:
+          EVENTSOURCINGDB_IMAGE_TAG: ${{ matrix.image-tag }}
         run: make qa
-      - name: Build documentation
-        run: make build-documentation

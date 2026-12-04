@@ -19,11 +19,7 @@ paths:
 
 - In library code, `ConfigureAwait(false)` is mandatory on every awaited task; CA2007 is treated as an error. Do not await without it.
 
-## Architecture
-
-- Namespace dependencies are enforced by NsDepCop (`config.nsdepcop`). Respect the existing boundaries; change the configuration deliberately, never to wave through a violation.
-
 ## Testing
 
-- Write tests with xUnit (v3) and assert with FluentAssertions (`.Should()`).
-- Tests run against a real EventSourcingDB through Testcontainers and the shared setup in `EventSourcingKit.Utils`. Each test gets its own fresh container, so a test starts from a pristine, isolated database; do not reintroduce cross-test shared state.
+- Write tests with xUnit (v3) and assert with xUnit's own `Assert`.
+- Tests that need a database run against a real EventSourcingDB through Testcontainers. They may share one database, as long as every test works on subjects and event types of its own, so that no test depends on the data of another one.

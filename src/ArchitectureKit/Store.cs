@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using EventSourcingDb;
 using EventSourcingDb.Types;
+using DatabasePrecondition = EventSourcingDb.Types.Precondition;
 
 namespace ArchitectureKit;
 
@@ -26,6 +28,8 @@ public sealed class Store
     private const int Ed25519KeyLength = 32;
 
     private readonly IClient _client;
+
+    private readonly string _source;
 
     private readonly bool _isHashVerificationEnabled;
 
@@ -61,6 +65,7 @@ public sealed class Store
         }
 
         _client = client;
+        _source = source;
         _isHashVerificationEnabled = options.IsHashVerificationEnabled;
 
         // The store keeps a key of its own, so that changing the array it was given changes nothing
@@ -95,6 +100,53 @@ public sealed class Store
         return LoadCoreAsync(state, subject, cancellationToken);
     }
 
+    /// <summary>
+    /// Reads the state of the subject of a command, lets the decider decide on it, and writes the
+    /// events it decides on, under the preconditions of the command.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// All preconditions come from the command, which declares at least one, or
+    /// <see cref="Precondition.Unconditionally"/> to write without any. <see cref="Precondition.OnStateRead"/>
+    /// is filled in with the last event that was read, so that the events are only written if the
+    /// state they were decided on still holds. A precondition that does not hold is reported as a
+    /// <see cref="ConflictException"/>, and the caller decides what to do about it.
+    /// </para>
+    /// <para>
+    /// An exception of the decider, such as a <see cref="DomainException"/>, passes unchanged, and
+    /// nothing is written. Nor is anything written if the decider returns an event that is null, an
+    /// event that the state of the decider has no rule for, since the state could not read the
+    /// subject any more, or an event whose data cannot be written as JSON. The store checks all
+    /// events in this order, and fails with a <see cref="PermanentException"/>.
+    /// </para>
+    /// <para>
+    /// If the token is canceled before the write begins, nothing is written, also if it is canceled
+    /// while the decider decides. Once the write has begun, the token no longer stops it: the write is
+    /// finished, and its result counts, since its events may be stored whatever the caller does.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TCommand">The type of the command.</typeparam>
+    /// <typeparam name="TState">The type of the state the command is decided on.</typeparam>
+    /// <param name="decider">The decider that decides on the command.</param>
+    /// <param name="command">The command.</param>
+    /// <param name="cancellationToken">The token to cancel with, until the write begins.</param>
+    /// <returns>The events as the database stored them, or none if the decider decided on none.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="decider"/> or <paramref name="command"/> is null.</exception>
+    /// <exception cref="ConflictException">A precondition did not hold.</exception>
+    /// <exception cref="TransientException">Reading or writing failed for now, and may succeed later.</exception>
+    /// <exception cref="PermanentException">Reading or writing failed, and will fail again.</exception>
+    /// <exception cref="OutcomeUnknownException">The write failed in a way that leaves open whether its events were stored.</exception>
+    /// <exception cref="NotARevisionException">An ID of <see cref="Precondition.OnEventId"/> is not a revision.</exception>
+    /// <exception cref="OperationCanceledException">The token was canceled before the write began.</exception>
+    public Task<IReadOnlyList<Event>> ExecuteAsync<TCommand, TState>(Decider<TCommand, TState> decider, TCommand command, CancellationToken cancellationToken = default)
+        where TCommand : ICommand
+    {
+        ArgumentNullException.ThrowIfNull(decider);
+        ArgumentNullException.ThrowIfNull(command);
+
+        return ExecuteCoreAsync(decider, command, cancellationToken);
+    }
+
     private static bool IsEd25519PublicKeyInPkixFormat(byte[] key) =>
         key.Length == Ed25519PkixPrefix.Length + Ed25519KeyLength && key.AsSpan().StartsWith(Ed25519PkixPrefix);
 
@@ -109,6 +161,111 @@ public sealed class Store
         catch (Exception exception)
         {
             throw DatabaseFailures.ClassifyRead(exception, doing, cancellationToken);
+        }
+    }
+
+    private async Task<IReadOnlyList<Event>> ExecuteCoreAsync<TCommand, TState>(Decider<TCommand, TState> decider, TCommand command, CancellationToken cancellationToken)
+        where TCommand : ICommand
+    {
+        var declared = Precondition.CheckedOf(command);
+        var subject = command.Subject ?? throw new PermanentException($"The command '{TypeNames.Of(command.GetType())}' has a subject that is null.");
+
+        var (state, lastEventId) = await FoldAsync(decider.State, subject, cancellationToken).ConfigureAwait(false);
+        var events = await decider.DecideAsync(command, state, cancellationToken).ConfigureAwait(false);
+
+        // A decide function of a caller without nullable reference types may return null, which
+        // decides on no events, as an empty list does.
+        if (events is null || events.Count == 0)
+        {
+            return [];
+        }
+
+        var candidates = CandidatesFor(subject, events, decider.State);
+        var doing = $"writing to the subject {Quoted.Of(subject)}";
+
+        // The token no longer stops a write that has begun (see WriteCoreAsync), so a token that was
+        // canceled by now, for example while deciding, must not lead to a write.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            throw DatabaseFailures.Canceled(doing, cancellationToken);
+        }
+
+        return await WriteCoreAsync(candidates, Precondition.Resolve(subject, declared, lastEventId), doing).ConfigureAwait(false);
+    }
+
+    // Turns the events a decider returned into what the client writes. An event that is null can
+    // neither be checked nor written, and an event the state has no rule for would leave a subject
+    // the state cannot read any more, so then none of the events is written, and neither if the
+    // data of one of them cannot be written as JSON. All events are checked for null first, then
+    // all of them for a rule, and they are encoded last.
+    private List<EventCandidate> CandidatesFor<TState>(string subject, IReadOnlyList<IEvent> events, State<TState> state)
+    {
+        for (var index = 0; index < events.Count; index++)
+        {
+            if (events[index] is null)
+            {
+                throw new PermanentException($"Refusing to write to the subject {Quoted.Of(subject)}, since the event at index {index} that the decider returned is null.");
+            }
+        }
+
+        var eventTypes = new List<string>(events.Count);
+        foreach (var @event in events)
+        {
+            var eventType = EventTypes.Of(@event);
+            if (!state.HasRule(eventType))
+            {
+                throw new PermanentException(
+                    $"Refusing to write an event of the type {Quoted.Of(eventType)} to the subject {Quoted.Of(subject)}, since the state of the decider has no rule for it and could not read the subject any more.");
+            }
+
+            eventTypes.Add(eventType);
+        }
+
+        var candidates = new List<EventCandidate>(events.Count);
+        for (var index = 0; index < events.Count; index++)
+        {
+            candidates.Add(CandidateFor(subject, eventTypes[index], events[index]));
+        }
+
+        return candidates;
+    }
+
+    // Turns an event into what the client writes, with the source of the store, and with its data
+    // written as JSON already. The client would write the data itself, but it reports data it
+    // cannot write like a database it cannot reach, which counts as transient, although trying
+    // again never helps. Handed over as a JsonElement, the data reaches the database exactly as the
+    // kit writes it.
+    private EventCandidate CandidateFor(string subject, string eventType, IEvent @event)
+    {
+        JsonElement data;
+        try
+        {
+            data = JsonSerializer.SerializeToElement(@event, @event.GetType(), JsonFormat.Options);
+        }
+        catch (Exception exception)
+        {
+            throw new PermanentException(
+                $"Refusing to write an event of the type {Quoted.Of(eventType)} to the subject {Quoted.Of(subject)}, since its data cannot be written as JSON.",
+                exception);
+        }
+
+        return new EventCandidate(_source, subject, eventType, data);
+    }
+
+    // Writes the candidates under the given preconditions, and returns them as the database stored
+    // them. The client gets no token, so that a write that has begun is finished, whatever happens
+    // to the token of the caller: the events may be stored anyway, and only the answer tells. What
+    // bounds the wait for the answer is the stall timeout of the client, which ends the request once
+    // the database stops answering.
+    private async Task<IReadOnlyList<Event>> WriteCoreAsync(IReadOnlyList<EventCandidate> candidates, IReadOnlyList<DatabasePrecondition> preconditions, string doing)
+    {
+        try
+        {
+            return await _client.WriteEventsAsync(candidates, preconditions, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            throw DatabaseFailures.ClassifyWrite(exception, doing);
         }
     }
 

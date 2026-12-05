@@ -2,9 +2,11 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -44,6 +46,10 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
     }
 
     public IReadOnlyList<FakeRequest> Requests => [.. _requests];
+
+    // Tells the paths the database cannot be reached on, as if it vanished: a request to one fails
+    // before anything of its body is sent, so that the client knows that nothing was stored.
+    public Func<string, bool> IsUnreachable { get; init; } = _ => false;
 
     public IClient CreateClient()
     {
@@ -121,7 +127,22 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
             return AnswerProbe();
         }
 
-        var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+        if (IsUnreachable(path))
+        {
+            throw new HttpRequestException("Connection refused (eventsourcingdb.test:80).", new SocketException((int)SocketError.ConnectionRefused));
+        }
+
+        // The body is read as a connection reads it, without loading it into a buffer, which would
+        // keep the client from telling how often a write was sent, and so whether a refusal tells
+        // that nothing was stored.
+        string? body = null;
+        if (request.Content is not null)
+        {
+            using var buffer = new MemoryStream();
+            await request.Content.CopyToAsync(buffer, cancellationToken);
+            body = Encoding.UTF8.GetString(buffer.ToArray());
+        }
+
         var fakeRequest = new FakeRequest(request.Method.Method, path, body);
         _requests.Enqueue(fakeRequest);
 
@@ -155,4 +176,35 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
     }
 
     private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+}
+
+// Stands in for a database that cannot be reached at all: every request fails before anything of it
+// is sent, as when the connection is refused.
+public sealed class UnreachableDatabase : HttpMessageHandler
+{
+    public IClient CreateClient()
+    {
+        return new Client(new HttpClient(this) { BaseAddress = new Uri("http://eventsourcingdb.test") });
+    }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        throw new HttpRequestException("Connection refused (eventsourcingdb.test:80).", new SocketException((int)SocketError.ConnectionRefused));
+    }
+}
+
+// Stands in for a database that never answers, so that only a cancellation ends a request.
+public sealed class SilentDatabase : HttpMessageHandler
+{
+    public IClient CreateClient()
+    {
+        return new Client(new HttpClient(this) { BaseAddress = new Uri("http://eventsourcingdb.test") });
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+
+        throw new InvalidOperationException("A delay without end has ended.");
+    }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -211,11 +212,18 @@ public sealed record Precondition
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        _ = CheckedOf(command);
+    }
+
+    // Checks the preconditions of a command as Check does, and returns them, so that the store works
+    // on the very preconditions it checked, even for a command that returns new ones every time.
+    internal static IReadOnlyList<Precondition> CheckedOf(ICommand command)
+    {
         // A command may return null although its type says otherwise, which declares none, too.
-        var declared = command.Preconditions ?? [];
+        var declared = (command.Preconditions ?? []).ToArray();
         var commandName = TypeNames.Of(command.GetType());
 
-        if (declared.Count == 0)
+        if (declared.Length == 0)
         {
             throw new PermanentException(
                 $"The command '{commandName}' declares no preconditions; use Precondition.Unconditionally() to write without any.");
@@ -226,7 +234,7 @@ public sealed record Precondition
             throw new PermanentException($"The command '{commandName}' declares a precondition that is null.");
         }
 
-        if (declared.Count > 1 && declared.Any(precondition => precondition.IsUnconditional))
+        if (declared.Length > 1 && declared.Any(precondition => precondition.IsUnconditional))
         {
             throw new PermanentException($"The command '{commandName}' combines Precondition.Unconditionally() with other preconditions.");
         }
@@ -235,6 +243,35 @@ public sealed record Precondition
         {
             Revision.Parse(precondition.EventId);
         }
+
+        return declared;
+    }
+
+    // Turns the declared preconditions into the ones the database checks, given the ID of the last
+    // event the state was read up to, which is null for a subject without events. Every declared
+    // precondition turns into exactly one, in the order they are declared, and none is added, so
+    // that the index by which the database names a precondition that did not hold is the index of
+    // the declared one. Only Unconditionally turns into none, but a command declares it alone, so
+    // then nothing is checked at all.
+    internal static IReadOnlyList<DatabasePrecondition> Resolve(string subject, IReadOnlyList<Precondition> declared, string? lastEventId)
+    {
+        var resolved = new List<DatabasePrecondition>(declared.Count);
+
+        foreach (var precondition in declared)
+        {
+            if (precondition._kind == Kind.OnStateRead)
+            {
+                resolved.Add(lastEventId is null
+                    ? DatabasePrecondition.IsSubjectPristinePrecondition(subject)
+                    : DatabasePrecondition.IsSubjectOnEventIdPrecondition(subject, lastEventId));
+            }
+            else if (precondition.Database is { } database)
+            {
+                resolved.Add(database);
+            }
+        }
+
+        return resolved;
     }
 
     /// <inheritdoc/>

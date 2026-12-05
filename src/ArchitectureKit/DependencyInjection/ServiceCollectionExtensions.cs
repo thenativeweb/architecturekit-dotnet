@@ -60,6 +60,9 @@ public static class ServiceCollectionExtensions
         {
             var options = serviceProvider.GetRequiredService<IOptions<ArchitectureKitOptions>>().Value;
 
+            // The store gets its clients from the root of the container, since it is a singleton.
+            // That keeps no client alive, since a client is not disposable, so the container does
+            // not hold on to it to dispose of it later. If it were, every request would leave one.
             return new Store(serviceProvider.GetRequiredService<IClient>, options.Source, options);
         });
 

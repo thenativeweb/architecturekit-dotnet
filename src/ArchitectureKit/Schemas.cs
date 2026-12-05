@@ -51,7 +51,7 @@ public static class Schemas
         }
         catch (SchemaRefusal refusal)
         {
-            throw new InvalidOperationException(refusal.Describe($"The schema of '{TypeNames.Of(type)}'"), refusal.InnerException);
+            throw new InvalidOperationException(refusal.Describe($"The schema of '{TypeNames.Of(type)}' cannot be derived"), refusal.InnerException);
         }
     }
 }

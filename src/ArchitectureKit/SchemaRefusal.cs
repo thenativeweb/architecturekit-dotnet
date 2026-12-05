@@ -12,7 +12,9 @@ namespace ArchitectureKit;
 internal sealed class SchemaRefusal(Type? type, string? path, string predicate, string? hint, Exception? innerException = null)
     : Exception(predicate, innerException)
 {
-    public string Describe(string subject)
+    // The statement says what can not be derived, such as "The schema of 'Order' cannot be
+    // derived", and the refusal adds why.
+    public string Describe(string statement)
     {
         var refused = (type, path) switch
         {
@@ -21,7 +23,7 @@ internal sealed class SchemaRefusal(Type? type, string? path, string predicate, 
             _ => $"its property '{path}'",
         };
         // The predicate is the message of the refusal, so that it is not kept twice.
-        var description = $"{subject} cannot be derived, since {refused} {Message}.";
+        var description = $"{statement}, since {refused} {Message}.";
 
         return hint is null ? description : $"{description} {hint}";
     }

@@ -203,20 +203,187 @@ public sealed class Store
         return WriteEventsAsync(events, preconditions, cancellationToken);
     }
 
+    /// <summary>
+    /// Registers the schemas of events with the database. It is meant to be called on every start:
+    /// for an event type the database knows already, it checks that the registered schema is the
+    /// given one.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A registered schema cannot change. If it differs from the given one, or if the database
+    /// refuses the given one, for example because stored events of the type do not match it, the
+    /// registration fails with a <see cref="PermanentException"/>. To change the shape of an event,
+    /// introduce a new event type and an upcaster instead. Schemas are compared as JSON, in which the
+    /// order of the properties of an object does not matter, so an event type that is given more
+    /// than once with the same schema is registered once.
+    /// </para>
+    /// <para>
+    /// If the token is canceled, the registration fails with an <see cref="OperationCanceledException"/>.
+    /// A schema whose registration has begun is registered nonetheless, since the token no longer
+    /// stops it, but none begins once the token is canceled.
+    /// </para>
+    /// </remarks>
+    /// <param name="schemas">The schemas to register, such as the ones of a state (see <see cref="State{TState}.Schemas"/>).</param>
+    /// <param name="cancellationToken">The token to cancel with.</param>
+    /// <returns>A task that completes once every schema is registered.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="schemas"/> is null.</exception>
+    /// <exception cref="TransientException">Reading or registering failed for now, and may succeed later.</exception>
+    /// <exception cref="PermanentException">A schema cannot be registered, or differs from the registered one.</exception>
+    /// <exception cref="OperationCanceledException">The token was canceled.</exception>
+    public Task RegisterSchemasAsync(IEnumerable<EventSchema> schemas, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(schemas);
+
+        return RegisterSchemasCoreAsync(schemas, cancellationToken);
+    }
+
     private static bool IsEd25519PublicKeyInPkixFormat(byte[] key) =>
         key.Length == Ed25519PkixPrefix.Length + Ed25519KeyLength && key.AsSpan().StartsWith(Ed25519PkixPrefix);
 
-    // Moves to the next event of a read, and sorts a failure of the client into a category. Only
+    // Moves to the next item of a read, and sorts a failure of the client into a category. Only
     // the client is guarded, so that a failure of a rule or an upcaster keeps what it is.
-    private static async Task<bool> MoveNextAsync(IAsyncEnumerator<Event> events, string doing, CancellationToken cancellationToken)
+    private static async Task<bool> MoveNextAsync<TItem>(IAsyncEnumerator<TItem> items, string doing, CancellationToken cancellationToken)
     {
         try
         {
-            return await events.MoveNextAsync().ConfigureAwait(false);
+            return await items.MoveNextAsync().ConfigureAwait(false);
         }
         catch (Exception exception)
         {
             throw DatabaseFailures.ClassifyRead(exception, doing, cancellationToken);
+        }
+    }
+
+    private async Task RegisterSchemasCoreAsync(IEnumerable<EventSchema> schemas, CancellationToken cancellationToken)
+    {
+        var given = CollectSchemas(schemas);
+        var registered = await ReadRegisteredSchemasAsync(cancellationToken).ConfigureAwait(false);
+
+        foreach (var (eventType, schema) in given)
+        {
+            if (!registered.TryGetValue(eventType, out var current))
+            {
+                var refusal = await RegisterSchemaAsync(eventType, schema, cancellationToken).ConfigureAwait(false);
+                if (refusal is null)
+                {
+                    continue;
+                }
+
+                // Either another instance has registered the schema in the meantime, or the
+                // database refused it, for example because stored events of the type do not match
+                // it. Only the registered schemas tell the two apart.
+                registered = await ReadRegisteredSchemasAsync(cancellationToken).ConfigureAwait(false);
+                if (!registered.TryGetValue(eventType, out current))
+                {
+                    throw DatabaseFailures.SchemaRefused(eventType, refusal);
+                }
+            }
+
+            if (!JsonElement.DeepEquals(schema, current))
+            {
+                throw new PermanentException(
+                    $"The schema of the event type {Quoted.Of(eventType)} differs from the registered one, which cannot change; introduce a new event type and an upcaster instead.");
+            }
+        }
+    }
+
+    // Checks the given schemas, and leaves out event types that appear more than once with the same
+    // schema. Each schema is turned into a JsonElement right away, which compares as JSON, and which
+    // nothing changes afterwards, unlike the JsonObject of the caller.
+    private static List<(string EventType, JsonElement Schema)> CollectSchemas(IEnumerable<EventSchema> schemas)
+    {
+        var collected = new List<(string EventType, JsonElement Schema)>();
+        var seen = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+        var index = 0;
+        foreach (var schema in schemas)
+        {
+            if (schema is null)
+            {
+                throw new PermanentException($"The schema at index {index} is null.");
+            }
+
+            if (schema.EventType is null)
+            {
+                throw new PermanentException($"The schema at index {index} has no event type.");
+            }
+
+            if (schema.Schema is null)
+            {
+                throw new PermanentException($"The event type {Quoted.Of(schema.EventType)} has no schema.");
+            }
+
+            var element = JsonSerializer.SerializeToElement(schema.Schema);
+            if (seen.TryGetValue(schema.EventType, out var earlier))
+            {
+                if (!JsonElement.DeepEquals(earlier, element))
+                {
+                    throw new PermanentException($"The event type {Quoted.Of(schema.EventType)} has two different schemas.");
+                }
+            }
+            else
+            {
+                seen.Add(schema.EventType, element);
+                collected.Add((schema.EventType, element));
+            }
+
+            index++;
+        }
+
+        return collected;
+    }
+
+    // Reads the schemas the database holds, by event type. It reads all event types to the end, and
+    // deliberately does not ask for a single one: after reading a single event type that further
+    // event types follow, EventSourcingDB 1.2.0 stops answering writes.
+    private async Task<Dictionary<string, JsonElement>> ReadRegisteredSchemasAsync(CancellationToken cancellationToken)
+    {
+        const string doing = "reading the registered schemas";
+        var registered = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+        var eventTypes = _client.ReadEventTypesAsync(cancellationToken).GetAsyncEnumerator(cancellationToken);
+        await using (eventTypes.ConfigureAwait(false))
+        {
+            while (await MoveNextAsync(eventTypes, doing, cancellationToken).ConfigureAwait(false))
+            {
+                if (eventTypes.Current.Schema is { } schema)
+                {
+                    registered[eventTypes.Current.Type] = schema;
+                }
+            }
+        }
+
+        return registered;
+    }
+
+    // Registers the schema of an event type, and returns null once it is registered, or the refusal
+    // of the database if it refused the schema in a way that only the registered schemas explain
+    // (see DatabaseFailures.IsSchemaConflict). Any other failure is sorted into a category. The
+    // client gets no token, so that a registration that has begun is finished: whether it
+    // succeeded, only the answer tells. A failure that leaves its outcome open is sorted like any
+    // other, since registering again checks what is registered.
+    private async Task<Exception?> RegisterSchemaAsync(string eventType, JsonElement schema, CancellationToken cancellationToken)
+    {
+        var doing = $"registering the schema of the event type {Quoted.Of(eventType)}";
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            throw DatabaseFailures.Canceled(doing, cancellationToken);
+        }
+
+        try
+        {
+            await _client.RegisterEventSchemaAsync(eventType, schema, CancellationToken.None).ConfigureAwait(false);
+
+            return null;
+        }
+        catch (Exception exception) when (DatabaseFailures.IsSchemaConflict(exception))
+        {
+            return exception;
+        }
+        catch (Exception exception)
+        {
+            throw DatabaseFailures.Classify(exception, doing);
         }
     }
 

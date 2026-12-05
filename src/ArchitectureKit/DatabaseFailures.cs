@@ -136,6 +136,28 @@ internal static class DatabaseFailures
             : new OutcomeUnknownException($"The outcome of {doing} is unknown, since its events may have been stored.", failure);
     }
 
+    // Tells whether the database refused to register a schema because the event type has one
+    // already, or because stored events of the type do not match it, which only the schemas
+    // registered afterwards tell apart (see Store.RegisterSchemasAsync). A database that offers
+    // just the v1 API answers both with 409, which the client gives the matching code, and any
+    // other 409 of it is taken for one of them, too.
+    public static bool IsSchemaConflict(Exception refusal)
+    {
+        return Find<DbApiException>(refusal) switch
+        {
+            { Code: ErrorCodes.EventSchemaAlreadyRegistered or ErrorCodes.EventSchemaViolated } => true,
+            { Code: null or "", Status: HttpStatusCode.Conflict } => true,
+            _ => false,
+        };
+    }
+
+    // Reports that the database refused the schema of an event type, for example because stored
+    // events of the type do not match it, which is permanent, whatever the reason.
+    public static PermanentException SchemaRefused(string eventType, Exception refusal)
+    {
+        return new PermanentException($"The database refused the schema of the event type {Quoted.Of(eventType)}.", refusal);
+    }
+
     // Reports that the caller canceled what the phrase names, with the token of the caller, as
     // .NET expects of a cancellation.
     public static OperationCanceledException Canceled(string doing, CancellationToken cancellationToken, Exception? innerException = null)

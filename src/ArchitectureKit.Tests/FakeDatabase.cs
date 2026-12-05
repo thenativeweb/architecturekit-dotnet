@@ -29,6 +29,10 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
 
     public const string WriteEventsPath = "/api/v2/data/write-events";
 
+    public const string ReadEventTypesPath = "/api/v2/data/read-event-types";
+
+    public const string RegisterEventSchemaPath = "/api/v2/data/register-event-schema";
+
     private const string ProbePath = "/api/v2/system/ping";
 
     // The last line of a stream of the v2 API, without which the stream counts as cut off.
@@ -69,6 +73,19 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
 
     // Answers with an error of the v2 API, which the database reports with the status 200 within
     // the stream.
+    // Answers a read of the event types with the given ones, each with its schema as JSON, or null
+    // for one without a schema.
+    public static HttpResponseMessage EventTypes(params (string Type, string? Schema)[] eventTypes)
+    {
+        var lines = eventTypes.Select(eventType => Item("v2", "eventType", $$"""{"type":"{{eventType.Type}}","hasEvents":true,"schema":{{eventType.Schema ?? "null"}}}"""));
+
+        return Stream([.. lines, End]);
+    }
+
+    // Answers a request that the database accepted, such as the registration of a schema, with a
+    // stream that holds nothing but its end.
+    public static HttpResponseMessage Accepted() => Stream(End);
+
     public static HttpResponseMessage Error(string code, string description, string details = "{}")
     {
         return Stream(Item("v2", "error", $$"""{"code":"{{code}}","description":"{{description}}","details":{{details}}}"""), End);

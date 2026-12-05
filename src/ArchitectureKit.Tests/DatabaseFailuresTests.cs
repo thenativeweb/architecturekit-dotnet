@@ -290,4 +290,26 @@ public class DatabaseFailuresTests
         Assert.Same(stall, failure.InnerException?.InnerException);
         Assert.False(failure is OperationCanceledException);
     }
+
+    // Whether the database refused to register a schema because the event type has one already, or
+    // because stored events of the type do not match it, which only the schemas registered
+    // afterwards tell apart. A database that offers just the v1 API answers both with 409.
+    [Theory]
+    [InlineData(ErrorCodes.EventSchemaAlreadyRegistered, HttpStatusCode.OK, true)]
+    [InlineData(ErrorCodes.EventSchemaViolated, HttpStatusCode.OK, true)]
+    [InlineData(ErrorCodes.EventSchemaMalformed, HttpStatusCode.OK, false)]
+    [InlineData(ErrorCodes.ServerShuttingDown, HttpStatusCode.OK, false)]
+    [InlineData(null, HttpStatusCode.Conflict, true)]
+    [InlineData(null, HttpStatusCode.BadRequest, false)]
+    [InlineData(null, HttpStatusCode.InternalServerError, false)]
+    public void TellsWhichRefusalOfARegistrationIsASchemaConflict(string? code, HttpStatusCode status, bool isSchemaConflict)
+    {
+        Assert.Equal(isSchemaConflict, DatabaseFailures.IsSchemaConflict(new DbApiException(status, "refused", code)));
+    }
+
+    [Fact]
+    public void TakesAFailureWithoutAnAnswerForNoSchemaConflict()
+    {
+        Assert.False(DatabaseFailures.IsSchemaConflict(new HttpRequestException("Connection refused.")));
+    }
 }

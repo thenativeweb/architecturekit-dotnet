@@ -13,6 +13,12 @@ updates:
       - Dependencies
     allow:
       - dependency-type: direct
+    # A new major version of Microsoft.Extensions belongs to the next version of .NET, which every
+    # application that uses the package would then have to pull in.
+    ignore:
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types:
+          - version-update:semver-major
     commit-message:
       prefix: fix
     groups:
@@ -36,6 +42,12 @@ updates:
       - Dependencies
     allow:
       - dependency-type: direct
+    # The tests run on every version of .NET the package targets, so they stay with the major
+    # version of Microsoft.Extensions the package uses.
+    ignore:
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types:
+          - version-update:semver-major
     commit-message:
       prefix: chore
     groups:

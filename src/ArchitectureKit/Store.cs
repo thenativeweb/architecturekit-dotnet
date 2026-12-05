@@ -619,7 +619,7 @@ public sealed class Store
             if (!cached.Shape.IsAlike(shape))
             {
                 throw new PermanentException(
-                    $"Two different states of the type {Quoted.Of(TypeNames.Of(typeof(TState)))} read the subject {Quoted.Of(subject)}; give them different types to cache them.");
+                    $"Two different states of the type '{TypeNames.Of(typeof(TState))}' read the subject {Quoted.Of(subject)}; give them different types to cache them.");
             }
 
             current = state.CopyOf(cached.State);

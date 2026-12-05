@@ -34,6 +34,9 @@ public sealed class Store
 
     private readonly int _conflictRetries;
 
+    // The cache of states, which is null for a store without one.
+    private readonly StateCache? _states;
+
     private readonly bool _isHashVerificationEnabled;
 
     private readonly byte[]? _signatureVerificationKey;
@@ -52,6 +55,13 @@ public sealed class Store
         ArgumentNullException.ThrowIfNull(source);
 
         options ??= new StoreOptions();
+
+        if (options.MaxCachedSubjects < 0)
+        {
+            throw new ArgumentException(
+                $"The option {nameof(StoreOptions.MaxCachedSubjects)} needs a number of subjects that is not negative, not {options.MaxCachedSubjects}.",
+                nameof(options));
+        }
 
         if (options.ConflictRetries < 0)
         {
@@ -77,6 +87,7 @@ public sealed class Store
         _client = client;
         _source = source;
         _conflictRetries = options.ConflictRetries;
+        _states = options.MaxCachedSubjects > 0 ? new StateCache(options.MaxCachedSubjects) : null;
         _isHashVerificationEnabled = options.IsHashVerificationEnabled;
 
         // The store keeps a key of its own, so that changing the array it was given changes nothing
@@ -577,9 +588,28 @@ public sealed class Store
         var current = state.CopyOfInitial();
         string? lastEventId = null;
 
+        (StateCache Cache, StateShape Shape)? caching = state.IsCopyable && _states is { } states ? (states, state.Shape()) : null;
+        Bound? lowerBound = null;
+
+        // With a cached state, the read continues from it, and reads only the events after the one
+        // it was built from.
+        if (caching is var (cache, shape) && cache.TryGet<TState>(subject, out var cached))
+        {
+            if (!cached.Shape.IsAlike(shape))
+            {
+                throw new PermanentException(
+                    $"Two different states of the type {Quoted.Of(TypeNames.Of(typeof(TState)))} read the subject {Quoted.Of(subject)}; give them different types to cache them.");
+            }
+
+            current = state.CopyOf(cached.State);
+            lastEventId = cached.LastEventId;
+            lowerBound = new Bound(cached.LastEventId, BoundType.Exclusive);
+        }
+
         var options = new ReadEventsOptions(
             Recursive: false,
-            FromLatestEvent: state.FromLatestEventType is { } eventType
+            LowerBound: lowerBound,
+            FromLatestEvent: lowerBound is null && state.FromLatestEventType is { } eventType
                 ? new ReadFromLatestEvent(subject, eventType, ReadIfEventIsMissing.ReadEverything)
                 : null);
         var doing = $"reading the subject {Quoted.Of(subject)}";
@@ -595,6 +625,12 @@ public sealed class Store
                 current = state.ApplyStored(current, @event, subject);
                 lastEventId = @event.Id;
             }
+        }
+
+        // The cache gets a copy, so that the caller cannot change what the cache holds.
+        if (caching is var (cacheToPut, shapeToPut) && lastEventId is not null)
+        {
+            cacheToPut.Put(subject, shapeToPut, state.CopyOf(current), lastEventId);
         }
 
         return (current, lastEventId);

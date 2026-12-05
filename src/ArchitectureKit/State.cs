@@ -415,7 +415,21 @@ public sealed class State<TState>
         return current;
     }
 
-    private TState CopyOf(TState state) => _clone is null ? state : _clone(state);
+    // Tells whether a store with a state cache may cache the state, which it does only for a state
+    // whose copies share nothing that could be changed: one of an immutable type, or one with a
+    // Clone function.
+    internal bool IsCopyable => Immutability.IsImmutable(typeof(TState)) || _clone is not null;
+
+    internal TState CopyOf(TState state) => _clone is null ? state : _clone(state);
+
+    // Describes how the state is built, for the state cache (see StateShape).
+    internal StateShape Shape() => new(
+        this,
+        CopyOf(_initial),
+        [.. _rules.Keys.Order(StringComparer.Ordinal)],
+        [.. _ignored.Order(StringComparer.Ordinal)],
+        [.. (_upcasters?.EventTypes ?? []).Order(StringComparer.Ordinal)],
+        _fromLatest);
 
     // Returns a copy of the initial value that shares no data with it, for a read to start from. An
     // initial value that shares data with its copies needs a Clone function, since a rule would

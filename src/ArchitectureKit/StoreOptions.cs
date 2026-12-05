@@ -7,6 +7,37 @@ namespace ArchitectureKit;
 public class StoreOptions
 {
     /// <summary>
+    /// Gets or sets how many subjects the store keeps the states of in memory, the most recently
+    /// used ones, so that the next command on one of them reads only the events written since.
+    /// Defaults to 0, which keeps none.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Only states whose copies share nothing that could be changed are cached: those of an
+    /// immutable type, and those with a Clone function (see <see cref="State{TState}.Clone"/>). The
+    /// cache is correct with several processes writing to the same subjects, because every command
+    /// still reads all events after the ones it has cached.
+    /// </para>
+    /// <para>
+    /// The cache tells states apart by their type, so a state that is built anew for every command
+    /// is cached as well. Two different states that read the same subject need two different types.
+    /// Of two states of the same type, the cache compares what it can see of how they are built:
+    /// their initial values, the event types they have rules for, ignore, or have upcasters for, and
+    /// the event type they start from. If any of these differ on the same subject, reading fails with
+    /// a <see cref="PermanentException"/>. The cache cannot compare the rules themselves, though, so
+    /// two states of the same type that are built alike, but compute something else, are not told
+    /// apart: one of them gets the cached state of the other, without an error.
+    /// </para>
+    /// <para>
+    /// The very same state is not compared at all. The initial values of two different ones are
+    /// compared deeply, and every value is the same as itself: two delegates are the same, two NaNs
+    /// are the same, collections are compared by their content, the other types of .NET itself as
+    /// their Equals compares them, and every other type field by field.
+    /// </para>
+    /// </remarks>
+    public int MaxCachedSubjects { get; set; }
+
+    /// <summary>
     /// Gets or sets how often <see cref="Store.ExecuteAsync"/> decides again if a command could not
     /// be written because something else was written to its subject after the state was read.
     /// The store then reads the state anew and decides on it, as if the command had arrived a

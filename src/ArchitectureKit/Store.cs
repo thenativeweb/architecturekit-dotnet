@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,6 +32,8 @@ public sealed class Store
 
     private readonly string _source;
 
+    private readonly int _conflictRetries;
+
     private readonly bool _isHashVerificationEnabled;
 
     private readonly byte[]? _signatureVerificationKey;
@@ -50,6 +53,13 @@ public sealed class Store
 
         options ??= new StoreOptions();
 
+        if (options.ConflictRetries < 0)
+        {
+            throw new ArgumentException(
+                $"The option {nameof(StoreOptions.ConflictRetries)} needs a number of retries that is not negative, not {options.ConflictRetries}.",
+                nameof(options));
+        }
+
         if (options.SignatureVerificationKey is { } key && !IsEd25519PublicKeyInPkixFormat(key))
         {
             throw new ArgumentException(
@@ -66,6 +76,7 @@ public sealed class Store
 
         _client = client;
         _source = source;
+        _conflictRetries = options.ConflictRetries;
         _isHashVerificationEnabled = options.IsHashVerificationEnabled;
 
         // The store keeps a key of its own, so that changing the array it was given changes nothing
@@ -170,6 +181,36 @@ public sealed class Store
         var declared = Precondition.CheckedOf(command);
         var subject = command.Subject ?? throw new PermanentException($"The command '{TypeNames.Of(command.GetType())}' has a subject that is null.");
 
+        // Only a conflict on the state that was read can be resolved by reading it anew, so a
+        // command that does not check it is never decided again (see StoreOptions.ConflictRetries).
+        var retries = declared.Any(precondition => precondition.IsOnStateRead) ? _conflictRetries : 0;
+
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await ExecuteOnceAsync(decider, command, subject, declared, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ConflictException conflict) when (attempt < retries && !cancellationToken.IsCancellationRequested && !IsOnAnotherPrecondition(conflict, declared))
+            {
+                // The state has moved on, so the command is decided again on the new state.
+            }
+        }
+    }
+
+    // Tells whether the database names a precondition other than OnStateRead as the one that did
+    // not hold, which deciding again cannot change.
+    private static bool IsOnAnotherPrecondition(ConflictException conflict, IReadOnlyList<Precondition> declared) =>
+        Precondition.Violated(conflict, declared) is { IsOnStateRead: false };
+
+    private async Task<IReadOnlyList<Event>> ExecuteOnceAsync<TCommand, TState>(
+        Decider<TCommand, TState> decider,
+        TCommand command,
+        string subject,
+        IReadOnlyList<Precondition> declared,
+        CancellationToken cancellationToken)
+        where TCommand : ICommand
+    {
         var (state, lastEventId) = await FoldAsync(decider.State, subject, cancellationToken).ConfigureAwait(false);
         var events = await decider.DecideAsync(command, state, cancellationToken).ConfigureAwait(false);
 

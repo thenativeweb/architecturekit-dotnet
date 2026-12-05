@@ -5,6 +5,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using EventSourcingDb;
 using DatabasePrecondition = EventSourcingDb.Types.Precondition;
 
 namespace ArchitectureKit;
@@ -272,6 +273,28 @@ public sealed record Precondition
         }
 
         return resolved;
+    }
+
+    // Returns the declared precondition that the database names as the one that did not hold, or
+    // null if it names none. A database that offers the v2 API refuses such a write with the code
+    // precondition-violated, and names the index of the precondition among those of the write in
+    // the details, as in {"precondition":1}, which is its index among the declared ones, since
+    // Resolve keeps their order. A database that offers just the v1 API names none. Details that
+    // cannot be read, that hold no index, or one beyond the declared preconditions, name none
+    // either, rather than one the kit would have to guess.
+    internal static Precondition? Violated(Exception failure, IReadOnlyList<Precondition> declared)
+    {
+        if (DatabaseFailures.Find<DbApiException>(failure) is not { Code: ErrorCodes.PreconditionViolated, Details: { ValueKind: JsonValueKind.Object } details })
+        {
+            return null;
+        }
+
+        if (!details.TryGetProperty("precondition", out var index) || index.ValueKind != JsonValueKind.Number || !index.TryGetInt32(out var position))
+        {
+            return null;
+        }
+
+        return position >= 0 && position < declared.Count ? declared[position] : null;
     }
 
     /// <inheritdoc/>

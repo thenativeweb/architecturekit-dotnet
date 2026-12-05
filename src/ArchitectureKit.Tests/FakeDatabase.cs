@@ -69,9 +69,9 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
 
     // Answers with an error of the v2 API, which the database reports with the status 200 within
     // the stream.
-    public static HttpResponseMessage Error(string code, string description)
+    public static HttpResponseMessage Error(string code, string description, string details = "{}")
     {
-        return Stream(Item("v2", "error", $$$"""{"code":"{{{code}}}","description":"{{{description}}}","details":{}}"""), End);
+        return Stream(Item("v2", "error", $$"""{"code":"{{code}}","description":"{{description}}","details":{{details}}}"""), End);
     }
 
     public static HttpResponseMessage Stream(params string[] lines)

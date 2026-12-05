@@ -153,8 +153,9 @@ internal static class DatabaseFailures
         Find<InvalidOperationException>(failure) is { Message: NotEventSourcingDbMessage };
 
     // Finds an exception of the given type in the failure or in its inner exceptions, as the client
-    // may wrap the failure, for example in its OutcomeUnknownException.
-    private static TException? Find<TException>(Exception failure) where TException : Exception
+    // may wrap the failure, for example in its OutcomeUnknownException, and as a category wraps the
+    // failure of the client.
+    internal static TException? Find<TException>(Exception failure) where TException : Exception
     {
         for (Exception? current = failure; current is not null; current = current.InnerException)
         {

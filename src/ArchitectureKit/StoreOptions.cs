@@ -7,6 +7,32 @@ namespace ArchitectureKit;
 public class StoreOptions
 {
     /// <summary>
+    /// Gets or sets how often <see cref="Store.ExecuteAsync"/> decides again if a command could not
+    /// be written because something else was written to its subject after the state was read.
+    /// The store then reads the state anew and decides on it, as if the command had arrived a
+    /// moment later. Defaults to 0, which reports the conflict right away.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This applies only to commands whose preconditions include <see cref="Precondition.OnStateRead"/>,
+    /// since only then can the conflict come from the state that was read. A command that checks
+    /// only a revision the caller hands over is never decided again: the caller has to learn about
+    /// the conflict, and deciding again would fail the same way. A command that checks
+    /// <see cref="Precondition.OnStateRead"/> together with other preconditions is decided again
+    /// only if <see cref="Precondition.OnStateRead"/> did not hold. A database that offers the v2
+    /// API names the precondition that did not hold, so if it is another one, the conflict is
+    /// reported at once. A database that offers just the v1 API names none, so then the command is
+    /// decided again whenever <see cref="Precondition.OnStateRead"/> is among its preconditions.
+    /// </para>
+    /// <para>
+    /// Once the retries are used up, or once the database names another precondition, the store
+    /// reports the conflict as a <see cref="ConflictException"/>. A write whose outcome is unknown is
+    /// never tried again, since its events may have been stored (see <see cref="OutcomeUnknownException"/>).
+    /// </para>
+    /// </remarks>
+    public int ConflictRetries { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the store checks the hash of every event it reads, before any
     /// upcaster or rule sees it. An event whose hash does not match its content makes reading
     /// fail with an <see cref="UnverifiedException"/>. Defaults to <see langword="true"/>.

@@ -15,11 +15,16 @@ public sealed class DatabaseFixture : IAsyncLifetime
 {
     private const string DefaultImageTag = "latest";
 
-    private readonly Container _container = new Container().WithImageTag(GetImageTag());
+    // The database signs the events it hands out, so that the tests of the signature verification
+    // need no database of their own. Signing changes nothing else about the events.
+    private readonly Container _container = new Container().WithImageTag(GetImageTag()).WithSigningKey();
 
     private IClient? _client;
 
     public IClient Client => _client ?? throw new InvalidOperationException("The database has not been started yet.");
+
+    // The key to verify the signatures of the database with, in the PKIX format.
+    public byte[] VerificationKey => _container.GetVerificationKey();
 
     public async ValueTask InitializeAsync()
     {

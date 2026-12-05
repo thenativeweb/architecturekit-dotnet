@@ -68,6 +68,10 @@ public sealed class State<TState>
     public IReadOnlyList<EventSchema> Schemas =>
         _schemas.Select(schema => schema with { Schema = (JsonObject)schema.Schema.DeepClone() }).ToArray();
 
+    // The event type the state starts from the latest event of, which the store asks the database
+    // to start reading from.
+    internal string? FromLatestEventType => _fromLatest;
+
     private string Name => TypeNames.Of(typeof(TState));
 
     /// <summary>
@@ -382,24 +386,30 @@ public sealed class State<TState>
         return Math.Max(index, 0);
     }
 
-    private TState Apply(TState current, string eventType, JsonNode data)
+    // The store names the subject it reads, since an event without a rule in the stream of a
+    // subject points to a wrong subject as often as to a missing rule.
+    private TState Apply(TState current, string eventType, JsonNode data, string? subject = null)
     {
         if (!_rules.TryGetValue(eventType, out var rule))
         {
-            throw new PermanentException($"The state '{Name}' has no rule for the event type {Quoted.Of(eventType)}.");
+            throw new PermanentException(subject is null
+                ? $"The state '{Name}' has no rule for the event type {Quoted.Of(eventType)}."
+                : $"The state '{Name}' has no rule for the event type {Quoted.Of(eventType)} on the subject {Quoted.Of(subject)}.");
         }
 
         return rule(current, data);
     }
 
-    private TState ApplyStored(TState current, Event stored)
+    // Applies a stored event after running the upcasters on it. The store hands over the subject
+    // it reads (see Apply).
+    internal TState ApplyStored(TState current, Event stored, string? subject = null)
     {
         var @event = UpcastEvent.FromStored(stored);
         var upcasted = _upcasters?.Apply(@event) ?? [@event];
 
         foreach (var next in upcasted)
         {
-            current = Apply(current, next.Type, next.Data);
+            current = Apply(current, next.Type, next.Data, subject);
         }
 
         return current;
@@ -410,7 +420,7 @@ public sealed class State<TState>
     // Returns a copy of the initial value that shares no data with it, for a read to start from. An
     // initial value that shares data with its copies needs a Clone function, since a rule would
     // otherwise change the initial value of every later read.
-    private TState CopyOfInitial()
+    internal TState CopyOfInitial()
     {
         if (_sharesInitial.Value && _clone is null)
         {

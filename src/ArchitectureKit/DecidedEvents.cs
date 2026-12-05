@@ -57,7 +57,7 @@ internal static class DecidedEvents
     {
         try
         {
-            return JsonSerializer.SerializeToElement(@event, @event.GetType(), JsonFormat.Options);
+            return DataOf(@event);
         }
         catch (Exception exception)
         {
@@ -66,4 +66,8 @@ internal static class DecidedEvents
                 exception);
         }
     }
+
+    // Writes the data of an event as JSON, as the store writes it, by its type at runtime, so that
+    // an event handed over as IEvent is written with all of its properties.
+    public static JsonElement DataOf(IEvent @event) => JsonSerializer.SerializeToElement(@event, @event.GetType(), JsonFormat.Options);
 }

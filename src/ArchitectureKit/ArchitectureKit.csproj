@@ -39,6 +39,12 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="ArchitectureKit.Tests" />
+
+        <!--
+            The testing package refuses and encodes the events of a decider exactly as the store does,
+            by calling the same internal functions, rather than repeating them.
+        -->
+        <InternalsVisibleTo Include="ArchitectureKit.Testing" />
     </ItemGroup>
 
 </Project>

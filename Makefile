@@ -1,18 +1,26 @@
 LIBRARY := src/ArchitectureKit/ArchitectureKit.csproj
+TESTS := src/ArchitectureKit.Tests/ArchitectureKit.Tests.csproj
 
-qa: restore analyze
+qa: restore analyze test
 
 restore:
 	@dotnet restore $(LIBRARY)
+	@dotnet restore $(TESTS)
 
 analyze:
 	@dotnet format $(LIBRARY) --no-restore --verify-no-changes
+	@dotnet format $(TESTS) --no-restore --verify-no-changes
+
+test:
+	@dotnet test --project $(TESTS)
 
 format: restore
 	@dotnet format $(LIBRARY) --no-restore
+	@dotnet format $(TESTS) --no-restore
 
 clean:
 	@dotnet clean $(LIBRARY)
+	@dotnet clean $(TESTS)
 
 build: clean
 	$(eval VERSION_RAW=$(shell git tag --points-at HEAD))
@@ -26,4 +34,5 @@ build: clean
 		clean \
 		format \
 		qa \
-		restore
+		restore \
+		test

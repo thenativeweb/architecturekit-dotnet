@@ -2,7 +2,7 @@ using System;
 
 namespace ArchitectureKit;
 
-// The reason why a schema can not be derived, as it is found deep within the derivation. It is
+// The reason why a schema cannot be derived, as it is found deep within the derivation. It is
 // thrown rather than returned, since it ends the whole derivation, and it is turned into the
 // exception the caller sees by the entry point, which alone knows how to name what was asked for.
 //
@@ -12,7 +12,7 @@ namespace ArchitectureKit;
 internal sealed class SchemaRefusal(Type? type, string? path, string predicate, string? hint, Exception? innerException = null)
     : Exception(predicate, innerException)
 {
-    // The statement says what can not be derived, such as "The schema of 'Order' cannot be
+    // The statement says what cannot be derived, such as "The schema of 'Order' cannot be
     // derived", and the refusal adds why.
     public string Describe(string statement)
     {

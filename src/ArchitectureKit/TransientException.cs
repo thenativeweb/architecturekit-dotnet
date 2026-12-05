@@ -4,7 +4,7 @@ namespace ArchitectureKit;
 
 /// <summary>
 /// The same attempt may succeed later, unchanged. A write that failed with it has certainly stored
-/// nothing, so trying it again can not store its events twice.
+/// nothing, so trying it again cannot store its events twice.
 /// </summary>
 /// <remarks>
 /// A failure of the database keeps the exception of the client as its inner exception, so that

@@ -4,7 +4,7 @@ namespace ArchitectureKit;
 
 /// <summary>
 /// Trying again will not help, since something is wrong with the code, the data, or the
-/// configuration, for example an event whose data can not be written as JSON, or a database that
+/// configuration, for example an event whose data cannot be written as JSON, or a database that
 /// does not support what a request needs and has to be upgraded.
 /// </summary>
 /// <remarks>

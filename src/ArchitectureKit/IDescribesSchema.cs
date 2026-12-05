@@ -11,7 +11,7 @@ namespace ArchitectureKit;
 /// <remarks>
 /// <para>
 /// An own schema can describe more than a derived one, for example a pattern for a string, or
-/// what a converter of the type writes, which the kit can not derive. It is used as it is, so it
+/// what a converter of the type writes, which the kit cannot derive. It is used as it is, so it
 /// has to describe exactly what is written for the type.
 /// </para>
 /// <para>

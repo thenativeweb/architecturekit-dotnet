@@ -102,7 +102,7 @@ public class JsonFormatTests
     }
 
     [Fact]
-    public void CanNotBeChanged()
+    public void CannotBeChanged()
     {
         Assert.True(JsonFormat.Options.IsReadOnly);
     }

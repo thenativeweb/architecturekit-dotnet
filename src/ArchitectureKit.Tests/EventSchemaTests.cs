@@ -79,7 +79,7 @@ public class EventSchemaTests(DatabaseFixture database)
     }
 
     [Fact]
-    public void RefusesAnEventWhoseSchemaCanNotBeDerivedAndNamesTheEventType()
+    public void RefusesAnEventWhoseSchemaCannotBeDerivedAndNamesTheEventType()
     {
         var exception = Assert.Throws<InvalidOperationException>(EventSchema.Of<Unregistrable>);
 

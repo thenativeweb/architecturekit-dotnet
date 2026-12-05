@@ -10,7 +10,7 @@ using System.Text.Json.Serialization.Metadata;
 namespace ArchitectureKit;
 
 // Derives the schema of a type by the rules of the kit, which are fixed, since a registered schema
-// can not be changed.
+// cannot be changed.
 //
 // What a type is written as is taken from the contract System.Text.Json builds for it with the
 // options of the kit: which properties are written, under which names, in which order, and by
@@ -181,7 +181,7 @@ internal sealed class SchemaDeriver
         }
 
         // Extension data is written as properties of any name next to the declared ones, so the
-        // properties of the object can not be listed.
+        // properties of the object cannot be listed.
         if (typeInfo.Properties.Any(property => property.IsExtensionData))
         {
             throw new SchemaRefusal(type, path, "has a property for extension data", OwnSchemaHint(type));
@@ -255,7 +255,7 @@ internal sealed class SchemaDeriver
     }
 
     // A converter on a property takes precedence over the own schema of the type of the property,
-    // so it can not be described, except for the converters of System.Text.Json for enums, which
+    // so it cannot be described, except for the converters of System.Text.Json for enums, which
     // write what is known.
     private static JsonObject DescribeConvertedProperty(Type propertyType, JsonConverterAttribute converterAttribute, string path, bool isOptional)
     {
@@ -465,7 +465,7 @@ internal sealed class SchemaDeriver
 
     // A class inherits the own schema of its base class, which describes the base class alone,
     // while the serializer writes the properties of the derived class as well. The schema would not
-    // describe what is written, and it can not be changed once it is registered.
+    // describe what is written, and it cannot be changed once it is registered.
     private static void RefuseInheritedOwnSchema(Type type, string? path)
     {
         if (!HasOwnSchema(type))
@@ -487,7 +487,7 @@ internal sealed class SchemaDeriver
             $"Give '{TypeNames.Of(type)}' its own schema, or use composition instead of inheritance.");
     }
 
-    // An interface can not be asked for its own schema, since the serializer writes the value it
+    // An interface cannot be asked for its own schema, since the serializer writes the value it
     // holds, so it is described as if it had none.
     private static bool HasOwnSchema(Type type) => !type.IsInterface && typeof(IDescribesSchema).IsAssignableFrom(type);
 

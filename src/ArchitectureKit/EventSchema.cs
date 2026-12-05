@@ -17,13 +17,13 @@ public sealed record EventSchema(string EventType, JsonObject Schema)
     /// <see cref="Schemas.Derive{T}"/>).
     /// </summary>
     /// <remarks>
-    /// An event type whose schema can not be derived is a programming error, and so is one that
+    /// An event type whose schema cannot be derived is a programming error, and so is one that
     /// has its own schema only from a base class, since that schema describes the base class
     /// alone. The exception names the event type and says how to resolve it.
     /// </remarks>
     /// <typeparam name="TEvent">The type of the event.</typeparam>
     /// <returns>The schema of the event type, which belongs to the caller.</returns>
-    /// <exception cref="InvalidOperationException">The schema of <typeparamref name="TEvent"/> can not be derived.</exception>
+    /// <exception cref="InvalidOperationException">The schema of <typeparamref name="TEvent"/> cannot be derived.</exception>
     public static EventSchema Of<TEvent>() where TEvent : IEvent<TEvent>
     {
         var eventType = TEvent.EventType;

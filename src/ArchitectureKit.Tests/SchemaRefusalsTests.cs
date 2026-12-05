@@ -88,7 +88,7 @@ public class SchemaRefusalsTests
     }
 
     [Fact]
-    public void RefusesKeysThatCanNotBeWrittenAsPropertyNames()
+    public void RefusesKeysThatCannotBeWrittenAsPropertyNames()
     {
         var exception = Assert.Throws<InvalidOperationException>(Schemas.Derive<HasAddressKeys>);
 
@@ -213,7 +213,7 @@ public class SchemaRefusalsTests
     }
 
     [Fact]
-    public void RefusesACollectionADictionaryAndANullableValueOfATypeThatCanNotBeDerived()
+    public void RefusesACollectionADictionaryAndANullableValueOfATypeThatCannotBeDerived()
     {
         Assert.Contains("its property 'secrets' uses the type 'ArchitectureKit.Tests.Secret'",
             Assert.Throws<InvalidOperationException>(Schemas.Derive<HasSecrets>).Message);

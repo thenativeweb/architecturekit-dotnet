@@ -8,7 +8,7 @@ namespace ArchitectureKit;
 
 // The kit writes and reads the data of events with options of its own, rather than with those of
 // the client, since the schemas it derives describe what exactly these options write. A schema
-// can not be changed once it is registered, so these options can not be changed either, neither
+// cannot be changed once it is registered, so these options cannot be changed either, neither
 // by the application nor by the kit without breaking the schemas registered so far.
 internal static class JsonFormat
 {
@@ -45,7 +45,7 @@ internal static class JsonFormat
     }
 
     // An enum is written as the camelCase text of its name, since a number says nothing once the
-    // members of the enum are reordered, and a stored event can not be changed afterwards.
+    // members of the enum are reordered, and a stored event cannot be changed afterwards.
     //
     // A converter in the options takes precedence over a [JsonConverter] attribute on a type, so
     // this factory leaves out an enum that has a converter of its own, such as

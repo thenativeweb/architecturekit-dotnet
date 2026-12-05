@@ -13,7 +13,7 @@ public class NotARevisionException : FormatException
 {
     // Only the kit throws it, so that the revision it names is always the value that was refused.
     internal NotARevisionException(string revision)
-        : base($"The value '{revision}' is not a revision, since a revision is a decimal number from 0 to {ArchitectureKit.Revision.Largest}.")
+        : base($"The value {Quoted.Of(revision)} is not a revision, since a revision is a decimal number from 0 to {ArchitectureKit.Revision.Largest}.")
     {
         Revision = revision;
     }

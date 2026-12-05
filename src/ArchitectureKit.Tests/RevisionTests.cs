@@ -38,6 +38,17 @@ public class RevisionTests
         Assert.Equal($"The value '{revision}' is not a revision, since a revision is a decimal number from 0 to 9223372036854775807.", exception.Message);
     }
 
+    // A message may end up in a log, so what it quotes cannot start a line of its own, while the
+    // exception keeps the value as it is.
+    [Fact]
+    public void QuotesControlCharactersInTheMessage()
+    {
+        var exception = Assert.Throws<NotARevisionException>(() => Revision.Parse("1\n"));
+
+        Assert.Equal("1\n", exception.Revision);
+        Assert.Equal("The value '1\\n' is not a revision, since a revision is a decimal number from 0 to 9223372036854775807.", exception.Message);
+    }
+
     // A value that is not a revision usually comes from the caller, so it belongs to no category,
     // and it is the exception that .NET throws for a value that cannot be parsed.
     [Fact]

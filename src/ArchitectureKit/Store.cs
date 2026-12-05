@@ -28,7 +28,10 @@ public sealed class Store
 
     private const int Ed25519KeyLength = 32;
 
-    private readonly IClient _client;
+    // Returns the client for a request. A store that the container creates gets a client from the
+    // container for every request, since the clients of AddEventSourcingDb are typed HttpClients,
+    // which must not be held on to, so that the handlers below them can be renewed.
+    private readonly Func<IClient> _getClient;
 
     private readonly string _source;
 
@@ -50,41 +53,22 @@ public sealed class Store
     /// <exception cref="ArgumentNullException"><paramref name="client"/> or <paramref name="source"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="options"/> contradict each other, or hold a key that is not an Ed25519 public key in the PKIX format.</exception>
     public Store(IClient client, string source, StoreOptions? options = null)
+        : this(GetClientOf(client), source, options)
     {
-        ArgumentNullException.ThrowIfNull(client);
+    }
+
+    internal Store(Func<IClient> getClient, string source, StoreOptions? options)
+    {
         ArgumentNullException.ThrowIfNull(source);
 
         options ??= new StoreOptions();
 
-        if (options.MaxCachedSubjects < 0)
+        if (ProblemWith(options) is { } problem)
         {
-            throw new ArgumentException(
-                $"The option {nameof(StoreOptions.MaxCachedSubjects)} needs a number of subjects that is not negative, not {options.MaxCachedSubjects}.",
-                nameof(options));
+            throw new ArgumentException(problem, nameof(options));
         }
 
-        if (options.ConflictRetries < 0)
-        {
-            throw new ArgumentException(
-                $"The option {nameof(StoreOptions.ConflictRetries)} needs a number of retries that is not negative, not {options.ConflictRetries}.",
-                nameof(options));
-        }
-
-        if (options.SignatureVerificationKey is { } key && !IsEd25519PublicKeyInPkixFormat(key))
-        {
-            throw new ArgumentException(
-                $"The option {nameof(StoreOptions.SignatureVerificationKey)} needs an Ed25519 public key in the PKIX format.",
-                nameof(options));
-        }
-
-        if (options.SignatureVerificationKey is not null && !options.IsHashVerificationEnabled)
-        {
-            throw new ArgumentException(
-                $"The option {nameof(StoreOptions.IsHashVerificationEnabled)} cannot be turned off while the option {nameof(StoreOptions.SignatureVerificationKey)} is set, since checking a signature includes checking the hash.",
-                nameof(options));
-        }
-
-        _client = client;
+        _getClient = getClient;
         _source = source;
         _conflictRetries = options.ConflictRetries;
         _states = options.MaxCachedSubjects > 0 ? new StateCache(options.MaxCachedSubjects) : null;
@@ -93,6 +77,43 @@ public sealed class Store
         // The store keeps a key of its own, so that changing the array it was given changes nothing
         // about a store in use, as for every other option.
         _signatureVerificationKey = options.SignatureVerificationKey?.Clone() as byte[];
+    }
+
+    // Tells what is wrong with the options, or null if nothing is. The constructor refuses such
+    // options, and so does the validation of the options of AddArchitectureKit, with the same
+    // message, so that a mistake reads the same, however the store is created.
+    internal static string? ProblemWith(StoreOptions options)
+    {
+        if (options.MaxCachedSubjects < 0)
+        {
+            return $"The option {nameof(StoreOptions.MaxCachedSubjects)} needs a number of subjects that is not negative, not {options.MaxCachedSubjects}.";
+        }
+
+        if (options.ConflictRetries < 0)
+        {
+            return $"The option {nameof(StoreOptions.ConflictRetries)} needs a number of retries that is not negative, not {options.ConflictRetries}.";
+        }
+
+        if (options.SignatureVerificationKey is { } key && !IsEd25519PublicKeyInPkixFormat(key))
+        {
+            return $"The option {nameof(StoreOptions.SignatureVerificationKey)} needs an Ed25519 public key in the PKIX format.";
+        }
+
+        if (options.SignatureVerificationKey is not null && !options.IsHashVerificationEnabled)
+        {
+            return $"The option {nameof(StoreOptions.IsHashVerificationEnabled)} cannot be turned off while the option {nameof(StoreOptions.SignatureVerificationKey)} is set, since checking a signature includes checking the hash.";
+        }
+
+        return null;
+    }
+
+    // Checks the client before the constructor chain goes on, so that a missing client is reported
+    // as the argument it is, rather than on the first request.
+    private static Func<IClient> GetClientOf(IClient client)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+
+        return () => client;
     }
 
     /// <summary>
@@ -352,7 +373,7 @@ public sealed class Store
         const string doing = "reading the registered schemas";
         var registered = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
-        var eventTypes = _client.ReadEventTypesAsync(cancellationToken).GetAsyncEnumerator(cancellationToken);
+        var eventTypes = _getClient().ReadEventTypesAsync(cancellationToken).GetAsyncEnumerator(cancellationToken);
         await using (eventTypes.ConfigureAwait(false))
         {
             while (await MoveNextAsync(eventTypes, doing, cancellationToken).ConfigureAwait(false))
@@ -384,7 +405,7 @@ public sealed class Store
 
         try
         {
-            await _client.RegisterEventSchemaAsync(eventType, schema, CancellationToken.None).ConfigureAwait(false);
+            await _getClient().RegisterEventSchemaAsync(eventType, schema, CancellationToken.None).ConfigureAwait(false);
 
             return null;
         }
@@ -562,7 +583,7 @@ public sealed class Store
     {
         try
         {
-            return await _client.WriteEventsAsync(candidates, preconditions, CancellationToken.None).ConfigureAwait(false);
+            return await _getClient().WriteEventsAsync(candidates, preconditions, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -614,7 +635,7 @@ public sealed class Store
                 : null);
         var doing = $"reading the subject {Quoted.Of(subject)}";
 
-        var events = _client.ReadEventsAsync(subject, options, cancellationToken).GetAsyncEnumerator(cancellationToken);
+        var events = _getClient().ReadEventsAsync(subject, options, cancellationToken).GetAsyncEnumerator(cancellationToken);
         await using (events.ConfigureAwait(false))
         {
             while (await MoveNextAsync(events, doing, cancellationToken).ConfigureAwait(false))

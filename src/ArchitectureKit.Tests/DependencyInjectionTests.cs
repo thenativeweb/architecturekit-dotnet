@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using ArchitectureKit.DependencyInjection;
+using EventSourcingDb;
+using EventSourcingDb.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace ArchitectureKit.Tests;
+
+public class DependencyInjectionTests(DatabaseFixture database)
+{
+    private const string Source = "https://architecturekit.test";
+
+    private static readonly State<int> _countState = new State<int>(0).Evolve<BookBorrowed>((count, _) => count + 1);
+
+    // The null-forgiving operator passes what a caller without nullable reference types can pass.
+    [Fact]
+    public void RefusesNull()
+    {
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddArchitectureKit(null!, Configuration([])));
+        Assert.Throws<ArgumentNullException>(() => new ServiceCollection().AddArchitectureKit(null!));
+    }
+
+    [Fact]
+    public void ReturnsTheServicesToGoOnWith()
+    {
+        var services = new ServiceCollection();
+
+        Assert.Same(services, services.AddArchitectureKit(Configuration([])));
+    }
+
+    [Fact]
+    public async Task RegistersAStoreThatWritesWithTheSourceOfTheOptions()
+    {
+        await using var provider = Provider(new() { ["ArchitectureKit:Source"] = Source });
+        var store = provider.GetRequiredService<Store>();
+        var subject = UniqueNames.Subject("dependency-injection");
+        var decider = Decider.For(_countState, (BorrowBook _, int _) => (IReadOnlyList<IEvent>)[new BookBorrowed()]);
+
+        var written = await store.ExecuteAsync(decider, new BorrowBook(subject), TestContext.Current.CancellationToken);
+
+        Assert.Equal(Source, Assert.Single(written).Source);
+        Assert.Equal(1, await store.LoadAsync(_countState, subject, TestContext.Current.CancellationToken));
+    }
+
+    // A store that was built anew for every scope would start with an empty state cache each time.
+    [Fact]
+    public async Task RegistersTheStoreOnce()
+    {
+        await using var provider = Provider(new() { ["ArchitectureKit:Source"] = Source });
+        await using var scope = provider.CreateAsyncScope();
+
+        Assert.Same(provider.GetRequiredService<Store>(), scope.ServiceProvider.GetRequiredService<Store>());
+    }
+
+    [Fact]
+    public async Task BindsTheOptionsFromTheSectionArchitectureKit()
+    {
+        await using var provider = Provider(new()
+        {
+            ["ArchitectureKit:Source"] = Source,
+            ["ArchitectureKit:MaxCachedSubjects"] = "100",
+            ["ArchitectureKit:ConflictRetries"] = "3",
+            ["ArchitectureKit:IsHashVerificationEnabled"] = "true",
+            ["ArchitectureKit:SignatureVerificationKey"] = Convert.ToBase64String(database.VerificationKey),
+        });
+
+        var options = provider.GetRequiredService<IOptions<ArchitectureKitOptions>>().Value;
+
+        Assert.Equal(Source, options.Source);
+        Assert.Equal(100, options.MaxCachedSubjects);
+        Assert.Equal(3, options.ConflictRetries);
+        Assert.True(options.IsHashVerificationEnabled);
+        Assert.Equal(database.VerificationKey, options.SignatureVerificationKey);
+    }
+
+    [Fact]
+    public async Task ConfiguresTheOptionsAfterTheyAreBound()
+    {
+        await using var provider = Provider(
+            new() { ["ArchitectureKit:Source"] = Source, ["ArchitectureKit:ConflictRetries"] = "3" },
+            options => options.ConflictRetries = 5);
+
+        Assert.Equal(5, provider.GetRequiredService<IOptions<ArchitectureKitOptions>>().Value.ConflictRetries);
+    }
+
+    [Fact]
+    public async Task VerifiesTheSignaturesWithTheKeyOfTheOptions()
+    {
+        var subject = UniqueNames.Subject("dependency-injection");
+        var decider = Decider.For(_countState, (BorrowBook _, int _) => (IReadOnlyList<IEvent>)[new BookBorrowed()]);
+        await new Store(database.Client, Source).ExecuteAsync(decider, new BorrowBook(subject), TestContext.Current.CancellationToken);
+
+        await using var provider = Provider(new()
+        {
+            ["ArchitectureKit:Source"] = Source,
+            ["ArchitectureKit:SignatureVerificationKey"] = Convert.ToBase64String(TestKeys.AnotherVerificationKey),
+        });
+
+        await Assert.ThrowsAsync<UnverifiedException>(() => provider.GetRequiredService<Store>().LoadAsync(_countState, subject, TestContext.Current.CancellationToken));
+    }
+
+    public static TheoryData<string, string, string> InvalidOptions => new()
+    {
+        { "MaxCachedSubjects", "-1", "The option MaxCachedSubjects needs a number of subjects that is not negative, not -1." },
+        { "ConflictRetries", "-1", "The option ConflictRetries needs a number of retries that is not negative, not -1." },
+        { "SignatureVerificationKey", Convert.ToBase64String(new byte[32]), "The option SignatureVerificationKey needs an Ed25519 public key in the PKIX format." },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidOptions))]
+    public async Task RefusesInvalidOptionsOnStartWithTheMessageOfTheStore(string option, string value, string message)
+    {
+        await using var provider = Provider(new() { ["ArchitectureKit:Source"] = Source, [$"ArchitectureKit:{option}"] = value });
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(provider));
+
+        Assert.Equal([message], exception.Failures);
+    }
+
+    [Fact]
+    public async Task RefusesOptionsThatContradictEachOtherOnStart()
+    {
+        await using var provider = Provider(new()
+        {
+            ["ArchitectureKit:Source"] = Source,
+            ["ArchitectureKit:IsHashVerificationEnabled"] = "false",
+            ["ArchitectureKit:SignatureVerificationKey"] = Convert.ToBase64String(database.VerificationKey),
+        });
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(provider));
+
+        Assert.Equal(
+            ["The option IsHashVerificationEnabled cannot be turned off while the option SignatureVerificationKey is set, since checking a signature includes checking the hash."],
+            exception.Failures);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task RefusesOptionsWithoutASourceOnStart(string? source)
+    {
+        await using var provider = Provider(new() { ["ArchitectureKit:Source"] = source });
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(provider));
+
+        Assert.Equal(["The option Source needs the source of the events the store writes."], exception.Failures);
+    }
+
+    // A client that the container resolves is a typed HttpClient, which must not be held on to, so
+    // that the handlers below it can be renewed, for example to follow a change of DNS.
+    [Fact]
+    public async Task GetsAClientFromTheContainerForEveryRequest()
+    {
+        var fakeDatabase = new FakeDatabase(_ => FakeDatabase.Events([]));
+        var clients = 0;
+        var services = new ServiceCollection();
+        services.AddTransient<IClient>(_ =>
+        {
+            Interlocked.Increment(ref clients);
+            return fakeDatabase.CreateClient();
+        });
+        services.AddArchitectureKit(Configuration(new() { ["ArchitectureKit:Source"] = Source }));
+        await using var provider = services.BuildServiceProvider();
+
+        var store = provider.GetRequiredService<Store>();
+        Assert.Equal(0, clients);
+
+        await store.LoadAsync(_countState, "/books/42", TestContext.Current.CancellationToken);
+        await store.LoadAsync(_countState, "/books/42", TestContext.Current.CancellationToken);
+        Assert.Equal(2, clients);
+    }
+
+    // Checks the options as the host does when the application starts. .NET 11 does that
+    // asynchronously, and marks the synchronous way of .NET 10 as obsolete.
+    private static async Task ValidateOnStartAsync(IServiceProvider provider)
+    {
+#if NET11_0_OR_GREATER
+        await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
+#else
+        provider.GetRequiredService<IStartupValidator>().Validate();
+        await Task.CompletedTask;
+#endif
+    }
+
+    private ServiceProvider Provider(Dictionary<string, string?> settings, Action<ArchitectureKitOptions>? configureOptions = null)
+    {
+        settings["EventSourcingDb:BaseUrl"] = database.BaseUrl.ToString();
+        settings["EventSourcingDb:ApiToken"] = database.ApiToken;
+
+        var configuration = Configuration(settings);
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEventSourcingDb(configuration);
+        services.AddArchitectureKit(configuration, configureOptions);
+
+        return services.BuildServiceProvider();
+    }
+
+    private static IConfiguration Configuration(Dictionary<string, string?> settings) => new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+
+    public sealed record BorrowBook(string Subject) : ICommand
+    {
+        public IReadOnlyList<Precondition> Preconditions => [Precondition.OnStateRead()];
+    }
+
+    public sealed record BookBorrowed : IEvent<BookBorrowed>
+    {
+        public static string EventType => "io.architecturekit.test.dependency-injection.book-borrowed";
+    }
+}

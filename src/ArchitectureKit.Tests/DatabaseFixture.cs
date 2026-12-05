@@ -23,6 +23,10 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     public IClient Client => _client ?? throw new InvalidOperationException("The database has not been started yet.");
 
+    public Uri BaseUrl => _container.GetBaseUrl();
+
+    public string ApiToken => _container.GetApiToken();
+
     // The key to verify the signatures of the database with, in the PKIX format.
     public byte[] VerificationKey => _container.GetVerificationKey();
 

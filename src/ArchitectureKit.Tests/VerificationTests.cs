@@ -10,14 +10,6 @@ public class VerificationTests(DatabaseFixture database)
 {
     private const string Source = "https://architecturekit.test";
 
-    // What every Ed25519 public key in the PKIX format starts with: the structure of the key and
-    // the identifier of the algorithm, 1.3.101.112.
-    private const string Ed25519PkixPrefix = "302a300506032b6570032100";
-
-    // The public key of the first test vector of RFC 8032, which is a valid key, but not the one
-    // the database signs with.
-    private static readonly byte[] _anotherKey = Convert.FromHexString(Ed25519PkixPrefix + "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
-
     private static readonly State<Book> _bookState =
         new State<Book>(new Book(null))
             .Evolve<BookAcquired>((book, acquired) => book with { Title = acquired.Title });
@@ -41,7 +33,7 @@ public class VerificationTests(DatabaseFixture database)
     {
         var subject = UniqueNames.Subject("book");
         var written = await WriteAsync(subject, "2001 - A Space Odyssey");
-        var store = new Store(database.Client, Source, new StoreOptions { SignatureVerificationKey = _anotherKey });
+        var store = new Store(database.Client, Source, new StoreOptions { SignatureVerificationKey = TestKeys.AnotherVerificationKey });
 
         var exception = await Assert.ThrowsAsync<UnverifiedException>(() => store.LoadAsync(_bookState, subject, TestContext.Current.CancellationToken));
 
@@ -147,7 +139,7 @@ public class VerificationTests(DatabaseFixture database)
     [InlineData("")]
     [InlineData("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")]
     [InlineData("302a300506032b656e032100d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")]
-    [InlineData(Ed25519PkixPrefix + "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a00")]
+    [InlineData(TestKeys.Ed25519PkixPrefix + "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a00")]
     public void RefusesAKeyThatIsNotAnEd25519PublicKeyInThePkixFormat(string key)
     {
         var exception = Assert.Throws<ArgumentException>(() => new Store(database.Client, Source, new StoreOptions { SignatureVerificationKey = Convert.FromHexString(key) }));

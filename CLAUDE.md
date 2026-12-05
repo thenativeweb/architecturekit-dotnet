@@ -14,6 +14,7 @@ ArchitectureKit provides building blocks for DDD-based applications with CQRS an
 Everything is under `src/`:
 
 - `ArchitectureKit/` – the core package.
+- `ArchitectureKit.Tests/` – the tests of the core package, which share one EventSourcingDB started through Testcontainers.
 
 ## Conventions
 

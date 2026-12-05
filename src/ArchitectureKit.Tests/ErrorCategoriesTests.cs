@@ -35,6 +35,16 @@ public class ErrorCategoriesTests
         Assert.False(permanent is DomainException || permanent is TransientException);
     }
 
+    // Neither trying again nor giving up is right for a write whose events may have been stored, so
+    // it belongs to no category, and a caller has to find out what happened.
+    [Fact]
+    public void SortsAnUnknownOutcomeIntoNoCategory()
+    {
+        Exception outcomeUnknown = new OutcomeUnknownException();
+
+        Assert.False(outcomeUnknown is DomainException || outcomeUnknown is TransientException || outcomeUnknown is PermanentException);
+    }
+
     // A failure that is written for the caller may reach them with its text, so the text names
     // what is wrong rather than the library it comes from.
     [Theory]
@@ -42,6 +52,7 @@ public class ErrorCategoriesTests
     [InlineData(typeof(PermanentException), "A permanent failure occurred.")]
     [InlineData(typeof(ConflictException), "A precondition did not hold.")]
     [InlineData(typeof(UnverifiedException), "An event could not be verified.")]
+    [InlineData(typeof(OutcomeUnknownException), "The outcome of a write is unknown, since its events may have been stored.")]
     public void DescribesEachCategoryWithoutAMessageOfItsOwn(Type category, string text)
     {
         var exception = Activator.CreateInstance(category);
@@ -61,6 +72,7 @@ public class ErrorCategoriesTests
             new ConflictException("The message.", cause),
             new PermanentException("The message.", cause),
             new UnverifiedException("The message.", cause),
+            new OutcomeUnknownException("The message.", cause),
         };
 
         foreach (var exception in exceptions)

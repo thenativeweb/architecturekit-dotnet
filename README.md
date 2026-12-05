@@ -77,3 +77,48 @@ To check a decision without a database, build the state from the events it is de
 var book = bookState.Replay(new BookAcquired("2001 – A Space Odyssey", "Arthur C. Clarke", "978-0756906788"));
 var events = await borrowBook.DecideAsync(new BorrowBook("42", "jane"), book);
 ```
+
+To work with EventSourcingDB, create a client, and a store with the client and the source to use for all events you write:
+
+```csharp
+using EventSourcingDb;
+
+var client = new Client(new Uri("http://localhost:3000"), "secret");
+var store = new Store(client, "https://library.eventsourcingdb.io");
+```
+
+Register the schemas of the events on every start. For an event type that the database knows already, this checks that the registered schema is still the same:
+
+```csharp
+await store.RegisterSchemasAsync(bookState.Schemas);
+```
+
+Execute the command, which reads the state of its subject, lets the decider decide on it, and writes the events under the preconditions of the command:
+
+```csharp
+var writtenEvents = await store.ExecuteAsync(borrowBook, new BorrowBook("42", "jane"));
+```
+
+In an application with a host, register the client and the store with the container instead:
+
+```csharp
+using ArchitectureKit.DependencyInjection;
+using EventSourcingDb.DependencyInjection;
+
+builder.Services.AddEventSourcingDb(builder.Configuration);
+builder.Services.AddArchitectureKit(builder.Configuration);
+```
+
+Both read their options from the configuration, which is checked when the application starts:
+
+```json
+{
+  "EventSourcingDb": {
+    "BaseUrl": "http://localhost:3000",
+    "ApiToken": "secret"
+  },
+  "ArchitectureKit": {
+    "Source": "https://library.eventsourcingdb.io"
+  }
+}
+```

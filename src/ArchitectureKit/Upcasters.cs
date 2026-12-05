@@ -59,6 +59,10 @@ public sealed class Upcasters
         return this;
     }
 
+    // The event types that have an upcaster, for the state cache, which tells states apart by them
+    // (see StateShape).
+    internal IEnumerable<string> EventTypes => _byType.Keys;
+
     // Runs the chain for one stored event and returns what the states or projections should see.
     // An event without an upcaster passes through untouched.
     internal IReadOnlyList<UpcastEvent> Apply(UpcastEvent @event)

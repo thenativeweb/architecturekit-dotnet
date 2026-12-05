@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using EventSourcingDb;
 using DatabasePrecondition = EventSourcingDb.Types.Precondition;
 
 namespace ArchitectureKit;
@@ -211,11 +213,18 @@ public sealed record Precondition
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        _ = CheckedOf(command);
+    }
+
+    // Checks the preconditions of a command as Check does, and returns them, so that the store works
+    // on the very preconditions it checked, even for a command that returns new ones every time.
+    internal static IReadOnlyList<Precondition> CheckedOf(ICommand command)
+    {
         // A command may return null although its type says otherwise, which declares none, too.
-        var declared = command.Preconditions ?? [];
+        var declared = (command.Preconditions ?? []).ToArray();
         var commandName = TypeNames.Of(command.GetType());
 
-        if (declared.Count == 0)
+        if (declared.Length == 0)
         {
             throw new PermanentException(
                 $"The command '{commandName}' declares no preconditions; use Precondition.Unconditionally() to write without any.");
@@ -226,7 +235,7 @@ public sealed record Precondition
             throw new PermanentException($"The command '{commandName}' declares a precondition that is null.");
         }
 
-        if (declared.Count > 1 && declared.Any(precondition => precondition.IsUnconditional))
+        if (declared.Length > 1 && declared.Any(precondition => precondition.IsUnconditional))
         {
             throw new PermanentException($"The command '{commandName}' combines Precondition.Unconditionally() with other preconditions.");
         }
@@ -235,6 +244,103 @@ public sealed record Precondition
         {
             Revision.Parse(precondition.EventId);
         }
+
+        return declared;
+    }
+
+    // Checks the preconditions of a write the way CheckedOf checks those of a command, except that
+    // OnStateRead has nothing to refer to, and turns them into the ones the database checks, in
+    // their order, so that the index by which the database names a precondition that did not hold
+    // is the index of the given one. Like CheckedOf, it checks the IDs of OnEventId last.
+    internal static IReadOnlyList<DatabasePrecondition> ResolveForWrite(IEnumerable<Precondition> preconditions)
+    {
+        var declared = preconditions.ToArray();
+
+        if (declared.Length == 0)
+        {
+            throw new PermanentException("A write declares no preconditions; use Precondition.Unconditionally() to write without any.");
+        }
+
+        var resolved = new List<DatabasePrecondition>(declared.Length);
+        foreach (var precondition in declared)
+        {
+            if (precondition is null)
+            {
+                throw new PermanentException("A write declares a precondition that is null.");
+            }
+
+            if (precondition._kind == Kind.OnStateRead)
+            {
+                throw new PermanentException(
+                    "A write reads no state, so Precondition.OnStateRead() has nothing to guard; use OnPristineSubject, OnPopulatedSubject, OnEventId, or Require instead.");
+            }
+
+            if (precondition._kind == Kind.Unconditionally && declared.Length > 1)
+            {
+                throw new PermanentException("A write combines Precondition.Unconditionally() with other preconditions.");
+            }
+
+            if (precondition.Database is { } database)
+            {
+                resolved.Add(database);
+            }
+        }
+
+        foreach (var precondition in declared.Where(precondition => precondition._kind == Kind.OnEventId))
+        {
+            Revision.Parse(precondition.EventId);
+        }
+
+        return resolved;
+    }
+
+    // Turns the declared preconditions into the ones the database checks, given the ID of the last
+    // event the state was read up to, which is null for a subject without events. Every declared
+    // precondition turns into exactly one, in the order they are declared, and none is added, so
+    // that the index by which the database names a precondition that did not hold is the index of
+    // the declared one. Only Unconditionally turns into none, but a command declares it alone, so
+    // then nothing is checked at all.
+    internal static IReadOnlyList<DatabasePrecondition> Resolve(string subject, IReadOnlyList<Precondition> declared, string? lastEventId)
+    {
+        var resolved = new List<DatabasePrecondition>(declared.Count);
+
+        foreach (var precondition in declared)
+        {
+            if (precondition._kind == Kind.OnStateRead)
+            {
+                resolved.Add(lastEventId is null
+                    ? DatabasePrecondition.IsSubjectPristinePrecondition(subject)
+                    : DatabasePrecondition.IsSubjectOnEventIdPrecondition(subject, lastEventId));
+            }
+            else if (precondition.Database is { } database)
+            {
+                resolved.Add(database);
+            }
+        }
+
+        return resolved;
+    }
+
+    // Returns the declared precondition that the database names as the one that did not hold, or
+    // null if it names none. A database that offers the v2 API refuses such a write with the code
+    // precondition-violated, and names the index of the precondition among those of the write in
+    // the details, as in {"precondition":1}, which is its index among the declared ones, since
+    // Resolve keeps their order. A database that offers just the v1 API names none. Details that
+    // cannot be read, that hold no index, or one beyond the declared preconditions, name none
+    // either, rather than one the kit would have to guess.
+    internal static Precondition? Violated(Exception failure, IReadOnlyList<Precondition> declared)
+    {
+        if (DatabaseFailures.Find<DbApiException>(failure) is not { Code: ErrorCodes.PreconditionViolated, Details: { ValueKind: JsonValueKind.Object } details })
+        {
+            return null;
+        }
+
+        if (!details.TryGetProperty("precondition", out var index) || index.ValueKind != JsonValueKind.Number || !index.TryGetInt32(out var position))
+        {
+            return null;
+        }
+
+        return position >= 0 && position < declared.Count ? declared[position] : null;
     }
 
     /// <inheritdoc/>

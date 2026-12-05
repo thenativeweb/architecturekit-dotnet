@@ -30,15 +30,23 @@ public static class Revision
     {
         ArgumentNullException.ThrowIfNull(revision);
 
+        return TryParse(revision, out var number) ? number : throw new NotARevisionException(revision);
+    }
+
+    // Reads a revision as Parse does, but tells whether it is one rather than throwing, for the
+    // IDs the database hands out, which are revisions anyway.
+    internal static bool TryParse(string revision, out ulong number)
+    {
         // The digits are checked by hand, since even the narrowest number style of .NET accepts
         // digits beyond ASCII, such as Arabic-Indic ones, in some cultures.
         var isDecimal = revision.Length > 0 && revision.AsSpan().IndexOfAnyExceptInRange('0', '9') < 0;
 
-        if (!isDecimal || !ulong.TryParse(revision, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number > Largest)
+        if (isDecimal && ulong.TryParse(revision, NumberStyles.None, CultureInfo.InvariantCulture, out number) && number <= Largest)
         {
-            throw new NotARevisionException(revision);
+            return true;
         }
 
-        return number;
+        number = 0;
+        return false;
     }
 }

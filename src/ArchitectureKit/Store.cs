@@ -158,6 +158,51 @@ public sealed class Store
         return ExecuteCoreAsync(decider, command, cancellationToken);
     }
 
+    /// <summary>
+    /// Writes events to one or several subjects at once, so that either all of them are written or
+    /// none, under the given preconditions. Use it for what is not a decision on the state of a
+    /// single subject, such as a result derived from many of them.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The events are written with the source of the store, and a failure is reported as with
+    /// <see cref="ExecuteAsync"/>. A write is never tried again on a conflict, since there is nothing
+    /// to decide.
+    /// </para>
+    /// <para>
+    /// Like a command, a write declares at least one precondition, or
+    /// <see cref="Precondition.Unconditionally"/> to write without any. <see cref="Precondition.OnStateRead"/>
+    /// has nothing to guard, since a write reads no state. That, an event without a subject or one
+    /// that is null, an event whose data cannot be written as JSON, and the other mistakes that
+    /// <see cref="Precondition.Check"/> refuses make the write fail with a
+    /// <see cref="PermanentException"/>, without writing anything. Writing no events writes nothing,
+    /// but the preconditions are checked first.
+    /// </para>
+    /// <para>
+    /// A write knows no state, so unlike <see cref="ExecuteAsync"/>, it does not refuse an event that
+    /// a state reading its subject has no rule for. Every state that reads one of the subjects needs a
+    /// rule for each event type written to it.
+    /// </para>
+    /// </remarks>
+    /// <param name="events">The events, each with the subject it is written to.</param>
+    /// <param name="preconditions">The preconditions of the write.</param>
+    /// <param name="cancellationToken">The token to cancel with, until the write begins.</param>
+    /// <returns>The events as the database stored them.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="events"/> or <paramref name="preconditions"/> is null.</exception>
+    /// <exception cref="ConflictException">A precondition did not hold.</exception>
+    /// <exception cref="TransientException">Writing failed for now, and may succeed later.</exception>
+    /// <exception cref="PermanentException">The write cannot be honored, or writing failed, and will fail again.</exception>
+    /// <exception cref="OutcomeUnknownException">The write failed in a way that leaves open whether its events were stored.</exception>
+    /// <exception cref="NotARevisionException">An ID of <see cref="Precondition.OnEventId"/> is not a revision.</exception>
+    /// <exception cref="OperationCanceledException">The token was canceled before the write began.</exception>
+    public Task<IReadOnlyList<Event>> WriteAsync(IEnumerable<EventOn> events, IEnumerable<Precondition> preconditions, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        ArgumentNullException.ThrowIfNull(preconditions);
+
+        return WriteEventsAsync(events, preconditions, cancellationToken);
+    }
+
     private static bool IsEd25519PublicKeyInPkixFormat(byte[] key) =>
         key.Length == Ed25519PkixPrefix.Length + Ed25519KeyLength && key.AsSpan().StartsWith(Ed25519PkixPrefix);
 
@@ -232,6 +277,43 @@ public sealed class Store
         }
 
         return await WriteCoreAsync(candidates, Precondition.Resolve(subject, declared, lastEventId), doing).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<Event>> WriteEventsAsync(IEnumerable<EventOn> events, IEnumerable<Precondition> preconditions, CancellationToken cancellationToken)
+    {
+        var resolved = Precondition.ResolveForWrite(preconditions);
+
+        var eventsOn = events.ToArray();
+        if (eventsOn.Length == 0)
+        {
+            return [];
+        }
+
+        var candidates = new List<EventCandidate>(eventsOn.Length);
+        for (var index = 0; index < eventsOn.Length; index++)
+        {
+            if (eventsOn[index] is not { Subject: { Length: > 0 } subject, Event: { } @event })
+            {
+                throw new PermanentException($"The event at index {index} of a write needs a subject and an event.");
+            }
+
+            candidates.Add(CandidateFor(subject, EventTypes.Of(@event), @event));
+        }
+
+        // A single event is named like the write of a command, several by the first of them. The
+        // phrase ends with a comma then, since every message continues it with a verb.
+        var doing = eventsOn.Length == 1
+            ? $"writing to the subject {Quoted.Of(eventsOn[0].Subject)}"
+            : $"writing {eventsOn.Length} events, the first one to the subject {Quoted.Of(eventsOn[0].Subject)},";
+
+        // The token no longer stops a write that has begun (see WriteCoreAsync), so a token that was
+        // canceled by now must not lead to a write.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            throw DatabaseFailures.Canceled(doing, cancellationToken);
+        }
+
+        return await WriteCoreAsync(candidates, resolved, doing).ConfigureAwait(false);
     }
 
     // Turns the events a decider returned into what the client writes. An event that is null can

@@ -248,6 +248,52 @@ public sealed record Precondition
         return declared;
     }
 
+    // Checks the preconditions of a write the way CheckedOf checks those of a command, except that
+    // OnStateRead has nothing to refer to, and turns them into the ones the database checks, in
+    // their order, so that the index by which the database names a precondition that did not hold
+    // is the index of the given one. Like CheckedOf, it checks the IDs of OnEventId last.
+    internal static IReadOnlyList<DatabasePrecondition> ResolveForWrite(IEnumerable<Precondition> preconditions)
+    {
+        var declared = preconditions.ToArray();
+
+        if (declared.Length == 0)
+        {
+            throw new PermanentException("A write declares no preconditions; use Precondition.Unconditionally() to write without any.");
+        }
+
+        var resolved = new List<DatabasePrecondition>(declared.Length);
+        foreach (var precondition in declared)
+        {
+            if (precondition is null)
+            {
+                throw new PermanentException("A write declares a precondition that is null.");
+            }
+
+            if (precondition._kind == Kind.OnStateRead)
+            {
+                throw new PermanentException(
+                    "A write reads no state, so Precondition.OnStateRead() has nothing to guard; use OnPristineSubject, OnPopulatedSubject, OnEventId, or Require instead.");
+            }
+
+            if (precondition._kind == Kind.Unconditionally && declared.Length > 1)
+            {
+                throw new PermanentException("A write combines Precondition.Unconditionally() with other preconditions.");
+            }
+
+            if (precondition.Database is { } database)
+            {
+                resolved.Add(database);
+            }
+        }
+
+        foreach (var precondition in declared.Where(precondition => precondition._kind == Kind.OnEventId))
+        {
+            Revision.Parse(precondition.EventId);
+        }
+
+        return resolved;
+    }
+
     // Turns the declared preconditions into the ones the database checks, given the ID of the last
     // event the state was read up to, which is null for a subject without events. Every declared
     // precondition turns into exactly one, in the order they are declared, and none is added, so

@@ -122,3 +122,82 @@ Both read their options from the configuration, which is checked when the applic
   }
 }
 ```
+
+## Testing
+
+To test deciders without a database, and to start a database for the tests that need one, install the testing package:
+
+```shell
+dotnet add package ArchitectureKit.Testing
+```
+
+### Testing Deciders
+
+Give the decider the events that have happened so far, let it decide on a command, and check the decision:
+
+```csharp
+using ArchitectureKit.Testing;
+using static ArchitectureKit.Testing.Fixture;
+
+[Fact]
+public async Task BorrowsABook()
+{
+    var decision = await Given(borrowBook, new BookAcquired("2001 – A Space Odyssey", "Arthur C. Clarke", "978-0756906788"))
+        .WhenAsync(new BorrowBook("42", "jane"));
+
+    decision
+        .ThenEvents(new BookBorrowed("jane"))
+        .ThenPreconditions(Precondition.OnStateRead());
+}
+```
+
+`WhenAsync` checks the command as `ExecuteAsync` does, and refuses the same events, such as one that the state has no rule for. The decision then holds the exception the store would throw, as it holds an exception the decider throws.
+
+Every assertion returns the decision, so that assertions can be chained, and throws an `ExpectationFailedException` if its expectation does not hold, which fails the test in every test framework, and which xUnit reports as a failed assertion:
+
+- `ThenEvents` expects exactly the given events, in this order, and compares them as the store writes them, by their event type and their data as JSON.
+- `ThenNothing` expects neither events nor an exception.
+- `ThenSomeEvent`, `ThenEveryEvent`, and `ThenNoEvent` check the events with a function: at least one of them has to match, every one of them and at least one, or none.
+- `ThenFailed` expects an exception of the given type, or of a type derived from it, such as `ThenFailed<DomainException>()`, and optionally one that a function accepts.
+- `ThenPreconditions` expects exactly the given preconditions, in this order.
+- `ThenState` hands over the state the command was decided on, for example to check it with the assertions of the test framework.
+
+### Testing Upcasters
+
+To test an upcaster, hand over the events as the database stores them with `GivenStored`, which runs them through the upcasters of the state, as reading from the database does. `Stored.Event` creates such an event from a typed event, or from an event type and its data, for example of an older event type. The following example assumes a state that upcasts `book-lent`, an older event type, to `book-borrowed` with `UpcastWith`:
+
+```csharp
+var decision = await GivenStored(borrowBook,
+        Stored.Event("/books/42", "0", new BookAcquired("2001 – A Space Odyssey", "Arthur C. Clarke", "978-0756906788")),
+        Stored.Event("/books/42", "1", "io.eventsourcingdb.library.book-lent", new JsonObject { ["lentTo"] = "jane" }))
+    .WhenAsync(new BorrowBook("42", "john"));
+
+decision.ThenFailed<DomainException>();
+```
+
+To create several typed events of a subject at once, numbered from 0, call `Stored.Events`, or `Stored.EventsAt` to number them from a given ID and time.
+
+### Testing with a Database
+
+For the tests that need a real database, such as one that runs a command from end to end, `TestDatabase` starts one in a container. `GetSharedStoreAsync` returns a store on a database that all tests of the process share, which the first test that asks for it starts, and registers the given schemas:
+
+```csharp
+[Fact]
+public async Task BorrowsABookFromEndToEnd()
+{
+    var store = await TestDatabase.GetSharedStoreAsync("https://library.eventsourcingdb.io", bookState.Schemas);
+
+    await store.ExecuteAsync(borrowBook, new BorrowBook(Guid.NewGuid().ToString(), "jane"));
+}
+```
+
+The tests share the events as well, so a test writes to subjects of its own, for example with a random ID in them, and reads only from those. A test that reads more than that needs a database of its own, which `StartIsolatedAsync` starts, and which stops once it is disposed of:
+
+```csharp
+await using var database = await TestDatabase.StartIsolatedAsync();
+var store = await database.GetStoreAsync("https://library.eventsourcingdb.io", bookState.Schemas);
+```
+
+For a test that connects by itself, such as one that starts the whole application, a database has a `BaseUrl` and an `ApiToken`. Its `GetClient` method returns a client, for example to write an event that no command would.
+
+The container runs the image `thenativeweb/eventsourcingdb` with the tag that the environment variable `EVENTSOURCINGDB_IMAGE_TAG` names, or `latest` without it. The database runs without a signing key, so a store that verifies signatures cannot read its events. Testcontainers removes every container once the tests are over.

@@ -161,9 +161,154 @@ var envelope = Envelope.Decode<BookBorrowed>(@event);
 Console.WriteLine($"{envelope.Data.ReaderId} borrowed the book at {envelope.Time}.");
 ```
 
+## Projections
+
+A projection applies events to a read model. Define it with `TypedProjection`, which hands every event to the handler registered for its type, with its data decoded, in an envelope with the metadata the event was stored with:
+
+```csharp
+var titles = new Dictionary<string, string>();
+
+var catalogProjection = new TypedProjection()
+    .On<BookAcquired>(envelope => titles[envelope.Subject] = envelope.Data.Title);
+```
+
+The event type is taken from the event, so that it is written exactly once. **Events without a handler are skipped**, since a projection usually reads far more events than it cares about. A handler that works asynchronously, such as one that writes to a database, takes a `CancellationToken` as well, as in `On<BookAcquired>(async (envelope, cancellationToken) => ...)`. To see the same events as the state, run them through the same upcasters with `UpcastWith`. If the data of an event cannot be read, the projection throws a `PermanentException`, while the exception of a handler comes unchanged.
+
+A projection that has to see every event as it is stored, for example to log it, implements `IProjection` directly, or is created from a function with `Projection.From`:
+
+```csharp
+var logProjection = Projection.From((@event, cancellationToken) =>
+{
+    Console.WriteLine($"{@event.Subject} {@event.Type}");
+
+    return Task.CompletedTask;
+});
+```
+
+To apply every event that is stored, for example in a batch job, call `CatchUpProjectionAsync` with the subjects and the projection. It returns once every stored event is applied, rather than following the events that are written afterwards:
+
+```csharp
+await store.CatchUpProjectionAsync(Subjects.Tree("/books"), catalogProjection);
+```
+
+Every event is verified before it is applied. If the projection fails to apply an event, catching up throws a `ProjectionFailedException`, whose `EventId` names the event, and whose inner exception is the failure, which keeps its category. Canceling catching up throws an `OperationCanceledException`, so that a read model that is only partly built never looks complete.
+
+### Resuming Projections
+
+A projection starts from the first event every time, which fits a read model held in memory. For a read model that keeps its data, a projection can resume where it stopped instead. If the read model can store a checkpoint, but not together with the data, implement `IResumableProjection`, whose `GetCheckpointAsync` returns the ID of the last event saved, or `null` if there is none, and whose `SaveCheckpointAsync` saves it. To keep the handlers of a typed projection, hold one, and hand the events on to it:
+
+```csharp
+public sealed class BookTable : IResumableProjection
+{
+    private readonly TypedProjection _projection = new TypedProjection()
+        .On<BookAcquired>((envelope, cancellationToken) => throw new NotImplementedException());
+
+    public Task ApplyAsync(Event @event, CancellationToken cancellationToken) =>
+        _projection.ApplyAsync(@event, cancellationToken);
+
+    public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) =>
+        throw new NotImplementedException();
+
+    public Task SaveCheckpointAsync(string eventId, CancellationToken cancellationToken) =>
+        throw new NotImplementedException();
+}
+```
+
+*Note that the checkpoint is saved after the events have been applied. After a crash, events may therefore be applied a second time, so applying an event must be idempotent.*
+
+How a projection is driven is decided by the method that drives it, not by the interfaces it implements. **`CatchUpProjectionAsync` applies every event from the first one**, also to a resumable projection, without reading or saving its checkpoint. To resume a projection, call `CatchUpResumableProjectionAsync` instead, which takes the same arguments, and which the compiler accepts only for an `IResumableProjection`:
+
+```csharp
+await store.CatchUpResumableProjectionAsync(Subjects.Tree("/books"), bookTable);
+```
+
+If the read model can store the data and the checkpoint together, as a relational database can, implement `ITransactionalProjection` instead. A transactional projection applies events only within a transaction, so it has no `ApplyAsync` of its own. `BeginAsync` starts a transaction, which applies the events, and commits them together with the ID of the last event, or rolls them back. With Npgsql, the transaction holds a transaction of the database, and builds the handlers on it:
+
+```csharp
+public sealed class TransactionalBookTable(NpgsqlDataSource dataSource) : ITransactionalProjection
+{
+    public async Task<string?> GetCheckpointAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT event_id FROM checkpoint");
+
+        return await command.ExecuteScalarAsync(cancellationToken) as string;
+    }
+
+    public async Task<ITransaction> BeginAsync(CancellationToken cancellationToken)
+    {
+        var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
+        return new BookTableTransaction(connection, await connection.BeginTransactionAsync(cancellationToken));
+    }
+}
+
+public sealed class BookTableTransaction : ITransaction
+{
+    private readonly NpgsqlConnection _connection;
+    private readonly NpgsqlTransaction _transaction;
+    private readonly TypedProjection _projection;
+
+    public BookTableTransaction(NpgsqlConnection connection, NpgsqlTransaction transaction)
+    {
+        _connection = connection;
+        _transaction = transaction;
+        _projection = new TypedProjection()
+            .On<BookAcquired>(async (envelope, cancellationToken) =>
+            {
+                await using var command = new NpgsqlCommand("INSERT INTO books (subject, title) VALUES ($1, $2)", _connection, _transaction);
+                command.Parameters.Add(new NpgsqlParameter { Value = envelope.Subject });
+                command.Parameters.Add(new NpgsqlParameter { Value = envelope.Data.Title });
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            });
+    }
+
+    public Task ApplyAsync(Event @event, CancellationToken cancellationToken) =>
+        _projection.ApplyAsync(@event, cancellationToken);
+
+    public async Task CommitAsync(string lastEventId, CancellationToken cancellationToken)
+    {
+        await using (var command = new NpgsqlCommand(
+            "INSERT INTO checkpoint (id, event_id) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET event_id = excluded.event_id",
+            _connection,
+            _transaction))
+        {
+            command.Parameters.Add(new NpgsqlParameter { Value = lastEventId });
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await _transaction.CommitAsync(cancellationToken);
+    }
+
+    public Task RollbackAsync(CancellationToken cancellationToken) =>
+        _transaction.RollbackAsync(cancellationToken);
+
+    public async ValueTask DisposeAsync()
+    {
+        await _transaction.DisposeAsync();
+        await _connection.DisposeAsync();
+    }
+}
+```
+
+*Note that `RollbackAsync` is not called after `CommitAsync` fails, since the transaction may have been committed after all. Every transaction is disposed in the end, though, and Npgsql rolls back a transaction that is disposed without a commit, so `CommitAsync` needs no rollback of its own.*
+
+To catch up with a transactional projection, call `CatchUpTransactionalProjectionAsync`, which takes the same arguments. A transaction is rolled back if reading breaks off, an event fails its verification, the projection fails to apply an event, or catching up is canceled. If rolling back fails as well, the `ProjectionFailedException` holds that failure as its `RollbackFailure`, alongside the failure that made it roll back, never instead of it.
+
+### Batching Events
+
+By default, the checkpoint is saved, or the transaction is committed, after every event. While a projection catches up, for example when it starts for the first time, that takes a lot longer than needed. To apply several events at once while catching up, implement the `CatchUpBatchSize` property of `IResumableProjection` or `ITransactionalProjection`, and return how many:
+
+```csharp
+public int CatchUpBatchSize => 1000;
+```
+
+The default is `1`, and anything below `1` counts as `1`. For a transactional projection, a batch is one transaction, so a failure rolls back all of its events, and catching up again starts after the last commit.
+
+*Note that a resumable projection may apply up to that many events a second time after a crash.*
+
 ## Testing
 
-To test deciders without a database, and to start a database for the tests that need one, install the testing package:
+To test deciders and projections without a database, and to start a database for the tests that need one, install the testing package:
 
 ```shell
 dotnet add package ArchitectureKit.Testing
@@ -214,6 +359,27 @@ decision.ThenFailed<DomainException>();
 ```
 
 To create several typed events of a subject at once, numbered from 0, call `Stored.Events`, or `Stored.EventsAt` to number them from a given ID and time. To wrap a typed event in an envelope, as a projection hands it to a view, call `Stored.Envelope`.
+
+### Testing Projections
+
+To test a projection without a database, hand it the stored events with `ProjectAsync`, one after another:
+
+```csharp
+[Fact]
+public async Task ProjectsTheCatalog()
+{
+    var titles = new Dictionary<string, string>();
+    var catalogProjection = new TypedProjection()
+        .On<BookAcquired>(envelope => titles[envelope.Subject] = envelope.Data.Title);
+
+    await catalogProjection.ProjectAsync(
+        Stored.Events("/books/42", new BookAcquired("2001 – A Space Odyssey", "Arthur C. Clarke", "978-0756906788")));
+
+    Assert.Equal("2001 – A Space Odyssey", titles["/books/42"]);
+}
+```
+
+The events are handed over as they are, so that the upcasters of a typed projection run as they do in production, but they are not verified, and no checkpoint is saved. For a transactional projection, `ProjectTransactionalAsync` applies the events within one transaction, as catching up does for a batch, and commits it with the ID of the last event. If the projection fails to apply an event, the test fails with an `ExpectationFailedException` that names the event by its ID.
 
 ### Testing with a Database
 

@@ -423,7 +423,7 @@ public sealed class Store
         where TCommand : ICommand
     {
         var declared = Precondition.CheckedOf(command);
-        var subject = command.Subject ?? throw new PermanentException($"The command '{TypeNames.Of(command.GetType())}' has a subject that is null.");
+        var subject = Subjects.Of(command);
 
         // Only a conflict on the state that was read can be resolved by reading it anew, so a
         // command that does not check it is never decided again (see StoreOptions.ConflictRetries).
@@ -496,7 +496,8 @@ public sealed class Store
                 throw new PermanentException($"The event at index {index} of a write needs a subject and an event.");
             }
 
-            candidates.Add(CandidateFor(subject, EventTypes.Of(@event), @event));
+            var eventType = EventTypes.Of(@event);
+            candidates.Add(new EventCandidate(_source, subject, eventType, DecidedEvents.Encode(subject, eventType, @event)));
         }
 
         // A single event is named like the write of a command, several by the first of them. The
@@ -515,63 +516,19 @@ public sealed class Store
         return await WriteCoreAsync(candidates, resolved, doing).ConfigureAwait(false);
     }
 
-    // Turns the events a decider returned into what the client writes. An event that is null can
-    // neither be checked nor written, and an event the state has no rule for would leave a subject
-    // the state cannot read any more, so then none of the events is written, and neither if the
-    // data of one of them cannot be written as JSON. All events are checked for null first, then
-    // all of them for a rule, and they are encoded last.
+    // Turns the events a decider returned into what the client writes, with the source of the store,
+    // once they are checked and their data is written as JSON (see DecidedEvents).
     private List<EventCandidate> CandidatesFor<TState>(string subject, IReadOnlyList<IEvent> events, State<TState> state)
     {
-        for (var index = 0; index < events.Count; index++)
-        {
-            if (events[index] is null)
-            {
-                throw new PermanentException($"Refusing to write to the subject {Quoted.Of(subject)}, since the event at index {index} that the decider returned is null.");
-            }
-        }
+        var encoded = DecidedEvents.Encode(subject, events, state);
 
-        var eventTypes = new List<string>(events.Count);
-        foreach (var @event in events)
+        var candidates = new List<EventCandidate>(encoded.Count);
+        foreach (var @event in encoded)
         {
-            var eventType = EventTypes.Of(@event);
-            if (!state.HasRule(eventType))
-            {
-                throw new PermanentException(
-                    $"Refusing to write an event of the type {Quoted.Of(eventType)} to the subject {Quoted.Of(subject)}, since the state of the decider has no rule for it and could not read the subject any more.");
-            }
-
-            eventTypes.Add(eventType);
-        }
-
-        var candidates = new List<EventCandidate>(events.Count);
-        for (var index = 0; index < events.Count; index++)
-        {
-            candidates.Add(CandidateFor(subject, eventTypes[index], events[index]));
+            candidates.Add(new EventCandidate(_source, subject, @event.Type, @event.Data));
         }
 
         return candidates;
-    }
-
-    // Turns an event into what the client writes, with the source of the store, and with its data
-    // written as JSON already. The client would write the data itself, but it reports data it
-    // cannot write like a database it cannot reach, which counts as transient, although trying
-    // again never helps. Handed over as a JsonElement, the data reaches the database exactly as the
-    // kit writes it.
-    private EventCandidate CandidateFor(string subject, string eventType, IEvent @event)
-    {
-        JsonElement data;
-        try
-        {
-            data = JsonSerializer.SerializeToElement(@event, @event.GetType(), JsonFormat.Options);
-        }
-        catch (Exception exception)
-        {
-            throw new PermanentException(
-                $"Refusing to write an event of the type {Quoted.Of(eventType)} to the subject {Quoted.Of(subject)}, since its data cannot be written as JSON.",
-                exception);
-        }
-
-        return new EventCandidate(_source, subject, eventType, data);
     }
 
     // Writes the candidates under the given preconditions, and returns them as the database stored

@@ -72,6 +72,8 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
 
     private readonly List<TKey> _order = [];
 
+    private readonly List<IInMemoryIndex<TKey, TItem>> _indexes = [];
+
     private Func<TItem, string, TItem>? _setRevision;
 
     /// <summary>
@@ -125,6 +127,40 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
         }
 
         return this;
+    }
+
+    /// <summary>
+    /// Adds a secondary index to the view, which finds the items by the value the given function
+    /// takes from them, such as the user they belong to. Several items may share a value, and the
+    /// value of an item may be <see langword="null"/>, such as for a book that nobody has borrowed.
+    /// The index is kept up to date with every change, also when the value of an item changes.
+    /// </summary>
+    /// <remarks>
+    /// Add indexes before the view is used, since adding one reads every item.
+    /// </remarks>
+    /// <typeparam name="TValue">The type of the values.</typeparam>
+    /// <param name="valueOf">The function that returns the value of an item.</param>
+    /// <returns>The index.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="valueOf"/> is null.</exception>
+    public InMemoryIndex<TKey, TItem, TValue> Index<TValue>(Func<TItem, TValue> valueOf)
+    {
+        ArgumentNullException.ThrowIfNull(valueOf);
+
+        using (EnterLock())
+        {
+            // The view only knows the index once it holds every item, so an item whose value fails
+            // leaves the view without the index, rather than with one that misses items.
+            var index = new InMemoryIndex<TKey, TItem, TValue>(this, valueOf);
+            IInMemoryIndex<TKey, TItem> filing = index;
+            foreach (var (key, entry) in EntriesInOrder())
+            {
+                filing.File(key, entry.Item)();
+            }
+
+            _indexes.Add(index);
+
+            return index;
+        }
     }
 
     /// <summary>
@@ -338,6 +374,36 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
         }
     }
 
+    // The following methods let an index read and change the items it finds. It hands over how to
+    // find their keys, since it may only look them up once the view holds its lock.
+    internal IAsyncEnumerable<TItem> ItemsWith(Func<IEnumerable<TKey>> keysOf)
+    {
+        using (EnterLock())
+        {
+            return InOrder(keysOf()).Select(key => _entries[key].Item).ToArray().ToAsyncEnumerable();
+        }
+    }
+
+    internal int UpdateWith<TEvent>(Envelope<TEvent> envelope, Func<IEnumerable<TKey>> keysOf, Func<TItem, TItem> change)
+    {
+        var applied = AppliedEvent.Of(envelope);
+
+        using (EnterLock())
+        {
+            return ChangeAll(InOrder(keysOf()), applied, change);
+        }
+    }
+
+    internal int DeleteWith<TEvent>(Envelope<TEvent> envelope, Func<IEnumerable<TKey>> keysOf)
+    {
+        var applied = AppliedEvent.Of(envelope);
+
+        using (EnterLock())
+        {
+            return RemoveAll(InOrder(keysOf()), applied);
+        }
+    }
+
     private static PermanentException ChangeReturnedNull(AppliedEvent applied) => new($"The change of the event {applied.Id} returned null.");
 
     // Takes the lock, unless the current thread holds it already, which means that a function the
@@ -347,38 +413,35 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
         if (_lock.IsHeldByCurrentThread)
         {
             throw new InvalidOperationException(
-                "A function that the view runs while it changes calls the view or one of its indexes, which would wait for itself, so read what the function needs before the change.");
+                "A function that the view runs calls the view or one of its indexes, which would wait for itself, so read what the function needs beforehand.");
         }
 
         return _lock.EnterScope();
     }
 
     // The following methods expect the lock to be held.
-    private IEnumerable<TItem> ItemsInOrder()
+    private IEnumerable<KeyValuePair<TKey, Entry>> EntriesInOrder()
     {
-        for (var position = 0; position < _order.Count; position++)
-        {
-            if (_entries.TryGetValue(_order[position], out var entry) && entry.Position == position)
-            {
-                yield return entry.Item;
-            }
-        }
-    }
-
-    private List<TKey> KeysWhere(Func<TItem, bool> match)
-    {
-        var keys = new List<TKey>();
         for (var position = 0; position < _order.Count; position++)
         {
             var key = _order[position];
-            if (_entries.TryGetValue(key, out var entry) && entry.Position == position && match(entry.Item))
+            if (_entries.TryGetValue(key, out var entry) && entry.Position == position)
             {
-                keys.Add(key);
+                yield return new(key, entry);
             }
         }
-
-        return keys;
     }
+
+    private IEnumerable<TItem> ItemsInOrder() => EntriesInOrder().Select(pair => pair.Value.Item);
+
+    private List<TKey> KeysWhere(Func<TItem, bool> match) =>
+        [.. EntriesInOrder().Where(pair => match(pair.Value.Item)).Select(pair => pair.Key)];
+
+    // Copies the keys, since changing the items changes the index that handed them over.
+    private List<TKey> InOrder(IEnumerable<TKey> keys) => [.. keys.OrderBy(key => _entries[key].Position)];
+
+    // Takes the value of the item for every index, before anything changes.
+    private List<Action> FilingsOf(TKey key, TItem item) => [.. _indexes.Select(index => index.File(key, item))];
 
     private TItem WithRevision(TItem item, AppliedEvent applied) =>
         _setRevision is null
@@ -388,9 +451,15 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
     private void Add(TKey key, TItem item, AppliedEvent applied)
     {
         var stored = WithRevision(item, applied);
+        var filings = FilingsOf(key, stored);
 
         _entries[key] = new Entry(stored, applied, _order.Count);
         _order.Add(key);
+
+        foreach (var file in filings)
+        {
+            file();
+        }
     }
 
     // Applies a change to one item, if the event is newer than the item. Everything that may fail
@@ -415,7 +484,15 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
             throw new PermanentException($"The event {applied.Id} changes the key of an item from {key} to {changedKey}.");
         }
 
-        entry.Change(WithRevision(changed, applied), applied);
+        var stored = WithRevision(changed, applied);
+        var filings = FilingsOf(key, stored);
+
+        entry.Change(stored, applied);
+
+        foreach (var file in filings)
+        {
+            file();
+        }
 
         return Outcome.Applied;
     }
@@ -444,6 +521,11 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
         if (!applied.IsNewerThan(entry))
         {
             return Outcome.AlreadyApplied;
+        }
+
+        foreach (var index in _indexes)
+        {
+            index.Remove(key);
         }
 
         _entries.Remove(key);
@@ -475,19 +557,14 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
             return;
         }
 
-        var order = new List<TKey>(_entries.Count);
-        for (var position = 0; position < _order.Count; position++)
-        {
-            var key = _order[position];
-            if (_entries.TryGetValue(key, out var entry) && entry.Position == position)
-            {
-                entry.Position = order.Count;
-                order.Add(key);
-            }
-        }
+        var kept = EntriesInOrder().ToList();
 
         _order.Clear();
-        _order.AddRange(order);
+        foreach (var (key, entry) in kept)
+        {
+            entry.Position = _order.Count;
+            _order.Add(key);
+        }
     }
 
     // An item together with the event that changed it last, and where its key is in the order.

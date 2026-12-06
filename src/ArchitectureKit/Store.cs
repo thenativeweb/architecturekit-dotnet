@@ -318,8 +318,9 @@ public sealed class Store
         key.Length == Ed25519PkixPrefix.Length + Ed25519KeyLength && key.AsSpan().StartsWith(Ed25519PkixPrefix);
 
     // Moves to the next item of a read, and sorts a failure of the client into a category. Only
-    // the client is guarded, so that a failure of a rule or an upcaster keeps what it is.
-    private static async Task<bool> MoveNextAsync<TItem>(IAsyncEnumerator<TItem> items, string doing, CancellationToken cancellationToken)
+    // the client is guarded, so that a failure of a rule or an upcaster keeps what it is. Driving a
+    // projection reads alike (see Projecting).
+    internal static async Task<bool> MoveNextAsync<TItem>(IAsyncEnumerator<TItem> items, string doing, CancellationToken cancellationToken)
     {
         try
         {

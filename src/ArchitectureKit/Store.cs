@@ -7,6 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using EventSourcingDb;
 using EventSourcingDb.Types;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using DatabasePrecondition = EventSourcingDb.Types.Precondition;
 
 namespace ArchitectureKit;
@@ -48,20 +50,29 @@ public sealed class Store
 
     private readonly byte[]? _signatureVerificationKey;
 
+    private readonly TimeSpan _initialReconnectDelay;
+
+    private readonly TimeSpan _maxReconnectDelay;
+
+    private readonly Action<Reconnect>? _reconnectObserver;
+
+    private readonly ILogger _logger;
+
     /// <summary>
     /// Creates a store that reads with the given client, and writes events with the given source.
     /// </summary>
     /// <param name="client">The client to read and write with.</param>
     /// <param name="source">The source of the events the store writes.</param>
     /// <param name="options">The options of the store, or <see langword="null"/> for the defaults.</param>
+    /// <param name="logger">The logger the store logs with, such as when a projection reads again, or <see langword="null"/> to log nothing.</param>
     /// <exception cref="ArgumentNullException"><paramref name="client"/> or <paramref name="source"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="options"/> contradict each other, or hold a key that is not an Ed25519 public key in the PKIX format.</exception>
-    public Store(IClient client, string source, StoreOptions? options = null)
-        : this(GetClientOf(client), source, options)
+    public Store(IClient client, string source, StoreOptions? options = null, ILogger<Store>? logger = null)
+        : this(GetClientOf(client), source, options, logger)
     {
     }
 
-    internal Store(Func<IClient> getClient, string source, StoreOptions? options)
+    internal Store(Func<IClient> getClient, string source, StoreOptions? options, ILogger? logger)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -81,6 +92,11 @@ public sealed class Store
         // The store keeps a key of its own, so that changing the array it was given changes nothing
         // about a store in use, as for every other option.
         _signatureVerificationKey = options.SignatureVerificationKey?.Clone() as byte[];
+
+        _initialReconnectDelay = options.InitialReconnectDelay;
+        _maxReconnectDelay = options.MaxReconnectDelay;
+        _reconnectObserver = options.ReconnectObserver;
+        _logger = logger ?? NullLogger.Instance;
     }
 
     // The clock the runs of projections measure their time with and wait by, which a test replaces
@@ -861,29 +877,120 @@ public sealed class Store
     }
 
     // Catches up and then follows the events, until the token is canceled, which ends the run
-    // without a failure, or until a failure, which it returns.
+    // without a failure, or until a failure that trying again will not fix, which it returns. A
+    // failure that may pass is tried again, from the checkpoint on, after a delay that grows with
+    // every attempt in a row.
     private async Task<Exception?> FollowUntilEndAsync(Subjects subjects, IProjectionWriter writer, int catchUpBatchSize, ProjectionRun run, CancellationToken cancellationToken)
     {
-        var failure = await FollowAsync(subjects, writer, catchUpBatchSize, run, cancellationToken).ConfigureAwait(false);
+        var delay = _initialReconnectDelay;
+        var attempt = 0;
 
-        // A failure on the way out, such as one of a projection that throws because it is
-        // stopped, is no failure of the run, which was stopped.
-        return cancellationToken.IsCancellationRequested ? null : failure;
+        while (true)
+        {
+            var checkpointBefore = await TryGetCheckpointAsync(writer, cancellationToken).ConfigureAwait(false);
+            var (liveFor, failure) = await FollowAsync(subjects, writer, catchUpBatchSize, run, cancellationToken).ConfigureAwait(false);
+
+            // A failure on the way out, such as one of a projection that throws because it is
+            // stopped, is no failure of the run, which was stopped.
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
+
+            if (DatabaseFailures.Find<TransientException>(failure) is null)
+            {
+                return failure;
+            }
+
+            run.Disrupted(failure);
+
+            // An attempt that got somewhere was healthy until it ended, and so was one that followed
+            // the events for longer than the initial delay, even if no event arrived, as when a load
+            // balancer ends long-lived connections regularly. The next failure is then tried again
+            // quickly again. Comparing with the delay the run has grown to instead would, once it has
+            // reached the maximum, keep a quiet projection waiting that long after every cut that
+            // comes sooner. So a database that ends every stream a few seconds after the projection
+            // has caught up is tried again after the initial delay each time, which is acceptable,
+            // since catching up, the expensive part, succeeded each time. A database that fails
+            // before the projection has caught up, or within the initial delay after, is still given
+            // ever more time.
+            var checkpointAfter = await TryGetCheckpointAsync(writer, cancellationToken).ConfigureAwait(false);
+            if (checkpointAfter != checkpointBefore || liveFor > _initialReconnectDelay)
+            {
+                delay = _initialReconnectDelay;
+                attempt = 0;
+            }
+
+            attempt++;
+
+            LogReconnect(run, failure, delay, attempt);
+            _reconnectObserver?.Invoke(new Reconnect(run.Name, subjects.Subject, failure, delay, attempt));
+
+            try
+            {
+                await Task.Delay(delay, Time, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
+
+            // Doubling a delay above half of the largest one there is would overflow, and the
+            // maximum is not below the delay anyway.
+            delay = delay > _maxReconnectDelay / 2 ? _maxReconnectDelay : delay * 2;
+        }
     }
 
-    // Catches up from the checkpoint and then follows the events live, until reading fails, and
-    // returns the failure rather than throwing it, so that the run decides what to do about it.
-    //
-    // Live, every event is committed on its own, since a batch would only be committed once the
-    // next events arrive, which may take long.
-    private async Task<Exception> FollowAsync(Subjects subjects, IProjectionWriter writer, int catchUpBatchSize, ProjectionRun run, CancellationToken cancellationToken)
+    // Reads the checkpoint only to tell whether an attempt got somewhere, so a failure counts as no
+    // checkpoint, rather than ending the run: catching up reads the checkpoint again, and fails
+    // with that failure, if it is not one that passes.
+    private static async Task<string?> TryGetCheckpointAsync(IProjectionWriter writer, CancellationToken cancellationToken)
     {
         try
         {
-            var lastEventId = await CatchUpCoreAsync(subjects, writer, catchUpBatchSize, run, cancellationToken).ConfigureAwait(false);
+            return await writer.GetCheckpointAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
-            run.CaughtUpNow();
+    private void LogReconnect(ProjectionRun run, Exception failure, TimeSpan delay, int attempt)
+    {
+        if (run.Name is null)
+        {
+            StoreLog.UnnamedProjectionReadsAgain(_logger, failure, run.Subject, delay, attempt);
 
+            return;
+        }
+
+        StoreLog.ProjectionReadsAgain(_logger, failure, run.Name, run.Subject, delay, attempt);
+    }
+
+    // Catches up from the checkpoint and then follows the events live, until reading fails, and
+    // returns the failure rather than throwing it, so that the run decides what to do about it,
+    // together with how long it followed the events live, which is zero if it did not catch up.
+    //
+    // Live, every event is committed on its own, since a batch would only be committed once the
+    // next events arrive, which may take long.
+    private async Task<(TimeSpan LiveFor, Exception Failure)> FollowAsync(Subjects subjects, IProjectionWriter writer, int catchUpBatchSize, ProjectionRun run, CancellationToken cancellationToken)
+    {
+        string? lastEventId;
+        try
+        {
+            lastEventId = await CatchUpCoreAsync(subjects, writer, catchUpBatchSize, run, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            return (TimeSpan.Zero, failure);
+        }
+
+        var caughtUpAt = Time.GetTimestamp();
+        run.CaughtUpNow();
+
+        try
+        {
             var events = _getClient().ObserveEventsAsync(
                 subjects.Subject,
                 new ObserveEventsOptions(Recursive: subjects.IsTree, LowerBound: Projecting.BoundAfter(lastEventId)),
@@ -893,11 +1000,11 @@ public sealed class Store
 
             // The database never ends an observation on its own, so one that ends has broken
             // off, although the client did not tell, as when a proxy ends it as if it were done.
-            return DatabaseFailures.StreamEnded(Reading(subjects));
+            return (Time.GetElapsedTime(caughtUpAt), DatabaseFailures.StreamEnded(Reading(subjects)));
         }
         catch (Exception failure)
         {
-            return failure;
+            return (Time.GetElapsedTime(caughtUpAt), failure);
         }
     }
 

@@ -7,6 +7,8 @@ using EventSourcingDb;
 using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -180,6 +182,31 @@ public class DependencyInjectionTests(DatabaseFixture database)
         await store.LoadAsync(_countState, "/books/42", TestContext.Current.CancellationToken);
         await store.LoadAsync(_countState, "/books/42", TestContext.Current.CancellationToken);
         Assert.Equal(2, clients);
+    }
+
+    [Fact]
+    public async Task HandsTheStoreTheLoggerOfTheContainer()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var services = new ServiceCollection();
+        services.AddFakeLogging();
+        services.AddTransient<IClient>(_ => new UnreachableDatabase().CreateClient());
+        services.AddArchitectureKit(Configuration(new() { ["ArchitectureKit:Source"] = Source }));
+        await using var provider = services.BuildServiceProvider();
+        var logs = provider.GetFakeLogCollector();
+
+        var run = provider.GetRequiredService<Store>()
+            .StartProjection(Subjects.Exact("/books"), Projection.From((_, _) => Task.CompletedTask), cancellationToken: cancellation.Token);
+        while (logs.Count == 0)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
+        }
+
+        await cancellation.CancelAsync();
+        await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(typeof(Store).FullName, logs.LatestRecord.Category);
+        Assert.Equal(LogLevel.Warning, logs.LatestRecord.Level);
     }
 
     // Checks the options as the host does when the application starts. .NET 11 does that

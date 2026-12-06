@@ -21,14 +21,23 @@ internal interface IProjectionWriter
     Task RollbackAsync();
 }
 
-// Keeps no checkpoint, so every start reads from the first event.
+// Keeps no checkpoint, so every start reads from the first event. Within a run, it remembers the
+// last event it applied, so that catching up again after reading failed does not apply any event
+// twice.
 internal sealed class RebuildWriter(IProjection projection) : IProjectionWriter
 {
-    public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+    private string? _lastApplied;
+
+    public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult(_lastApplied);
 
     public Task BeginAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => projection.ApplyAsync(@event, cancellationToken);
+    public async Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+    {
+        await projection.ApplyAsync(@event, cancellationToken).ConfigureAwait(false);
+
+        _lastApplied = @event.Id;
+    }
 
     public Task CommitAsync(string lastEventId, CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -36,14 +45,24 @@ internal sealed class RebuildWriter(IProjection projection) : IProjectionWriter
     public Task RollbackAsync() => Task.CompletedTask;
 }
 
-// Writes the checkpoint after the data, not with it.
+// Writes the checkpoint after the data, not with it. Within a run, it remembers the last event it
+// applied, as RebuildWriter does, so that catching up again after reading failed goes on from
+// there, rather than from a checkpoint that a batch cut short did not get to save.
 internal sealed class ResumableWriter(IResumableProjection projection) : IProjectionWriter
 {
-    public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => projection.GetCheckpointAsync(cancellationToken);
+    private string? _lastApplied;
+
+    public async Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) =>
+        _lastApplied ?? await projection.GetCheckpointAsync(cancellationToken).ConfigureAwait(false);
 
     public Task BeginAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => projection.ApplyAsync(@event, cancellationToken);
+    public async Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+    {
+        await projection.ApplyAsync(@event, cancellationToken).ConfigureAwait(false);
+
+        _lastApplied = @event.Id;
+    }
 
     public Task CommitAsync(string lastEventId, CancellationToken cancellationToken) => projection.SaveCheckpointAsync(lastEventId, cancellationToken);
 

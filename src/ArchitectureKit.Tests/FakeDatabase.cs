@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -28,6 +29,8 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
     public const string ReadEventsPath = "/api/v2/data/read-events";
 
     public const string WriteEventsPath = "/api/v2/data/write-events";
+
+    public const string ObserveEventsPath = "/api/v2/data/observe-events";
 
     public const string ReadEventTypesPath = "/api/v2/data/read-event-types";
 
@@ -70,6 +73,26 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
     }
 
     public static HttpResponseMessage Events(IEnumerable<string> events) => Events("v2", events);
+
+    // Answers an observation with the given events, after which the stream breaks off, as when a
+    // proxy ends it or the database restarts, since the database never ends an observation.
+    public static HttpResponseMessage CutOff(IEnumerable<string> events) =>
+        Stream([.. events.Select(@event => Item("v2", "event", @event))]);
+
+    // Answers an observation with the given events, after which the stream stays open until the
+    // client stops reading, as a database does while no event is written.
+    public static HttpResponseMessage Held(IEnumerable<string> events)
+    {
+        var text = string.Concat(events.Select(@event => Item("v2", "event", @event) + "\n"));
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new HeldStream(Encoding.UTF8.GetBytes(text))),
+        };
+        response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-ndjson");
+        response.Headers.TryAddWithoutValidation("Server", "EventSourcingDB/0.0.0");
+
+        return response;
+    }
 
     // Answers with an error of the v2 API, which the database reports with the status 200 within
     // the stream.
@@ -224,4 +247,56 @@ public sealed class SilentDatabase : HttpMessageHandler
 
         throw new InvalidOperationException("A delay without end has ended.");
     }
+}
+
+// Hands out the given bytes, and then waits until the reader stops reading, as the body of an
+// observation does while no event is written.
+public sealed class HeldStream(byte[] bytes) : Stream
+{
+    private int _position;
+
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => false;
+
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        if (_position < bytes.Length)
+        {
+            var count = Math.Min(buffer.Length, bytes.Length - _position);
+            bytes.AsMemory(_position, count).CopyTo(buffer);
+            _position += count;
+
+            return count;
+        }
+
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+
+        throw new InvalidOperationException("A delay without end has ended.");
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }

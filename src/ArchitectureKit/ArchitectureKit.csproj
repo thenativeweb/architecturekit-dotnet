@@ -33,6 +33,7 @@
         <PackageReference Include="EventSourcingDb" Version="3.1.0" />
         <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.15" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
         <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
         <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.15" />
     </ItemGroup>

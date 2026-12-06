@@ -125,6 +125,80 @@ public static class ServiceCollectionExtensions
         return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) => store.StartProjection(subjects, create(serviceProvider), options, cancellationToken));
     }
 
+    /// <summary>
+    /// Registers a resumable projection that runs as long as the application does, as
+    /// <see cref="AddProjection{TProjection}"/> does, but from its checkpoint on, as
+    /// <see cref="Store.StartResumableProjection"/> starts it.
+    /// </summary>
+    /// <typeparam name="TProjection">The type of the projection.</typeparam>
+    /// <param name="services">The services to add the projection to.</param>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="options">The options of the projection, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The services, to go on with.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="subjects"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    public static IServiceCollection AddResumableProjection<TProjection>(this IServiceCollection services, Subjects subjects, ProjectionOptions? options = null)
+        where TProjection : class, IResumableProjection =>
+        services.AddResumableProjection(subjects, ActivatorUtilities.GetServiceOrCreateInstance<TProjection>, options);
+
+    /// <summary>
+    /// Registers a resumable projection that runs as long as the application does, as
+    /// <see cref="AddResumableProjection{TProjection}"/> does, but creates it with the given
+    /// function, which is called once the application starts, with the root of the container.
+    /// </summary>
+    /// <param name="services">The services to add the projection to.</param>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="create">The function that creates the projection.</param>
+    /// <param name="options">The options of the projection, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The services, to go on with.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="subjects"/>, or <paramref name="create"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    public static IServiceCollection AddResumableProjection(this IServiceCollection services, Subjects subjects, Func<IServiceProvider, IResumableProjection> create, ProjectionOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(subjects);
+        ArgumentNullException.ThrowIfNull(create);
+
+        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) => store.StartResumableProjection(subjects, create(serviceProvider), options, cancellationToken));
+    }
+
+    /// <summary>
+    /// Registers a transactional projection that runs as long as the application does, as
+    /// <see cref="AddProjection{TProjection}"/> does, but in transactions, as
+    /// <see cref="Store.StartTransactionalProjection"/> starts it.
+    /// </summary>
+    /// <typeparam name="TProjection">The type of the projection.</typeparam>
+    /// <param name="services">The services to add the projection to.</param>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="options">The options of the projection, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The services, to go on with.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="subjects"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    public static IServiceCollection AddTransactionalProjection<TProjection>(this IServiceCollection services, Subjects subjects, ProjectionOptions? options = null)
+        where TProjection : class, ITransactionalProjection =>
+        services.AddTransactionalProjection(subjects, ActivatorUtilities.GetServiceOrCreateInstance<TProjection>, options);
+
+    /// <summary>
+    /// Registers a transactional projection that runs as long as the application does, as
+    /// <see cref="AddTransactionalProjection{TProjection}"/> does, but creates it with the given
+    /// function, which is called once the application starts, with the root of the container.
+    /// </summary>
+    /// <param name="services">The services to add the projection to.</param>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="create">The function that creates the projection.</param>
+    /// <param name="options">The options of the projection, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The services, to go on with.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="subjects"/>, or <paramref name="create"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    public static IServiceCollection AddTransactionalProjection(this IServiceCollection services, Subjects subjects, Func<IServiceProvider, ITransactionalProjection> create, ProjectionOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(subjects);
+        ArgumentNullException.ThrowIfNull(create);
+
+        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) => store.StartTransactionalProjection(subjects, create(serviceProvider), options, cancellationToken));
+    }
+
     // All projections share one hosted service and one list of runs, however many are registered.
     private static IServiceCollection AddProjectionRun(this IServiceCollection services, ProjectionOptions? options, Func<IServiceProvider, Store, CancellationToken, ProjectionRun> start)
     {

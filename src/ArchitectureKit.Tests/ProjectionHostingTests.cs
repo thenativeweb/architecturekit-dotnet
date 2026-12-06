@@ -33,6 +33,18 @@ public class ProjectionHostingTests(DatabaseFixture database)
         Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddProjection(null!, subjects, _ => new Collecting()));
         Assert.Throws<ArgumentNullException>(() => services.AddProjection(null!, _ => new Collecting()));
         Assert.Throws<ArgumentNullException>(() => services.AddProjection(subjects, null!));
+
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddResumableProjection<ResumableCollecting>(null!, subjects));
+        Assert.Throws<ArgumentNullException>(() => services.AddResumableProjection<ResumableCollecting>(null!));
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddResumableProjection(null!, subjects, _ => new ResumableCollecting()));
+        Assert.Throws<ArgumentNullException>(() => services.AddResumableProjection(null!, _ => new ResumableCollecting()));
+        Assert.Throws<ArgumentNullException>(() => services.AddResumableProjection(subjects, null!));
+
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddTransactionalProjection<TransactionalCollecting>(null!, subjects));
+        Assert.Throws<ArgumentNullException>(() => services.AddTransactionalProjection<TransactionalCollecting>(null!));
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddTransactionalProjection(null!, subjects, _ => new TransactionalCollecting()));
+        Assert.Throws<ArgumentNullException>(() => services.AddTransactionalProjection(null!, _ => new TransactionalCollecting()));
+        Assert.Throws<ArgumentNullException>(() => services.AddTransactionalProjection(subjects, null!));
     }
 
     [Fact]
@@ -43,6 +55,10 @@ public class ProjectionHostingTests(DatabaseFixture database)
 
         Assert.Same(services, services.AddProjection<Collecting>(subjects));
         Assert.Same(services, services.AddProjection(subjects, _ => new Collecting()));
+        Assert.Same(services, services.AddResumableProjection<ResumableCollecting>(subjects));
+        Assert.Same(services, services.AddResumableProjection(subjects, _ => new ResumableCollecting()));
+        Assert.Same(services, services.AddTransactionalProjection<TransactionalCollecting>(subjects));
+        Assert.Same(services, services.AddTransactionalProjection(subjects, _ => new TransactionalCollecting()));
     }
 
     // An empty name would only fail once the application starts, far from where it was given.
@@ -57,6 +73,10 @@ public class ProjectionHostingTests(DatabaseFixture database)
         Assert.Equal("options", exception.ParamName);
         Assert.StartsWith("The option Name needs a name that is not empty.", exception.Message, StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => services.AddProjection(Subjects.Exact("/books"), _ => new Collecting(), options));
+        Assert.Throws<ArgumentException>(() => services.AddResumableProjection<ResumableCollecting>(Subjects.Exact("/books"), options));
+        Assert.Throws<ArgumentException>(() => services.AddResumableProjection(Subjects.Exact("/books"), _ => new ResumableCollecting(), options));
+        Assert.Throws<ArgumentException>(() => services.AddTransactionalProjection<TransactionalCollecting>(Subjects.Exact("/books"), options));
+        Assert.Throws<ArgumentException>(() => services.AddTransactionalProjection(Subjects.Exact("/books"), _ => new TransactionalCollecting(), options));
     }
 
     [Fact]
@@ -128,6 +148,54 @@ public class ProjectionHostingTests(DatabaseFixture database)
 
         Assert.Equal(1, created);
         Assert.Equal(stored, journal.Applied);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task RunsAResumableProjectionFromItsCheckpoint()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        var stored = await WriteAsync(subject, new BookAcquired("2001"), new BookBorrowed("jane"), new BookBorrowed("john"));
+        var registered = new ResumableCollecting(stored[0]);
+        var created = new ResumableCollecting(stored[1]);
+        var builder = Builder();
+        builder.Services.AddSingleton(registered);
+        builder.Services.AddResumableProjection<ResumableCollecting>(Subjects.Exact(subject));
+        builder.Services.AddResumableProjection(Subjects.Exact(subject), _ => created);
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal(stored[1..], registered.Applied);
+        Assert.Equal(stored[1..], registered.Saved);
+        Assert.Equal(stored[2..], created.Applied);
+        Assert.Equal([stored[2]], created.Saved);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task RunsATransactionalProjectionInTransactions()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        var stored = await WriteAsync(subject, new BookAcquired("2001"), new BookBorrowed("jane"), new BookBorrowed("john"));
+        var registered = new TransactionalCollecting { BatchSize = 2 };
+        var created = new TransactionalCollecting { BatchSize = 3 };
+        var builder = Builder();
+        builder.Services.AddSingleton(registered);
+        builder.Services.AddTransactionalProjection<TransactionalCollecting>(Subjects.Exact(subject));
+        builder.Services.AddTransactionalProjection(Subjects.Exact(subject), _ => created);
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal(stored, registered.Applied);
+        Assert.Equal([stored[1], stored[2]], registered.Commits);
+        Assert.Equal(stored, created.Applied);
+        Assert.Equal([stored[2]], created.Commits);
 
         await host.StopAsync(TestContext.Current.CancellationToken);
     }
@@ -260,6 +328,83 @@ public class ProjectionHostingTests(DatabaseFixture database)
             _applied.Enqueue(@event.Id);
 
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class ResumableCollecting(string? checkpoint = null) : IResumableProjection
+    {
+        private readonly ConcurrentQueue<string> _applied = new();
+
+        private readonly ConcurrentQueue<string> _saved = new();
+
+        private string? _checkpoint = checkpoint;
+
+        public IReadOnlyList<string> Applied => [.. _applied];
+
+        public IReadOnlyList<string> Saved => [.. _saved];
+
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+        {
+            _applied.Enqueue(@event.Id);
+
+            return Task.CompletedTask;
+        }
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult(Volatile.Read(ref _checkpoint));
+
+        public Task SaveCheckpointAsync(string eventId, CancellationToken cancellationToken)
+        {
+            _saved.Enqueue(eventId);
+            Volatile.Write(ref _checkpoint, eventId);
+
+            return Task.CompletedTask;
+        }
+    }
+
+    // Applies the events of a batch to a list of its own, and adds them to the applied ones only
+    // once the batch is committed, as a database would.
+    private sealed class TransactionalCollecting : ITransactionalProjection
+    {
+        private readonly ConcurrentQueue<string> _applied = new();
+
+        private readonly ConcurrentQueue<string> _commits = new();
+
+        public IReadOnlyList<string> Applied => [.. _applied];
+
+        public IReadOnlyList<string> Commits => [.. _commits];
+
+        public int BatchSize { get; init; } = 1;
+
+        public int CatchUpBatchSize => BatchSize;
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult(_commits.LastOrDefault());
+
+        public Task<ITransaction> BeginAsync(CancellationToken cancellationToken) => Task.FromResult<ITransaction>(new Transaction(this));
+
+        private sealed class Transaction(TransactionalCollecting owner) : ITransaction
+        {
+            private readonly List<string> _applied = [];
+
+            public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+            {
+                _applied.Add(@event.Id);
+
+                return Task.CompletedTask;
+            }
+
+            public Task CommitAsync(string lastEventId, CancellationToken cancellationToken)
+            {
+                foreach (var eventId in _applied)
+                {
+                    owner._applied.Enqueue(eventId);
+                }
+
+                owner._commits.Enqueue(lastEventId);
+
+                return Task.CompletedTask;
+            }
+
+            public Task RollbackAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         }
     }
 

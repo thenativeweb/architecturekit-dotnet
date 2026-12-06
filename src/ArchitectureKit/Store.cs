@@ -31,10 +31,6 @@ public sealed class Store
 
     private const int Ed25519KeyLength = 32;
 
-    // The longest delay that .NET waits for, as Task.Delay refuses a longer one. A longer maximum
-    // delay would end a run once its delay has grown to it, so the store refuses it right away.
-    private static readonly TimeSpan LongestReconnectDelay = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
-
     // Read options are immutable, so a read without options can share one instance of the defaults.
     private static readonly ReadOptions DefaultReadOptions = new();
 
@@ -140,9 +136,11 @@ public sealed class Store
         }
 
         // The initial delay is not above the maximum delay by now, so it needs no check of its own.
-        if (options.MaxReconnectDelay > LongestReconnectDelay)
+        // A maximum delay longer than .NET waits for would end a run once its delay has grown to
+        // it, so the store refuses it right away.
+        if (options.MaxReconnectDelay > Waiting.Longest)
         {
-            return $"The option {nameof(StoreOptions.MaxReconnectDelay)} needs a delay of at most {LongestReconnectDelay}, not {options.MaxReconnectDelay}.";
+            return $"The option {nameof(StoreOptions.MaxReconnectDelay)} needs a delay of at most {Waiting.Longest}, not {options.MaxReconnectDelay}.";
         }
 
         if (options.SignatureVerificationKey is not null && !options.IsHashVerificationEnabled)

@@ -6,7 +6,8 @@ namespace ArchitectureKit;
 
 /// <summary>
 /// A view that knows how far its projection has come, which lets a reader wait for a revision
-/// instead of polling, for example for the events a command wrote. <see cref="InMemoryView{TKey, TItem}"/>
+/// instead of polling, for example for the events a command wrote (see
+/// <see cref="RevisionedExtensions.WaitForWrittenAsync"/>). <see cref="InMemoryView{TKey, TItem}"/>
 /// is one.
 /// </summary>
 /// <remarks>

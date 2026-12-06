@@ -143,6 +143,44 @@ public class StoredTests
         Assert.Throws<ArgumentNullException>(() => Stored.Events("/books/42", (IEnumerable<IEvent>)null!));
         Assert.Throws<ArgumentNullException>(() => Stored.EventsAt(null!, 0, _at, @event));
         Assert.Throws<ArgumentNullException>(() => Stored.EventsAt("/books/42", 0, _at, (IEnumerable<IEvent>)null!));
+        Assert.Throws<ArgumentNullException>(() => Stored.Envelope(null!, "0", @event));
+        Assert.Throws<ArgumentNullException>(() => Stored.Envelope("/books/42", null!, @event));
+        Assert.Throws<ArgumentNullException>(() => Stored.Envelope<BookAcquired>("/books/42", "0", null!));
+    }
+
+    // An envelope is what a projection hands to a view, so a test can apply an event to a view
+    // directly.
+    [Fact]
+    public void WrapsAnEventInAnEnvelopeAsAProjectionWould()
+    {
+        var acquired = new BookAcquired("2001");
+
+        var envelope = Stored.Envelope("/books/42", "7", acquired);
+
+        Assert.Equal(
+            new Envelope<BookAcquired>
+            {
+                Id = "7",
+                Part = 0,
+                Time = DateTimeOffset.UnixEpoch,
+                Source = "https://architecturekit.test",
+                Subject = "/books/42",
+                Type = BookAcquired.EventType,
+                TraceParent = null,
+                TraceState = null,
+                Data = acquired,
+            },
+            envelope);
+        Assert.Same(acquired, envelope.Data);
+    }
+
+    // The ID of an envelope is the revision of the event, which a view compares.
+    [Fact]
+    public void RefusesAnEnvelopeWhoseIdIsNotARevision()
+    {
+        var exception = Assert.Throws<NotARevisionException>(() => Stored.Envelope("/books/42", "abc", new BookAcquired("2001")));
+
+        Assert.Equal("abc", exception.Revision);
     }
 
     // The null-forgiving operator passes what a caller without nullable reference types can pass.

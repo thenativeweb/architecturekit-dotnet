@@ -52,7 +52,7 @@ namespace ArchitectureKit;
 /// </remarks>
 /// <typeparam name="TKey">The type of the keys.</typeparam>
 /// <typeparam name="TItem">The type of the items.</typeparam>
-public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
+public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>, IRevisioned, IRevisionSink
     where TKey : notnull
     where TItem : class
 {
@@ -77,6 +77,14 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
     private Func<TItem, string, TItem>? _setRevision;
 
     private Func<TItem, TItem>? _clone;
+
+    // The last event the view has seen, and what completes once it sees a newer one. Every waiter
+    // waits for the same task, which the view completes and replaces on every newer event, so that
+    // one event wakes them all. Its continuations run asynchronously, so that no waiter runs while
+    // the view holds its lock.
+    private string? _revision;
+
+    private TaskCompletionSource _seenNewer = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>
     /// Creates an empty view, which takes the key of an item from the given function.
@@ -201,6 +209,74 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
 
             return index;
         }
+    }
+
+    /// <summary>
+    /// Returns the last event the view has seen. The view keeps it in memory, so it ignores the
+    /// token, and never fails.
+    /// </summary>
+    /// <param name="cancellationToken">The token to stop with, which the view ignores.</param>
+    /// <returns>The ID of the last event the view has seen, or <see langword="null"/> while it has seen none.</returns>
+    public Task<string?> GetRevisionAsync(CancellationToken cancellationToken = default)
+    {
+        using (EnterLock())
+        {
+            return Task.FromResult(_revision);
+        }
+    }
+
+    /// <summary>
+    /// Records an event as processed. An event the view has passed already does not move the
+    /// revision backwards, which is what makes it safe to apply the same event twice after a
+    /// restart. An ID that is not a revision cannot be compared, so the view ignores it.
+    /// </summary>
+    /// <param name="eventId">The ID of the event.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="eventId"/> is null.</exception>
+    public void Seen(string eventId)
+    {
+        ArgumentNullException.ThrowIfNull(eventId);
+
+        if (!ArchitectureKit.Revision.TryParse(eventId, out _))
+        {
+            return;
+        }
+
+        TaskCompletionSource seenNewer;
+        using (EnterLock())
+        {
+            if (ArchitectureKit.Revision.Compare(eventId, _revision) <= 0)
+            {
+                return;
+            }
+
+            _revision = eventId;
+            seenNewer = _seenNewer;
+            _seenNewer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        seenNewer.SetResult();
+    }
+
+    /// <summary>
+    /// Completes once the view has reached the given revision, at once if it has already.
+    /// </summary>
+    /// <param name="revision">The revision to wait for, or <see langword="null"/> for none, which every view has reached.</param>
+    /// <param name="cancellationToken">The token to stop waiting with.</param>
+    /// <returns>A task that completes once the view has reached the revision.</returns>
+    /// <exception cref="NotARevisionException"><paramref name="revision"/> is not a revision.</exception>
+    /// <exception cref="OperationCanceledException">The token was canceled before the view reached the revision.</exception>
+    public Task WaitForAsync(string? revision, CancellationToken cancellationToken = default)
+    {
+        if (revision is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        ArchitectureKit.Revision.Parse(revision);
+
+        // The first look runs before anything is awaited, so that a call from a function the view
+        // runs is refused at once, as every other call is, rather than with the task.
+        return HasReached(revision, out var seenNewer) ? Task.CompletedTask : WaitForAsync(revision, seenNewer, cancellationToken);
     }
 
     /// <summary>
@@ -442,6 +518,27 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
         {
             return RemoveAll(InOrder(keysOf()), applied);
         }
+    }
+
+    // Tells whether the view has reached the revision, and if not, hands out what completes once it
+    // sees a newer event.
+    private bool HasReached(string revision, out Task seenNewer)
+    {
+        using (EnterLock())
+        {
+            seenNewer = _seenNewer.Task;
+
+            return ArchitectureKit.Revision.Compare(_revision, revision) >= 0;
+        }
+    }
+
+    private async Task WaitForAsync(string revision, Task seenNewer, CancellationToken cancellationToken)
+    {
+        do
+        {
+            await seenNewer.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        while (!HasReached(revision, out seenNewer));
     }
 
     private static PermanentException ChangeReturnedNull(AppliedEvent applied) => new($"The change of the event {applied.Id} returned null.");

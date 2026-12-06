@@ -5,8 +5,9 @@ namespace ArchitectureKit;
 /// one.
 /// </summary>
 /// <remarks>
-/// It is meant for a view that keeps no transaction, since a tracked projection records the
-/// revision once the projection has applied the event, apart from its data. Where data
+/// It is meant for a view that keeps no transaction, since a tracked projection (see
+/// <see cref="Projection.Tracking(IProjection, IRevisionSink[])"/>) records the revision once the
+/// projection has applied the event, apart from its data. Where data
 /// and revision have to become durable together, as in a view in a database, the revision belongs
 /// inside the transaction, so the projection has to write it itself.
 /// </remarks>

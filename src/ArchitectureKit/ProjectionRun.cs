@@ -107,7 +107,7 @@ public sealed class ProjectionRun
     /// <exception cref="ArgumentException"><paramref name="runs"/> holds a run that is null.</exception>
     /// <exception cref="ProjectionNotCaughtUpException">A run ended before it caught up.</exception>
     /// <exception cref="OperationCanceledException">The token was canceled before every run caught up.</exception>
-    public static async Task WaitCaughtUpAsync(IEnumerable<ProjectionRun> runs, CancellationToken cancellationToken = default)
+    public static Task WaitCaughtUpAsync(IEnumerable<ProjectionRun> runs, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(runs);
 
@@ -117,6 +117,11 @@ public sealed class ProjectionRun
             throw new ArgumentException("The runs hold a run that is null.", nameof(runs));
         }
 
+        return WaitCaughtUpCoreAsync(checkedRuns, cancellationToken);
+    }
+
+    private static async Task WaitCaughtUpCoreAsync(ProjectionRun[] checkedRuns, CancellationToken cancellationToken)
+    {
         var tokenCanceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var registration = cancellationToken.Register(() => tokenCanceled.TrySetResult());
 

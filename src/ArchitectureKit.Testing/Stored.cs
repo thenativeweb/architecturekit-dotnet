@@ -11,7 +11,8 @@ namespace ArchitectureKit.Testing;
 /// <summary>
 /// Creates events as the database stores them, for the tests of states with
 /// <see cref="State{TState}.ReplayStored"/> and of deciders with
-/// <see cref="Fixture.GivenStored"/>.
+/// <see cref="Fixture.GivenStored"/>, and envelopes as a projection hands them to a view, for the
+/// tests of views.
 /// </summary>
 /// <remarks>
 /// Every event has the source <c>https://architecturekit.test</c>, an empty hash, and no
@@ -112,6 +113,42 @@ public static class Stored
         }
 
         return Numbered(subject, firstId, at, TimeSpan.FromMinutes(1), checkedEvents);
+    }
+
+    /// <summary>
+    /// Wraps an event in an envelope, as a projection hands it to a view, for a test that applies
+    /// an event to a view directly.
+    /// </summary>
+    /// <remarks>
+    /// The envelope has the part 0, and no trace. Its data is the given event itself, not written
+    /// as JSON and read back.
+    /// </remarks>
+    /// <typeparam name="TEvent">The type of the event.</typeparam>
+    /// <param name="subject">The subject of the event.</param>
+    /// <param name="eventId">The ID of the event, which has to be a revision.</param>
+    /// <param name="data">The event.</param>
+    /// <returns>The envelope.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="subject"/>, <paramref name="eventId"/>, or <paramref name="data"/> is null.</exception>
+    /// <exception cref="NotARevisionException"><paramref name="eventId"/> is not a revision.</exception>
+    public static Envelope<TEvent> Envelope<TEvent>(string subject, string eventId, TEvent data) where TEvent : IEvent<TEvent>
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        ArgumentNullException.ThrowIfNull(eventId);
+        ArgumentNullException.ThrowIfNull(data);
+
+        // An envelope from a projection always has a revision for its ID, which a view compares, so
+        // an envelope of a test has one as well.
+        _ = Revision.Parse(eventId);
+
+        return new Envelope<TEvent>
+        {
+            Id = eventId,
+            Time = DateTimeOffset.UnixEpoch,
+            Source = Source,
+            Subject = subject,
+            Type = TEvent.EventType,
+            Data = data,
+        };
     }
 
     private static IReadOnlyList<IEvent> Checked(IEnumerable<IEvent> events)

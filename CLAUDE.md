@@ -14,7 +14,7 @@ ArchitectureKit provides building blocks for DDD-based applications with CQRS an
 Everything is under `src/`:
 
 - `ArchitectureKit/` – the core package.
-- `ArchitectureKit.Testing/` – the testing package: given-when-then for deciders, stored events, and an EventSourcingDB in a container. It sees the internals of the core package, so that it checks and encodes events exactly as the store does.
+- `ArchitectureKit.Testing/` – the testing package: given-when-then for deciders, stored events and envelopes, and an EventSourcingDB in a container. It sees the internals of the core package, so that it checks and encodes events exactly as the store does.
 - `ArchitectureKit.Tests/` – the tests of both packages, which share one EventSourcingDB started through Testcontainers, apart from the tests of `TestDatabase`, which start databases of their own.
 
 ## Conventions

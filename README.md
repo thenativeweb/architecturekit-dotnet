@@ -123,6 +123,44 @@ Both read their options from the configuration, which is checked when the applic
 }
 ```
 
+## Reading Events
+
+To read events as they are stored, for a read that neither a state nor a projection fits, call `ReadAsync` with the subjects to read. `Subjects.Exact` reads a single subject, `Subjects.Tree` reads a subject and every subject below it:
+
+```csharp
+await foreach (var @event in store.ReadAsync(Subjects.Tree("/books")))
+{
+    Console.WriteLine($"{@event.Id}: {@event.Type}");
+}
+```
+
+Every event is verified before it is handed out, and no upcaster runs. The database is asked only once the events are enumerated, every enumeration reads anew, and stopping the enumeration stops reading.
+
+Read options bound and order a read: `LowerBound.FromEvent`, `LowerBound.AfterEvent`, and `LowerBound.FromLatestEvent` set where it starts, `UpperBound.UpToEvent` and `UpperBound.BeforeEvent` where it ends, and `ReadOrder.NewestFirst` reverses the order. For example, to read the page of 20 events before the first event of the current page:
+
+```csharp
+var previousPage = await store
+    .ReadAsync(Subjects.Exact("/books/42"), new ReadOptions
+    {
+        UpperBound = UpperBound.BeforeEvent(firstEventId),
+        Order = ReadOrder.NewestFirst,
+    })
+    .Take(20)
+    .ToListAsync();
+```
+
+`ReadAsync` checks the options when it is called, before the database is asked: a bound whose ID is not a revision throws a `NotARevisionException`, bounds that leave no room for an event throw an `EmptyRangeException`, and options that contradict each other, such as `FromLatestEvent` read newest first, throw an `ArgumentException`. To check options without reading, for example before recording who reads, call their `Check` method.
+
+The ID of an event is its revision, a number that grows with every event written. `Revision.Of` returns the revision of a write, which is the highest ID of the events written, and `Revision.Compare` compares two revisions as numbers.
+
+To work with the data of a stored event, decode it into its event type with `Envelope.Decode`, which hands out the event together with the metadata it was stored with. `Envelope.Of` wraps a stored event as it is:
+
+```csharp
+var envelope = Envelope.Decode<BookBorrowed>(@event);
+
+Console.WriteLine($"{envelope.Data.ReaderId} borrowed the book at {envelope.Time}.");
+```
+
 ## Testing
 
 To test deciders without a database, and to start a database for the tests that need one, install the testing package:
@@ -175,7 +213,7 @@ var decision = await GivenStored(borrowBook,
 decision.ThenFailed<DomainException>();
 ```
 
-To create several typed events of a subject at once, numbered from 0, call `Stored.Events`, or `Stored.EventsAt` to number them from a given ID and time.
+To create several typed events of a subject at once, numbered from 0, call `Stored.Events`, or `Stored.EventsAt` to number them from a given ID and time. To wrap a typed event in an envelope, as a projection hands it to a view, call `Stored.Envelope`.
 
 ### Testing with a Database
 

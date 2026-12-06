@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,6 +28,9 @@ public sealed class Store
     private static readonly byte[] Ed25519PkixPrefix = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
 
     private const int Ed25519KeyLength = 32;
+
+    // Read options are immutable, so a read without options can share one instance of the defaults.
+    private static readonly ReadOptions DefaultReadOptions = new();
 
     // Returns the client for a request. A store that the container creates gets a client from the
     // container for every request, since the clients of AddEventSourcingDb are typed HttpClients,
@@ -141,6 +145,47 @@ public sealed class Store
         ArgumentNullException.ThrowIfNull(subject);
 
         return LoadCoreAsync(state, subject, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads events as they are stored, for a read that neither a state nor a projection fits,
+    /// such as one page of a long stream, the events up to a certain one, or a single event.
+    /// Without options, it reads every event of the subjects, oldest first.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every event is verified before it is handed out, as for <see cref="LoadAsync"/>. No
+    /// upcaster or rule runs, so the events come as they are stored.
+    /// </para>
+    /// <para>
+    /// Whatever can be told without the database is checked when the method is called, as
+    /// <see cref="ReadOptions.Check"/> does, so that a read that would be refused throws at once.
+    /// The database is asked only once the events are enumerated, and every enumeration reads
+    /// anew. Stopping the enumeration stops reading. A read that is canceled before it has handed
+    /// out every event fails with an <see cref="OperationCanceledException"/>, rather than ending as
+    /// if it were complete.
+    /// </para>
+    /// </remarks>
+    /// <param name="subjects">The subjects to read.</param>
+    /// <param name="options">The options of the read, or <see langword="null"/> for the defaults.</param>
+    /// <param name="cancellationToken">The token to cancel the read with.</param>
+    /// <returns>The events.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="subjects"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="options"/> contradict each other.</exception>
+    /// <exception cref="NotARevisionException">The ID of a bound is not a revision.</exception>
+    /// <exception cref="EmptyRangeException">The bounds leave no room for an event.</exception>
+    /// <exception cref="TransientException">Reading failed for now, and may succeed later. Thrown while enumerating.</exception>
+    /// <exception cref="PermanentException">Reading failed, and will fail again, for example because the database refuses the read. Thrown while enumerating.</exception>
+    /// <exception cref="UnverifiedException">An event failed its verification. Thrown while enumerating.</exception>
+    /// <exception cref="OperationCanceledException">The read was canceled. Thrown while enumerating.</exception>
+    public IAsyncEnumerable<Event> ReadAsync(Subjects subjects, ReadOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subjects);
+
+        options ??= DefaultReadOptions;
+        options.Check();
+
+        return ReadCoreAsync(subjects, options, cancellationToken);
     }
 
     /// <summary>
@@ -423,7 +468,7 @@ public sealed class Store
         where TCommand : ICommand
     {
         var declared = Precondition.CheckedOf(command);
-        var subject = Subjects.Of(command);
+        var subject = CommandSubjects.Of(command);
 
         // Only a conflict on the state that was read can be resolved by reading it anew, so a
         // command that does not check it is never decided again (see StoreOptions.ConflictRetries).
@@ -545,6 +590,37 @@ public sealed class Store
         catch (Exception exception)
         {
             throw DatabaseFailures.ClassifyWrite(exception, doing);
+        }
+    }
+
+    // Reads the events, which happens only once they are enumerated, and anew for every
+    // enumeration. The token of the call and the token of the enumeration both cancel the read.
+    private async IAsyncEnumerable<Event> ReadCoreAsync(Subjects subjects, ReadOptions options, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var doing = subjects.IsTree
+            ? $"reading the subject {Quoted.Of(subjects.Subject)} and the subjects below it"
+            : $"reading the subject {Quoted.Of(subjects.Subject)}";
+
+        var events = _getClient().ReadEventsAsync(subjects.Subject, options.ToDatabaseOptions(subjects), cancellationToken).GetAsyncEnumerator(cancellationToken);
+        await using (events.ConfigureAwait(false))
+        {
+            while (true)
+            {
+                // A canceled read fails before it asks for the next event, so that a read canceled
+                // after its last event does not end as if it were complete.
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    throw DatabaseFailures.Canceled(doing, cancellationToken);
+                }
+
+                if (!await MoveNextAsync(events, doing, cancellationToken).ConfigureAwait(false))
+                {
+                    yield break;
+                }
+
+                Verify(events.Current);
+                yield return events.Current;
+            }
         }
     }
 

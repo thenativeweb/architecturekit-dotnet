@@ -43,7 +43,7 @@ public sealed class ProjectionRun
     }
 
     /// <summary>
-    /// Gets the name of the projection (see <c>ProjectionOptions.Name</c>), or
+    /// Gets the name of the projection (see <see cref="ProjectionOptions.Name"/>), or
     /// <see langword="null"/> if it has none.
     /// </summary>
     public string? Name { get; }

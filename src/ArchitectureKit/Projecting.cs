@@ -18,7 +18,8 @@ internal static class Projecting
     public static Bound? BoundAfter(string? checkpoint) => checkpoint is null ? null : new Bound(checkpoint, BoundType.Exclusive);
 
     // Applies the events in batches and returns the ID of the last one it applied, or null if
-    // there was none. Every event is verified before it is applied.
+    // there was none. Every event is verified before it is applied, and every batch that is
+    // committed is recorded on the given run, if there is one.
     //
     // A batch is rolled back when the stream breaks off, an event fails its verification, the
     // projection fails to apply an event, or the drive is canceled, so that no part of a batch is
@@ -32,6 +33,7 @@ internal static class Projecting
         Action<Event> verify,
         int batchSize,
         string doing,
+        ProjectionRun? run,
         CancellationToken cancellationToken)
     {
         string? lastEventId = null;
@@ -90,6 +92,7 @@ internal static class Projecting
                 }
 
                 await writer.CommitAsync(uncommitted, cancellationToken).ConfigureAwait(false);
+                run?.Committed(uncommitted);
                 uncommitted = null;
                 inBatch = 0;
             }
@@ -98,6 +101,7 @@ internal static class Projecting
         if (uncommitted is not null)
         {
             await writer.CommitAsync(uncommitted, cancellationToken).ConfigureAwait(false);
+            run?.Committed(uncommitted);
         }
 
         // The stream may have ended just as the drive was canceled, which is reported as well,

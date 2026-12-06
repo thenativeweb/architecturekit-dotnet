@@ -83,6 +83,10 @@ public sealed class Store
         _signatureVerificationKey = options.SignatureVerificationKey?.Clone() as byte[];
     }
 
+    // The clock the runs of projections measure their time with and wait by, which a test replaces
+    // to control the time.
+    internal TimeProvider Time { get; init; } = TimeProvider.System;
+
     // Tells what is wrong with the options, or null if nothing is. The constructor refuses such
     // options, and so does the validation of the options of AddArchitectureKit, with the same
     // message, so that a mistake reads the same, however the store is created.
@@ -227,7 +231,7 @@ public sealed class Store
 
         // A projection that is rebuilt commits nothing, so the size of its batches makes no
         // difference.
-        return CatchUpCoreAsync(subjects, new RebuildWriter(projection), () => 1, cancellationToken);
+        return CatchUpOnceAsync(subjects, new RebuildWriter(projection), () => 1, cancellationToken);
     }
 
     /// <summary>
@@ -257,7 +261,7 @@ public sealed class Store
         ArgumentNullException.ThrowIfNull(subjects);
         ArgumentNullException.ThrowIfNull(projection);
 
-        return CatchUpCoreAsync(subjects, new ResumableWriter(projection), () => projection.CatchUpBatchSize, cancellationToken);
+        return CatchUpOnceAsync(subjects, new ResumableWriter(projection), () => projection.CatchUpBatchSize, cancellationToken);
     }
 
     /// <summary>
@@ -289,7 +293,97 @@ public sealed class Store
         ArgumentNullException.ThrowIfNull(subjects);
         ArgumentNullException.ThrowIfNull(projection);
 
-        return CatchUpCoreAsync(subjects, new TransactionalWriter(projection), () => projection.CatchUpBatchSize, cancellationToken);
+        return CatchUpOnceAsync(subjects, new TransactionalWriter(projection), () => projection.CatchUpBatchSize, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs the projection in the background: it applies every event of the subjects that is
+    /// stored, and then follows the events that are written afterwards, until the token is
+    /// canceled or it fails in a way that trying again will not fix. The projection keeps no
+    /// checkpoint, so it applies every event from the first one on.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every event is verified before it is applied. A failure of applying an event is a
+    /// <see cref="ProjectionFailedException"/> that names the event, with the failure as its inner
+    /// exception, which keeps its category.
+    /// </para>
+    /// <para>
+    /// The run tells when the projection has caught up, when it has ended, and where it stands
+    /// (see <see cref="ProjectionRun"/>). Without a token, it runs until the process ends.
+    /// </para>
+    /// </remarks>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="projection">The projection.</param>
+    /// <param name="options">The options of the projection, or <see langword="null"/> for the defaults.</param>
+    /// <param name="cancellationToken">The token to stop the projection with, which the projection is handed as well.</param>
+    /// <returns>The run of the projection.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    public ProjectionRun StartProjection(Subjects subjects, IProjection projection, ProjectionOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subjects);
+        ArgumentNullException.ThrowIfNull(projection);
+
+        return Start(subjects, new RebuildWriter(projection), () => 1, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs the projection in the background, as <see cref="StartProjection"/> does, but from its
+    /// checkpoint on: while it catches up, it saves the checkpoint once per batch (see
+    /// <see cref="IResumableProjection.CatchUpBatchSize"/>), and once it follows the events that
+    /// are written, it saves the checkpoint for every event, since a batch would only be saved once
+    /// the next events arrive, which may take long.
+    /// </summary>
+    /// <remarks>
+    /// Every event is verified before it is applied. A failure of applying an event is a
+    /// <see cref="ProjectionFailedException"/> that names the event, with the failure as its inner
+    /// exception, which keeps its category. A failure of reading or saving the checkpoint comes
+    /// unchanged.
+    /// </remarks>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="projection">The projection.</param>
+    /// <param name="options">The options of the projection, or <see langword="null"/> for the defaults.</param>
+    /// <param name="cancellationToken">The token to stop the projection with, which the projection is handed as well.</param>
+    /// <returns>The run of the projection.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    public ProjectionRun StartResumableProjection(Subjects subjects, IResumableProjection projection, ProjectionOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subjects);
+        ArgumentNullException.ThrowIfNull(projection);
+
+        return Start(subjects, new ResumableWriter(projection), () => projection.CatchUpBatchSize, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs the projection in the background, as <see cref="StartProjection"/> does, but from its
+    /// checkpoint on: while it catches up, it applies the events in one transaction per batch (see
+    /// <see cref="ITransactionalProjection.CatchUpBatchSize"/>), and once it follows the events
+    /// that are written, in one transaction per event, since a batch would only be committed once
+    /// the next events arrive, which may take long.
+    /// </summary>
+    /// <remarks>
+    /// Every event is verified before it is applied. A batch is rolled back if reading breaks
+    /// off, an event fails its verification, the projection fails to apply an event, or the
+    /// projection is stopped. A failure of applying an event, or of rolling back, is a
+    /// <see cref="ProjectionFailedException"/>, with the failure as its inner exception, which
+    /// keeps its category. A failure of reading the checkpoint, of beginning a transaction, or of
+    /// committing one comes unchanged.
+    /// </remarks>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="projection">The projection.</param>
+    /// <param name="options">The options of the projection, or <see langword="null"/> for the defaults.</param>
+    /// <param name="cancellationToken">The token to stop the projection with, which the projection is handed as well.</param>
+    /// <returns>The run of the projection.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    public ProjectionRun StartTransactionalProjection(Subjects subjects, ITransactionalProjection projection, ProjectionOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subjects);
+        ArgumentNullException.ThrowIfNull(projection);
+
+        return Start(subjects, new TransactionalWriter(projection), () => projection.CatchUpBatchSize, options, cancellationToken);
     }
 
     /// <summary>
@@ -704,10 +798,17 @@ public sealed class Store
             ? $"reading the subject {Quoted.Of(subjects.Subject)} and the subjects below it"
             : $"reading the subject {Quoted.Of(subjects.Subject)}";
 
-    // Applies what is stored after the checkpoint of the projection. The batch size is asked for
-    // only now, so that whatever the projection throws for it comes back from catching up, as
-    // whatever else it throws does.
-    private async Task CatchUpCoreAsync(Subjects subjects, IProjectionWriter writer, Func<int> getBatchSize, CancellationToken cancellationToken)
+    // Catches up once. The batch size is asked for only now, so that whatever the projection throws
+    // for it comes back from catching up, as whatever else it throws does.
+    private async Task CatchUpOnceAsync(Subjects subjects, IProjectionWriter writer, Func<int> getBatchSize, CancellationToken cancellationToken)
+    {
+        await CatchUpCoreAsync(subjects, writer, Projecting.BatchSizeOf(getBatchSize()), run: null, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Applies what is stored after the checkpoint of the projection, and returns the ID of the
+    // last event it has applied, which is the checkpoint if there was nothing to apply, so that
+    // following the events goes on from there.
+    private async Task<string?> CatchUpCoreAsync(Subjects subjects, IProjectionWriter writer, int batchSize, ProjectionRun? run, CancellationToken cancellationToken)
     {
         var checkpoint = await writer.GetCheckpointAsync(cancellationToken).ConfigureAwait(false);
         if (checkpoint is not null)
@@ -715,13 +816,89 @@ public sealed class Store
             _ = Revision.Parse(checkpoint);
         }
 
-        var batchSize = Projecting.BatchSizeOf(getBatchSize());
         var events = _getClient().ReadEventsAsync(
             subjects.Subject,
             new ReadEventsOptions(Recursive: subjects.IsTree, LowerBound: Projecting.BoundAfter(checkpoint)),
             cancellationToken);
 
-        await Projecting.DriveAsync(writer, events, Verify, batchSize, Reading(subjects), cancellationToken).ConfigureAwait(false);
+        var lastEventId = await Projecting.DriveAsync(writer, events, Verify, batchSize, Reading(subjects), run, cancellationToken).ConfigureAwait(false);
+
+        return lastEventId ?? checkpoint;
+    }
+
+    // Starts the run on a task of its own, so that not even the part of the projection that runs
+    // before it first waits for something holds up the caller.
+    private ProjectionRun Start(Subjects subjects, IProjectionWriter writer, Func<int> getBatchSize, ProjectionOptions? options, CancellationToken cancellationToken)
+    {
+        if (options?.Name is "")
+        {
+            throw new ArgumentException($"The option {nameof(ProjectionOptions.Name)} needs a name that is not empty.", nameof(options));
+        }
+
+        var run = new ProjectionRun(options?.Name, subjects.Subject, Time);
+
+        _ = Task.Run(() => RunAsync(subjects, writer, getBatchSize, run, cancellationToken), CancellationToken.None);
+
+        return run;
+    }
+
+    // Runs the projection until it ends, and records how it ended on the run, which is the only
+    // place to learn about it, so nothing escapes from here. The batch size is asked for once, as
+    // the run starts.
+    private async Task RunAsync(Subjects subjects, IProjectionWriter writer, Func<int> getBatchSize, ProjectionRun run, CancellationToken cancellationToken)
+    {
+        Exception? failure;
+        try
+        {
+            failure = await FollowUntilEndAsync(subjects, writer, Projecting.BatchSizeOf(getBatchSize()), run, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            failure = exception;
+        }
+
+        run.Stop(failure, cancellationToken);
+    }
+
+    // Catches up and then follows the events, until the token is canceled, which ends the run
+    // without a failure, or until a failure, which it returns.
+    private async Task<Exception?> FollowUntilEndAsync(Subjects subjects, IProjectionWriter writer, int catchUpBatchSize, ProjectionRun run, CancellationToken cancellationToken)
+    {
+        var failure = await FollowAsync(subjects, writer, catchUpBatchSize, run, cancellationToken).ConfigureAwait(false);
+
+        // A failure on the way out, such as one of a projection that throws because it is
+        // stopped, is no failure of the run, which was stopped.
+        return cancellationToken.IsCancellationRequested ? null : failure;
+    }
+
+    // Catches up from the checkpoint and then follows the events live, until reading fails, and
+    // returns the failure rather than throwing it, so that the run decides what to do about it.
+    //
+    // Live, every event is committed on its own, since a batch would only be committed once the
+    // next events arrive, which may take long.
+    private async Task<Exception> FollowAsync(Subjects subjects, IProjectionWriter writer, int catchUpBatchSize, ProjectionRun run, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var lastEventId = await CatchUpCoreAsync(subjects, writer, catchUpBatchSize, run, cancellationToken).ConfigureAwait(false);
+
+            run.CaughtUpNow();
+
+            var events = _getClient().ObserveEventsAsync(
+                subjects.Subject,
+                new ObserveEventsOptions(Recursive: subjects.IsTree, LowerBound: Projecting.BoundAfter(lastEventId)),
+                cancellationToken);
+
+            await Projecting.DriveAsync(writer, events, Verify, batchSize: 1, Reading(subjects), run, cancellationToken).ConfigureAwait(false);
+
+            // The database never ends an observation on its own, so one that ends has broken
+            // off, although the client did not tell, as when a proxy ends it as if it were done.
+            return DatabaseFailures.StreamEnded(Reading(subjects));
+        }
+        catch (Exception failure)
+        {
+            return failure;
+        }
     }
 
     // Reads the events, which happens only once they are enumerated, and anew for every

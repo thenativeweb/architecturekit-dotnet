@@ -22,7 +22,7 @@ public sealed record Reconnect
     }
 
     /// <summary>
-    /// Gets the name of the projection (see <c>ProjectionOptions.Name</c>), or
+    /// Gets the name of the projection (see <see cref="ProjectionOptions.Name"/>), or
     /// <see langword="null"/> if it has none, which <see cref="Subject"/> tells it apart by then.
     /// </summary>
     public string? Projection { get; }
@@ -51,7 +51,7 @@ public sealed record Reconnect
     /// It grows together with <see cref="Delay"/>, and starts over with it once the projection has
     /// applied an event, or has followed the stream for longer than the initial delay, even if no
     /// event arrived. So it stays at one while every stream ends only after that, as when a load
-    /// balancer ends long-lived connections regularly. <c>ProjectionStatus.Attempts</c>
+    /// balancer ends long-lived connections regularly. <see cref="ProjectionStatus.Attempts"/>
     /// counts differently: it starts over whenever the projection has caught up.
     /// </remarks>
     public int Attempt { get; }

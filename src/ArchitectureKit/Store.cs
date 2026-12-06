@@ -103,6 +103,18 @@ public sealed class Store
             return $"The option {nameof(StoreOptions.SignatureVerificationKey)} needs an Ed25519 public key in the PKIX format.";
         }
 
+        // The initial delay is checked first, since a maximum delay below one that is not positive
+        // either may be right once the initial delay is fixed.
+        if (options.InitialReconnectDelay <= TimeSpan.Zero)
+        {
+            return $"The option {nameof(StoreOptions.InitialReconnectDelay)} needs a delay that is positive, not {options.InitialReconnectDelay}.";
+        }
+
+        if (options.MaxReconnectDelay < options.InitialReconnectDelay)
+        {
+            return $"The option {nameof(StoreOptions.MaxReconnectDelay)} needs a delay that is not below the one of the option {nameof(StoreOptions.InitialReconnectDelay)}, {options.InitialReconnectDelay}, not {options.MaxReconnectDelay}.";
+        }
+
         if (options.SignatureVerificationKey is not null && !options.IsHashVerificationEnabled)
         {
             return $"The option {nameof(StoreOptions.IsHashVerificationEnabled)} cannot be turned off while the option {nameof(StoreOptions.SignatureVerificationKey)} is set, since checking a signature includes checking the hash.";

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -70,6 +71,59 @@ public class TransactionalProjectionWithPostgresTests(DatabaseFixture database, 
 
         Assert.Equal(250, await table.CountRowsAsync());
         Assert.Equal(ids[249], await table.GetCheckpointAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ARestartResumesFromTheCheckpoint()
+    {
+        var subject = UniqueNames.Subject("postgres");
+        await SeedAsync(subject, 3);
+        await using var dataSource = await postgres.CreateSchemaAsync(Tables, TestContext.Current.CancellationToken);
+
+        await Store().CatchUpTransactionalProjectionAsync(Subjects.Exact(subject), new IncrementTable(dataSource, batchSize: 100), TestContext.Current.CancellationToken);
+        await SeedAsync(subject, 2);
+
+        var restarted = new IncrementTable(dataSource, batchSize: 100);
+        await Store().CatchUpTransactionalProjectionAsync(Subjects.Exact(subject), restarted, TestContext.Current.CancellationToken);
+
+        Assert.Equal(5, await restarted.CountRowsAsync());
+
+        // Only the two new events, in one batch.
+        Assert.Equal(1, restarted.Commits);
+    }
+
+    [Fact]
+    public async Task LiveEventsAreCommittedAtOnceWhateverTheBatchSize()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var subject = UniqueNames.Subject("postgres");
+        await SeedAsync(subject, 3);
+        await using var dataSource = await postgres.CreateSchemaAsync(Tables, TestContext.Current.CancellationToken);
+        var table = new IncrementTable(dataSource, batchSize: 100);
+
+        var run = Store().StartTransactionalProjection(Subjects.Exact(subject), table, cancellationToken: cancellation.Token);
+        await run.CaughtUp.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, await table.CountRowsAsync());
+
+        var written = await SeedAsync(subject, 1);
+
+        // Another connection only sees the row once it is committed.
+        await Eventually.HoldsAsync(async () => await table.CountRowsAsync() == 4);
+        Assert.Equal(written[0], await table.GetCheckpointAsync(TestContext.Current.CancellationToken));
+
+        // A batch that waited to fill up would keep its transaction open in between. The tests of
+        // this class run one after the other, so no other transaction of theirs is open now.
+        await using (var command = dataSource.CreateCommand("""
+            SELECT count(*) FROM pg_stat_activity
+            WHERE datname = current_database() AND state LIKE 'idle in transaction%'
+            """))
+        {
+            Assert.Equal(0L, await command.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+        }
+
+        await cancellation.CancelAsync();
+        await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
 
     private Store Store() => new(database.Client, Source);

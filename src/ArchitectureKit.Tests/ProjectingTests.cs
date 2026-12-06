@@ -90,7 +90,7 @@ public class ProjectingTests
         var refusal = new UnverifiedException("The event '1' on the subject '/books/42' could not be verified.");
 
         var exception = await Assert.ThrowsAsync<UnverifiedException>(() =>
-            Projecting.DriveAsync(new TransactionalWriter(target), Events("0", "1", "2"), @event => { if (@event.Id == "1") { throw refusal; } }, 10, Doing, TestContext.Current.CancellationToken));
+            Projecting.DriveAsync(new TransactionalWriter(target), Events("0", "1", "2"), @event => { if (@event.Id == "1") { throw refusal; } }, 10, Doing, run: null, TestContext.Current.CancellationToken));
 
         Assert.Same(refusal, exception);
         Assert.Equal(["begin", "apply 0", "rollback", "dispose"], target.Log);
@@ -129,7 +129,7 @@ public class ProjectingTests
         await cancellation.CancelAsync();
 
         var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Projecting.DriveAsync(new RebuildWriter(new Recorder()), Events("0"), _unverified, 1, Doing, cancellation.Token));
+            Projecting.DriveAsync(new RebuildWriter(new Recorder()), Events("0"), _unverified, 1, Doing, run: null, cancellation.Token));
 
         Assert.Equal(cancellation.Token, exception.CancellationToken);
         Assert.Equal("Reading the subject '/books' was canceled.", exception.Message);
@@ -144,7 +144,7 @@ public class ProjectingTests
         var target = new TransactionalRecorder { OnApply = _ => cancellation.Cancel() };
 
         var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Projecting.DriveAsync(new TransactionalWriter(target), Events("0", "1"), _unverified, 10, Doing, cancellation.Token));
+            Projecting.DriveAsync(new TransactionalWriter(target), Events("0", "1"), _unverified, 10, Doing, run: null, cancellation.Token));
 
         Assert.Equal(["begin", "apply 0", "rollback", "dispose"], target.Log);
         Assert.Equal(cancellation.Token, exception.CancellationToken);
@@ -166,7 +166,7 @@ public class ProjectingTests
         };
 
         var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Projecting.DriveAsync(new TransactionalWriter(target), Events("0"), _unverified, 10, Doing, cancellation.Token));
+            Projecting.DriveAsync(new TransactionalWriter(target), Events("0"), _unverified, 10, Doing, run: null, cancellation.Token));
 
         Assert.Equal(["begin", "rollback", "dispose"], target.Log);
         Assert.Equal(cancellation.Token, exception.CancellationToken);
@@ -180,7 +180,7 @@ public class ProjectingTests
         var target = new TransactionalRecorder { FailOn = "0" };
 
         await Assert.ThrowsAsync<ProjectionFailedException>(() =>
-            Projecting.DriveAsync(new TransactionalWriter(target), Events("0"), _unverified, 1, Doing, cancellation.Token));
+            Projecting.DriveAsync(new TransactionalWriter(target), Events("0"), _unverified, 1, Doing, run: null, cancellation.Token));
 
         Assert.Equal(cancellation.Token, target.BeginToken);
         Assert.Equal(cancellation.Token, target.ApplyToken);
@@ -346,7 +346,7 @@ public class ProjectingTests
     }
 
     private static Task<string?> DriveAsync(IProjectionWriter writer, IAsyncEnumerable<Event> events, int batchSize) =>
-        Projecting.DriveAsync(writer, events, _unverified, batchSize, Doing, TestContext.Current.CancellationToken);
+        Projecting.DriveAsync(writer, events, _unverified, batchSize, Doing, run: null, TestContext.Current.CancellationToken);
 
     private static (IProjectionWriter Writer, Func<IReadOnlyList<string>> Log) WriterOfKind(string kind, string failOn)
     {

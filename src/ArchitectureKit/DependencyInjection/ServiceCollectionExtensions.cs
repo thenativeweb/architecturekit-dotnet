@@ -3,6 +3,7 @@ using EventSourcingDb;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace ArchitectureKit.DependencyInjection;
@@ -63,7 +64,7 @@ public static class ServiceCollectionExtensions
             // The store gets its clients from the root of the container, since it is a singleton.
             // That keeps no client alive, since a client is not disposable, so the container does
             // not hold on to it to dispose of it later. If it were, every request would leave one.
-            return new Store(serviceProvider.GetRequiredService<IClient>, options.Source, options);
+            return new Store(serviceProvider.GetRequiredService<IClient>, options.Source, options, serviceProvider.GetService<ILogger<Store>>());
         });
 
         return services;

@@ -7,6 +7,8 @@ using EventSourcingDb;
 using EventSourcingDb.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -68,6 +70,8 @@ public class DependencyInjectionTests(DatabaseFixture database)
             ["ArchitectureKit:ConflictRetries"] = "3",
             ["ArchitectureKit:IsHashVerificationEnabled"] = "true",
             ["ArchitectureKit:SignatureVerificationKey"] = Convert.ToBase64String(database.VerificationKey),
+            ["ArchitectureKit:InitialReconnectDelay"] = "00:00:02",
+            ["ArchitectureKit:MaxReconnectDelay"] = "00:05:00",
         });
 
         var options = provider.GetRequiredService<IOptions<ArchitectureKitOptions>>().Value;
@@ -77,6 +81,8 @@ public class DependencyInjectionTests(DatabaseFixture database)
         Assert.Equal(3, options.ConflictRetries);
         Assert.True(options.IsHashVerificationEnabled);
         Assert.Equal(database.VerificationKey, options.SignatureVerificationKey);
+        Assert.Equal(TimeSpan.FromSeconds(2), options.InitialReconnectDelay);
+        Assert.Equal(TimeSpan.FromMinutes(5), options.MaxReconnectDelay);
     }
 
     [Fact]
@@ -110,6 +116,9 @@ public class DependencyInjectionTests(DatabaseFixture database)
         { "MaxCachedSubjects", "-1", "The option MaxCachedSubjects needs a number of subjects that is not negative, not -1." },
         { "ConflictRetries", "-1", "The option ConflictRetries needs a number of retries that is not negative, not -1." },
         { "SignatureVerificationKey", Convert.ToBase64String(new byte[32]), "The option SignatureVerificationKey needs an Ed25519 public key in the PKIX format." },
+        { "InitialReconnectDelay", "00:00:00", "The option InitialReconnectDelay needs a delay that is positive, not 00:00:00." },
+        { "MaxReconnectDelay", "00:00:00.5", "The option MaxReconnectDelay needs a delay that is not below the one of the option InitialReconnectDelay, 00:00:01, not 00:00:00.5000000." },
+        { "MaxReconnectDelay", "60.00:00:00", "The option MaxReconnectDelay needs a delay of at most 49.17:02:47.2940000, not 60.00:00:00." },
     };
 
     [Theory]
@@ -174,6 +183,28 @@ public class DependencyInjectionTests(DatabaseFixture database)
         await store.LoadAsync(_countState, "/books/42", TestContext.Current.CancellationToken);
         await store.LoadAsync(_countState, "/books/42", TestContext.Current.CancellationToken);
         Assert.Equal(2, clients);
+    }
+
+    [Fact]
+    public async Task HandsTheStoreTheLoggerOfTheContainer()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var services = new ServiceCollection();
+        services.AddFakeLogging();
+        services.AddTransient<IClient>(_ => new UnreachableDatabase().CreateClient());
+        services.AddArchitectureKit(Configuration(new() { ["ArchitectureKit:Source"] = Source }));
+        await using var provider = services.BuildServiceProvider();
+        var logs = provider.GetFakeLogCollector();
+
+        var run = provider.GetRequiredService<Store>()
+            .StartProjection(Subjects.Exact("/books"), Projection.From((_, _) => Task.CompletedTask), cancellationToken: cancellation.Token);
+        await Eventually.HoldsAsync(() => logs.Count > 0);
+
+        await cancellation.CancelAsync();
+        await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(typeof(Store).FullName, logs.LatestRecord.Category);
+        Assert.Equal(LogLevel.Warning, logs.LatestRecord.Level);
     }
 
     // Checks the options as the host does when the application starts. .NET 11 does that

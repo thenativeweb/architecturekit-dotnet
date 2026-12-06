@@ -193,6 +193,70 @@ await store.CatchUpProjectionAsync(Subjects.Tree("/books"), catalogProjection);
 
 Every event is verified before it is applied. If the projection fails to apply an event, catching up throws a `ProjectionFailedException`, whose `EventId` names the event, and whose inner exception is the failure, which keeps its category. Canceling catching up throws an `OperationCanceledException`, so that a read model that is only partly built never looks complete.
 
+### Running Projections
+
+To keep a read model up to date, start the projection with `StartProjection`, which takes the same arguments, together with optional `ProjectionOptions`. It runs the projection in the background, and returns a `ProjectionRun` at once. The run first applies every event that is stored, and then follows the events that are written afterwards, until its token is canceled. An application usually answers queries only once its read models have caught up, since a half-built read model answers wrongly rather than slowly, so wait for that with `ProjectionRun.WaitCaughtUpAsync`:
+
+```csharp
+using var stopping = new CancellationTokenSource();
+
+var catalogRun = store.StartProjection(
+    Subjects.Tree("/books"),
+    catalogProjection,
+    new ProjectionOptions { Name = "catalog" },
+    stopping.Token);
+
+await ProjectionRun.WaitCaughtUpAsync([catalogRun]);
+
+// Start to answer queries.
+```
+
+The name is optional. It tells the projection apart in the observer of reconnects and in the log (see below), and an empty one throws an `ArgumentException`. Without a token, the run goes on until the process ends.
+
+`WaitCaughtUpAsync` waits until every run has applied the events that were stored when it started. It waits for all of them at once, and throws a `ProjectionNotCaughtUpException` as soon as one of them ends before it has caught up. The exception names the projection by its name, or, without one, by the subject it reads, and its inner exception is the failure the run ended with, which keeps its category. A run that was stopped by canceling its token has no failure, so the exception has no inner exception then. Canceling the token of `WaitCaughtUpAsync` throws an `OperationCanceledException`, and stops the waiting, but not the runs.
+
+*Note that a run that has caught up counts as caught up, even if it has ended since. If several things keep the runs from catching up by the time `WaitCaughtUpAsync` looks, a run that failed comes first, the first of them among the given runs, the token of `WaitCaughtUpAsync` comes next, and a run that was stopped comes last.*
+
+For finer control, the run offers what `WaitCaughtUpAsync` waits for. `CaughtUp` is a task that completes once the run has caught up, only once, and stays completed while the run reconnects later on. `Completion` is a task that completes once the run has ended: successfully if its token was canceled, which is how a projection is stopped, and with the failure it ended with otherwise. If the projection fails to apply an event in a way that trying again will not fix, the run ends with a `ProjectionFailedException`, as catching up does. A run that ends before it has caught up ends `CaughtUp` as well, which then fails with the same failure, or is canceled. To wait until the run ends, as a process does that runs nothing else, await `Completion`.
+
+*Note that if the database cannot be reached at the start, the run keeps trying, and `CaughtUp` does not complete. To wait for a limited time only, hand `WaitCaughtUpAsync` a token that is canceled after a while, such as one of a `CancellationTokenSource` that was created with a delay.*
+
+If reading fails with a `TransientException`, or the projection throws one, the run waits, and then goes on after the last event it has applied, until its token is canceled. That includes a stream that ends, for example because the database restarts, or because a load balancer ends long-lived connections, since the database never ends a stream on its own. It includes a connection that stalls as well, on which nothing, not even a heartbeat of the database, has arrived for the stall timeout of the client, which is 30 seconds by default. The delay starts at one second, doubles with every attempt in a row, and never exceeds one minute. It starts over once the projection has applied an event again, or has caught up and followed the stream for longer than the initial delay, even if no event arrived. That way, a load balancer that ends long-lived connections regularly does not hold back a quiet projection, while a database that fails before the projection has caught up, or within the initial delay after, is given ever more time. A failure that trying again will not fix, for example a rejected API token, ends the run.
+
+To use other delays, or to learn about every attempt, set the options of the store:
+
+```csharp
+var store = new Store(client, "https://library.eventsourcingdb.io", new StoreOptions
+{
+    InitialReconnectDelay = TimeSpan.FromMilliseconds(500),
+    MaxReconnectDelay = TimeSpan.FromSeconds(30),
+    ReconnectObserver = reconnect =>
+        Console.WriteLine($"Reading {reconnect.Subject} again in {reconnect.Delay}, attempt {reconnect.Attempt}."),
+});
+```
+
+The observer receives a `Reconnect` with the name of the projection, or `null` if it has none, the subject it reads, the failure, how long it waits, and the attempt, which counts the attempts in a row, starting at one. The attempt starts over together with the delay, so it stays at one while a load balancer ends long-lived connections regularly. The observer is called on the task of the run, which waits for it, and an exception it throws ends the run. Besides, a store that has a logger logs every attempt as a warning, with the failure. The store gets the logger from the container, or as the last argument of its constructor.
+
+*Note that an initial delay of zero or less throws an `ArgumentException`, since the projections would then read again without any pause, and so does a maximum delay below the initial one, or above 49.17:02:47.294, the longest that .NET waits for.*
+
+To find out where a run stands, read its `Status`, a `ProjectionStatus` with these properties:
+
+- `Phase` is `CatchingUp`, `Live`, `Reconnecting`, or `Stopped`.
+- `Since` is when the phase began. For `Reconnecting`, that is when the disruption began, not when the latest attempt did.
+- `Error` is why the run is reconnecting or has stopped, or `null` if the run was stopped by canceling its token.
+- `Attempts` counts the attempts within the current disruption. Unlike the attempt of a `Reconnect`, it starts over whenever the run has caught up, even if the stream ends again within the initial delay.
+- `Revision` is the ID of the last event the run has applied and committed.
+- `HasCaughtUp` tells whether the run has caught up at least once. Like `CaughtUp`, it stays `true` while the run reconnects later on.
+
+```csharp
+var status = catalogRun.Status;
+
+if (status.Phase == Phase.Reconnecting && DateTimeOffset.UtcNow - status.Since > TimeSpan.FromMinutes(5))
+{
+    // The read model has not been up to date for more than five minutes.
+}
+```
+
 ### Resuming Projections
 
 A projection starts from the first event every time, which fits a read model held in memory. For a read model that keeps its data, a projection can resume where it stopped instead. If the read model can store a checkpoint, but not together with the data, implement `IResumableProjection`, whose `GetCheckpointAsync` returns the ID of the last event saved, or `null` if there is none, and whose `SaveCheckpointAsync` saves it. To keep the handlers of a typed projection, hold one, and hand the events on to it:
@@ -216,10 +280,10 @@ public sealed class BookTable : IResumableProjection
 
 *Note that the checkpoint is saved after the events have been applied. After a crash, events may therefore be applied a second time, so applying an event must be idempotent.*
 
-How a projection is driven is decided by the method that drives it, not by the interfaces it implements. **`CatchUpProjectionAsync` applies every event from the first one**, also to a resumable projection, without reading or saving its checkpoint. To resume a projection, call `CatchUpResumableProjectionAsync` instead, which takes the same arguments, and which the compiler accepts only for an `IResumableProjection`:
+How a projection is driven is decided by the method that drives it, not by the interfaces it implements. **`CatchUpProjectionAsync` applies every event from the first one**, also to a resumable projection, without reading or saving its checkpoint. To resume a projection, call `CatchUpResumableProjectionAsync` or `StartResumableProjection` instead, which take the same arguments, and which the compiler accepts only for an `IResumableProjection`:
 
 ```csharp
-await store.CatchUpResumableProjectionAsync(Subjects.Tree("/books"), bookTable);
+var bookTableRun = store.StartResumableProjection(Subjects.Tree("/books"), bookTable);
 ```
 
 If the read model can store the data and the checkpoint together, as a relational database can, implement `ITransactionalProjection` instead. A transactional projection applies events only within a transaction, so it has no `ApplyAsync` of its own. `BeginAsync` starts a transaction, which applies the events, and commits them together with the ID of the last event, or rolls them back. With Npgsql, the transaction holds a transaction of the database, and builds the handlers on it:
@@ -292,7 +356,7 @@ public sealed class BookTableTransaction : ITransaction
 
 *Note that `RollbackAsync` is not called after `CommitAsync` fails, since the transaction may have been committed after all. Every transaction is disposed in the end, though, and Npgsql rolls back a transaction that is disposed without a commit, so `CommitAsync` needs no rollback of its own.*
 
-To catch up with a transactional projection, call `CatchUpTransactionalProjectionAsync`, which takes the same arguments. A transaction is rolled back if reading breaks off, an event fails its verification, the projection fails to apply an event, or catching up is canceled. If rolling back fails as well, the `ProjectionFailedException` holds that failure as its `RollbackFailure`, alongside the failure that made it roll back, never instead of it.
+To catch up with a transactional projection, or to run one, call `CatchUpTransactionalProjectionAsync` or `StartTransactionalProjection`, which take the same arguments. A transaction is rolled back if reading breaks off, an event fails its verification, the projection fails to apply an event, or catching up or the run is canceled. If rolling back fails as well, the `ProjectionFailedException` holds that failure as its `RollbackFailure`, alongside the failure that made it roll back, never instead of it.
 
 ### Batching Events
 
@@ -302,7 +366,7 @@ By default, the checkpoint is saved, or the transaction is committed, after ever
 public int CatchUpBatchSize => 1000;
 ```
 
-The default is `1`, and anything below `1` counts as `1`. For a transactional projection, a batch is one transaction, so a failure rolls back all of its events, and catching up again starts after the last commit.
+The default is `1`, and anything below `1` counts as `1`. For a transactional projection, a batch is one transaction, so a failure rolls back all of its events, and catching up again starts after the last commit. Once a run follows the events that are written, it saves the checkpoint, or commits, after every event again, whatever the batch size, since a batch would only fill up once more events arrive, which may take long.
 
 *Note that a resumable projection may apply up to that many events a second time after a crash.*
 

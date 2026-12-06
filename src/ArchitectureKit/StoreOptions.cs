@@ -1,3 +1,5 @@
+using System;
+
 namespace ArchitectureKit;
 
 /// <summary>
@@ -90,4 +92,38 @@ public class StoreOptions
     /// key holds between its first and its last line.
     /// </remarks>
     public byte[]? SignatureVerificationKey { get; set; }
+
+    /// <summary>
+    /// Gets or sets how long a projection that the store runs waits before it reads again, after
+    /// reading failed, which includes a stream that broke off. The delay doubles with every attempt
+    /// in a row, up to <see cref="MaxReconnectDelay"/>. Defaults to one second.
+    /// </summary>
+    /// <remarks>
+    /// The delay starts over once the projection has applied an event, or has followed the stream
+    /// for longer than this delay, even if no event arrived, as when a load balancer ends
+    /// long-lived connections regularly. The delay has to be positive.
+    /// </remarks>
+    public TimeSpan InitialReconnectDelay { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Gets or sets how long a projection that the store runs waits at most before it reads again
+    /// (see <see cref="InitialReconnectDelay"/>). Defaults to one minute.
+    /// </summary>
+    /// <remarks>
+    /// The delay must not be below <see cref="InitialReconnectDelay"/>, nor above 49.17:02:47.294,
+    /// the longest that .NET waits for. If both delays are equal, a projection waits as long on
+    /// every attempt.
+    /// </remarks>
+    public TimeSpan MaxReconnectDelay { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Gets or sets the function that a projection that the store runs calls every time before it
+    /// reads again, with which projection it is, why it reads again, how long it waits, and the
+    /// how-manyth attempt in a row this is. Defaults to <see langword="null"/>, which calls none.
+    /// </summary>
+    /// <remarks>
+    /// The function is called on the task of the projection, which waits for it, so it should
+    /// return quickly. An exception it throws ends the run of the projection.
+    /// </remarks>
+    public Action<Reconnect>? ReconnectObserver { get; set; }
 }

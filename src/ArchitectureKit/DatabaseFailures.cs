@@ -158,6 +158,11 @@ internal static class DatabaseFailures
         return new PermanentException($"The database refused the schema of the event type {Quoted.Of(eventType)}.", refusal);
     }
 
+    // Reports that an observation ended, which the database never does on its own, so trying again
+    // may succeed.
+    public static TransientException StreamEnded(string doing) =>
+        new(Failed(doing, "the stream of events ended"));
+
     // Reports that the caller canceled what the phrase names, with the token of the caller, as
     // .NET expects of a cancellation.
     public static OperationCanceledException Canceled(string doing, CancellationToken cancellationToken, Exception? innerException = null)

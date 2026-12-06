@@ -856,10 +856,7 @@ public sealed class Store
     // before it first waits for something holds up the caller.
     private ProjectionRun Start(Subjects subjects, IProjectionWriter writer, Func<int> getBatchSize, ProjectionOptions? options, CancellationToken cancellationToken)
     {
-        if (options?.Name is "")
-        {
-            throw new ArgumentException($"The option {nameof(ProjectionOptions.Name)} needs a name that is not empty.", nameof(options));
-        }
+        ProjectionOptions.ThrowIfInvalid(options);
 
         var run = new ProjectionRun(options?.Name, subjects.Subject, Time);
 

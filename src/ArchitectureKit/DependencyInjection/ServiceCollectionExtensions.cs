@@ -1,8 +1,10 @@
 using System;
+using System.Threading;
 using EventSourcingDb;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -66,6 +68,71 @@ public static class ServiceCollectionExtensions
             // not hold on to it to dispose of it later. If it were, every request would leave one.
             return new Store(serviceProvider.GetRequiredService<IClient>, options.Source, options, serviceProvider.GetService<ILogger<Store>>());
         });
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers a projection that runs as long as the application does: it starts once the
+    /// application starts, as <see cref="Store.StartProjection"/> starts it, and stops once the
+    /// application stops. The projection is the one the container holds, or, if it holds none, one
+    /// that is created with the services its constructor needs.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The application does not wait for the projection to catch up while it starts. To wait for
+    /// that, hand the <see cref="ProjectionRuns"/> of the container to
+    /// <see cref="ProjectionRun.WaitCaughtUpAsync"/>. While the application stops, it waits until
+    /// the run has ended, or until it should no longer stop gracefully.
+    /// </para>
+    /// <para>
+    /// The projection is created once the application starts, from the root of the container,
+    /// since it runs as long as the application does. It needs a scope of its own to use services
+    /// that live for a scope only.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TProjection">The type of the projection.</typeparam>
+    /// <param name="services">The services to add the projection to.</param>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="options">The options of the projection, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The services, to go on with.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="subjects"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    public static IServiceCollection AddProjection<TProjection>(this IServiceCollection services, Subjects subjects, ProjectionOptions? options = null)
+        where TProjection : class, IProjection =>
+        services.AddProjection(subjects, ActivatorUtilities.GetServiceOrCreateInstance<TProjection>, options);
+
+    /// <summary>
+    /// Registers a projection that runs as long as the application does, as
+    /// <see cref="AddProjection{TProjection}"/> does, but creates it with the given function.
+    /// </summary>
+    /// <remarks>
+    /// The function is called once the application starts, with the root of the container.
+    /// </remarks>
+    /// <param name="services">The services to add the projection to.</param>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="create">The function that creates the projection.</param>
+    /// <param name="options">The options of the projection, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The services, to go on with.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="subjects"/>, or <paramref name="create"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    public static IServiceCollection AddProjection(this IServiceCollection services, Subjects subjects, Func<IServiceProvider, IProjection> create, ProjectionOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(subjects);
+        ArgumentNullException.ThrowIfNull(create);
+
+        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) => store.StartProjection(subjects, create(serviceProvider), options, cancellationToken));
+    }
+
+    // All projections share one hosted service and one list of runs, however many are registered.
+    private static IServiceCollection AddProjectionRun(this IServiceCollection services, ProjectionOptions? options, Func<IServiceProvider, Store, CancellationToken, ProjectionRun> start)
+    {
+        ProjectionOptions.ThrowIfInvalid(options);
+
+        services.AddSingleton(new ProjectionRegistration(start));
+        services.TryAddSingleton(_ => new ProjectionRuns());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, ProjectionHostedService>());
 
         return services;
     }

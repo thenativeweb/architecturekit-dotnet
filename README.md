@@ -370,6 +370,39 @@ The default is `1`, and anything below `1` counts as `1`. For a transactional pr
 
 *Note that a resumable projection may apply up to that many events a second time after a crash.*
 
+### Hosting Projections
+
+In an application with a host, register the projections with the container instead of starting them yourself. The application starts them once it starts, and stops them once it stops:
+
+```csharp
+builder.Services.AddProjection<CatalogProjection>(Subjects.Tree("/books"), new ProjectionOptions { Name = "catalog" });
+builder.Services.AddResumableProjection<BookTable>(Subjects.Tree("/books"));
+```
+
+The projection is the one the container holds, or, if it holds none, one that is created with the services its constructor needs. To create it yourself, hand over a function instead, which gets the container:
+
+```csharp
+builder.Services.AddTransactionalProjection(
+    Subjects.Tree("/books"),
+    serviceProvider => new BookTable(serviceProvider.GetRequiredService<NpgsqlDataSource>()));
+```
+
+Either way, the projection is created once the application starts, from the root of the container, since it runs as long as the application does. To use services that live for a scope only, it needs a scope of its own. An empty name throws an `ArgumentException` right away, when the projection is registered.
+
+The application does not wait for the projections to catch up while it starts, since it would not even answer health checks until then. To wait for that, for example before it answers queries, get the runs from the container, as `ProjectionRuns`, which holds them in the order the projections were registered, and hand them to `WaitCaughtUpAsync`:
+
+```csharp
+var runs = app.Services.GetRequiredService<ProjectionRuns>();
+
+await ProjectionRun.WaitCaughtUpAsync(runs);
+```
+
+*Note that `ProjectionRuns` is empty until the application has started.*
+
+While the application stops, it stops the projections, and waits until their runs have ended, or until it should no longer stop gracefully, once the shutdown timeout of the host has passed.
+
+A run tries again by itself whatever may pass (see [Running Projections](#running-projections)). If it fails for good nonetheless, for example because the API token is rejected, or because the projection fails to apply an event, the application logs that as critical, with the failure, and stops, as it does when a `BackgroundService` fails. That way, the read model does not answer from where the run stopped from now on, and whatever runs the application, such as Kubernetes or systemd, can start it anew. A run that ends because the application stops stops nothing.
+
 ## Testing
 
 To test deciders and projections without a database, and to start a database for the tests that need one, install the testing package:

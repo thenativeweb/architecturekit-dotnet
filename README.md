@@ -478,6 +478,60 @@ If the view does not catch up in time, the token is canceled first, or the view 
 
 A caller that holds a revision waits for it with `WaitForAsync` of `IRevisioned`, and reads how far the view has come with `GetRevisionAsync`. `InMemoryView` implements both.
 
+## Queries
+
+A query describes what someone wants to know. Define it as a record, and answer it with a function that reads a view. To filter, order, page, and transform the items, use the operators of LINQ for `IAsyncEnumerable<T>`, which come with .NET, and turn the items into a list with `ToListAsync`:
+
+```csharp
+public sealed record ListBooks(bool OnlyAvailable, int Limit);
+
+public static async Task<List<CatalogEntry>> ListBooksAsync(IView<CatalogEntry> catalog, ListBooks query, CancellationToken cancellationToken)
+{
+    var entries = catalog.AllAsync(cancellationToken);
+
+    if (query.OnlyAvailable)
+    {
+        entries = entries.Where(entry => entry.BorrowedBy is null);
+    }
+
+    entries = entries.OrderBy(entry => entry.Title);
+
+    if (query.Limit > 0)
+    {
+        entries = entries.Take(query.Limit);
+    }
+
+    return await entries.ToListAsync(cancellationToken);
+}
+```
+
+The operators read the items only once the result is read, and none of them reads further than it needs, apart from ordering, which reads all items before it hands out the first one, and keeps the order of items that compare as equal. To count the items, call `CountAsync`, and to check whether at least one of them matches, call `AnyAsync`, which stops at the first match. If the view fails while it is read, its exception comes through every operator unchanged, so that it keeps its category.
+
+LINQ's `SingleAsync` throws the same exception whether there is no item or several, and `FirstOrDefaultAsync` cannot tell a first item that is the default value from none, so the kit adds two methods of its own. To get the only item, call `SingleItemAsync`, which throws a `NoItemsException` if there is none, and a `TooManyItemsException` if there are several:
+
+```csharp
+public sealed record GetBookByTitle(string Title);
+
+public static Task<CatalogEntry> GetBookByTitleAsync(IView<CatalogEntry> catalog, GetBookByTitle query, CancellationToken cancellationToken) =>
+    catalog.AllAsync(cancellationToken)
+        .Where(entry => entry.Title == query.Title)
+        .SingleItemAsync(cancellationToken);
+```
+
+To get the first item, call `FirstItemAsync`, which returns whether there was one, together with the item, which is the default value if there was none:
+
+```csharp
+var (isFound, first) = await catalog.AllAsync(cancellationToken)
+    .OrderBy(entry => entry.Title)
+    .FirstItemAsync(cancellationToken);
+```
+
+Both stop reading as soon as they know the answer, and throw an exception of the view only if it comes before that. `FirstItemAsync` reads no further than the first item, so it never sees an exception that comes later. `SingleItemAsync` reads up to the second item, and only knows that an item is the only one once the view has ended, so it also throws an exception that comes after the first item. Neither `NoItemsException` nor `TooManyItemsException` belongs to a category. An application may hand a `NoItemsException` on to a caller, as the answer that there is nothing, so its text names neither the kit nor a sequence, while a `TooManyItemsException` usually means that the query asks for the wrong thing.
+
+*Note that `Where` asks about every item it is handed. To get an item by its key, call `GetAsync` of an `IKeyedView` instead, and to get items by the value of an index, call `LookupAsync` of the index (see [Views](#views)).*
+
+To test a query, call its function with a view that a projection was driven into (see [Testing Views](#testing-views)).
+
 ## Testing
 
 To test deciders and projections without a database, and to start a database for the tests that need one, install the testing package:

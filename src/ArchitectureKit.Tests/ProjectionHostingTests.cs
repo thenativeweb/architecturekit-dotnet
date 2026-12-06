@@ -11,6 +11,8 @@ using EventSourcingDb.Types;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Xunit;
 
 namespace ArchitectureKit.Tests;
@@ -290,6 +292,80 @@ public class ProjectionHostingTests(DatabaseFixture database)
 
         gate.SetResult();
         await run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    // A run tries again by itself whatever may pass, so a run that ends with a failure has failed
+    // for good, and its read model would answer from where it stopped from now on.
+    [Fact]
+    public async Task LogsAndStopsTheApplicationOnceAProjectionHasFailedForGood()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        var stored = await WriteAsync(subject, new BookAcquired("2001"));
+        var failure = new InvalidOperationException("The shelf is on fire.");
+        var builder = Builder();
+        builder.Services.AddFakeLogging();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => Projection.From((_, _) => throw failure), new ProjectionOptions { Name = "catalog" });
+        using var host = builder.Build();
+        var isStopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(isStopping.SetResult);
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await isStopping.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        var record = Assert.Single(host.Services.GetFakeLogCollector().GetSnapshot(), record => record.Level == LogLevel.Critical);
+        Assert.Equal(typeof(Store).FullName, record.Category);
+        Assert.Equal(3, record.Id.Id);
+        Assert.Equal($"The projection 'catalog' of the subject '{subject}' failed, so the application stops.", record.Message);
+        var exception = Assert.IsType<ProjectionFailedException>(record.Exception);
+        Assert.Equal(stored[0], exception.EventId);
+        Assert.Same(failure, exception.InnerException);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task NamesAProjectionWithoutANameByItsSubjectWhenItStopsTheApplication()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var builder = Builder();
+        builder.Services.AddFakeLogging();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => Projection.From((_, _) => throw new InvalidOperationException("The shelf is on fire.")));
+        using var host = builder.Build();
+        var isStopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(isStopping.SetResult);
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await isStopping.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        var record = Assert.Single(host.Services.GetFakeLogCollector().GetSnapshot(), record => record.Level == LogLevel.Critical);
+        Assert.Equal(4, record.Id.Id);
+        Assert.Equal($"The projection of the subject '{subject}' failed, so the application stops.", record.Message);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    // A run that ends because the application stops has no failure. Stopping waits until that is
+    // clear, so the application would have been told to stop by the time it is done.
+    [Fact]
+    public async Task DoesNotStopTheApplicationForProjectionsThatStopWithIt()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var builder = Builder();
+        builder.Services.AddFakeLogging();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => new Collecting());
+        using var host = builder.Build();
+        var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        await Assert.Single(host.Services.GetServices<IHostedService>()).StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(lifetime.ApplicationStopping.IsCancellationRequested);
+        Assert.DoesNotContain(host.Services.GetFakeLogCollector().GetSnapshot(), record => record.Level == LogLevel.Critical);
+
         await host.StopAsync(TestContext.Current.CancellationToken);
     }
 

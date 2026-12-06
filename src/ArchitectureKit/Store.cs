@@ -423,7 +423,7 @@ public sealed class Store
         where TCommand : ICommand
     {
         var declared = Precondition.CheckedOf(command);
-        var subject = Subjects.Of(command);
+        var subject = CommandSubjects.Of(command);
 
         // Only a conflict on the state that was read can be resolved by reading it anew, so a
         // command that does not check it is never decided again (see StoreOptions.ConflictRetries).

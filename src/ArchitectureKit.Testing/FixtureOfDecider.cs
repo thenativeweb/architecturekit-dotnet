@@ -55,7 +55,7 @@ public sealed class Fixture<TCommand, TState>
         try
         {
             Precondition.Check(command);
-            subject = Subjects.Of(command);
+            subject = CommandSubjects.Of(command);
         }
         catch (Exception exception) when (exception is PermanentException or NotARevisionException)
         {

@@ -3,7 +3,7 @@ namespace ArchitectureKit;
 // Reads the subject of a command, as the store reads it before it reads anything. The fixture of
 // ArchitectureKit.Testing reads it the same way, so that a test refuses a command without a
 // subject exactly as the store does.
-internal static class Subjects
+internal static class CommandSubjects
 {
     // A command of a caller without nullable reference types may return null although its type
     // says otherwise, which names no subject to read or write.

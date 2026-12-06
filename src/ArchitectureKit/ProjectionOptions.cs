@@ -1,3 +1,5 @@
+using System;
+
 namespace ArchitectureKit;
 
 /// <summary>
@@ -11,4 +13,14 @@ public sealed record ProjectionOptions
     /// it apart. Defaults to <see langword="null"/>, which tells it apart by the subject it reads.
     /// </summary>
     public string? Name { get; init; }
+
+    // Shared by starting a projection and by registering one with the container, which refuses an
+    // empty name right away, rather than once the application starts.
+    internal static void ThrowIfInvalid(ProjectionOptions? options)
+    {
+        if (options?.Name is "")
+        {
+            throw new ArgumentException($"The option {nameof(Name)} needs a name that is not empty.", nameof(options));
+        }
+    }
 }

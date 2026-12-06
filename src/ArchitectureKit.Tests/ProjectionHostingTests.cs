@@ -1,0 +1,542 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using ArchitectureKit.DependencyInjection;
+using EventSourcingDb.DependencyInjection;
+using EventSourcingDb.Types;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
+using Xunit;
+
+namespace ArchitectureKit.Tests;
+
+public class ProjectionHostingTests(DatabaseFixture database)
+{
+    private const string Source = "https://architecturekit.test";
+
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+    // The null-forgiving operator passes what a caller without nullable reference types can pass.
+    [Fact]
+    public void RefusesNull()
+    {
+        var services = new ServiceCollection();
+        var subjects = Subjects.Exact("/books");
+
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddProjection<Collecting>(null!, subjects));
+        Assert.Throws<ArgumentNullException>(() => services.AddProjection<Collecting>(null!));
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddProjection(null!, subjects, _ => new Collecting()));
+        Assert.Throws<ArgumentNullException>(() => services.AddProjection(null!, _ => new Collecting()));
+        Assert.Throws<ArgumentNullException>(() => services.AddProjection(subjects, null!));
+
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddResumableProjection<ResumableCollecting>(null!, subjects));
+        Assert.Throws<ArgumentNullException>(() => services.AddResumableProjection<ResumableCollecting>(null!));
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddResumableProjection(null!, subjects, _ => new ResumableCollecting()));
+        Assert.Throws<ArgumentNullException>(() => services.AddResumableProjection(null!, _ => new ResumableCollecting()));
+        Assert.Throws<ArgumentNullException>(() => services.AddResumableProjection(subjects, null!));
+
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddTransactionalProjection<TransactionalCollecting>(null!, subjects));
+        Assert.Throws<ArgumentNullException>(() => services.AddTransactionalProjection<TransactionalCollecting>(null!));
+        Assert.Throws<ArgumentNullException>(() => ArchitectureKit.DependencyInjection.ServiceCollectionExtensions.AddTransactionalProjection(null!, subjects, _ => new TransactionalCollecting()));
+        Assert.Throws<ArgumentNullException>(() => services.AddTransactionalProjection(null!, _ => new TransactionalCollecting()));
+        Assert.Throws<ArgumentNullException>(() => services.AddTransactionalProjection(subjects, null!));
+    }
+
+    [Fact]
+    public void ReturnsTheServicesToGoOnWith()
+    {
+        var services = new ServiceCollection();
+        var subjects = Subjects.Exact("/books");
+
+        Assert.Same(services, services.AddProjection<Collecting>(subjects));
+        Assert.Same(services, services.AddProjection(subjects, _ => new Collecting()));
+        Assert.Same(services, services.AddResumableProjection<ResumableCollecting>(subjects));
+        Assert.Same(services, services.AddResumableProjection(subjects, _ => new ResumableCollecting()));
+        Assert.Same(services, services.AddTransactionalProjection<TransactionalCollecting>(subjects));
+        Assert.Same(services, services.AddTransactionalProjection(subjects, _ => new TransactionalCollecting()));
+    }
+
+    // An empty name would only fail once the application starts, far from where it was given.
+    [Fact]
+    public void RefusesAnEmptyNameWhenTheProjectionIsRegistered()
+    {
+        var services = new ServiceCollection();
+        var options = new ProjectionOptions { Name = "" };
+
+        var exception = Assert.Throws<ArgumentException>(() => services.AddProjection<Collecting>(Subjects.Exact("/books"), options));
+
+        Assert.Equal("options", exception.ParamName);
+        Assert.StartsWith("The option Name needs a name that is not empty.", exception.Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => services.AddProjection(Subjects.Exact("/books"), _ => new Collecting(), options));
+        Assert.Throws<ArgumentException>(() => services.AddResumableProjection<ResumableCollecting>(Subjects.Exact("/books"), options));
+        Assert.Throws<ArgumentException>(() => services.AddResumableProjection(Subjects.Exact("/books"), _ => new ResumableCollecting(), options));
+        Assert.Throws<ArgumentException>(() => services.AddTransactionalProjection<TransactionalCollecting>(Subjects.Exact("/books"), options));
+        Assert.Throws<ArgumentException>(() => services.AddTransactionalProjection(Subjects.Exact("/books"), _ => new TransactionalCollecting(), options));
+    }
+
+    [Fact]
+    public async Task StartsTheProjectionsWithTheApplicationAndHandsOutTheirRuns()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        var stored = await WriteAsync(subject, new BookAcquired("2001"), new BookBorrowed("jane"));
+        var builder = Builder();
+        builder.Services.AddSingleton<Collecting>();
+        builder.Services.AddProjection<Collecting>(Subjects.Exact(subject), new ProjectionOptions { Name = "catalog" });
+        using var host = builder.Build();
+        var runs = host.Services.GetRequiredService<ProjectionRuns>();
+
+        Assert.Empty(runs);
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(runs, TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        var run = Assert.Single(runs);
+        Assert.Equal("catalog", run.Name);
+        Assert.Equal(stored, host.Services.GetRequiredService<Collecting>().Applied);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(run.Completion.IsCompletedSuccessfully);
+        Assert.Equal(Phase.Stopped, run.Status.Phase);
+    }
+
+    [Fact]
+    public async Task CreatesAProjectionThatIsNotRegisteredWithTheServicesItNeeds()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        var stored = await WriteAsync(subject, new BookAcquired("2001"));
+        var journal = new Journal();
+        var builder = Builder();
+        builder.Services.AddSingleton(journal);
+        builder.Services.AddProjection<JournalingProjection>(Subjects.Exact(subject));
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal(stored, journal.Applied);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task CreatesTheProjectionWithTheFunctionOnceTheApplicationStarts()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        var stored = await WriteAsync(subject, new BookAcquired("2001"));
+        var journal = new Journal();
+        var created = 0;
+        var builder = Builder();
+        builder.Services.AddSingleton(journal);
+        builder.Services.AddProjection(Subjects.Exact(subject), serviceProvider =>
+        {
+            Interlocked.Increment(ref created);
+
+            return new JournalingProjection(serviceProvider.GetRequiredService<Journal>());
+        });
+        using var host = builder.Build();
+
+        Assert.Equal(0, created);
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, created);
+        Assert.Equal(stored, journal.Applied);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task RunsAResumableProjectionFromItsCheckpoint()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        var stored = await WriteAsync(subject, new BookAcquired("2001"), new BookBorrowed("jane"), new BookBorrowed("john"));
+        var registered = new ResumableCollecting(stored[0]);
+        var created = new ResumableCollecting(stored[1]);
+        var builder = Builder();
+        builder.Services.AddSingleton(registered);
+        builder.Services.AddResumableProjection<ResumableCollecting>(Subjects.Exact(subject));
+        builder.Services.AddResumableProjection(Subjects.Exact(subject), _ => created);
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal(stored[1..], registered.Applied);
+        Assert.Equal(stored[1..], registered.Saved);
+        Assert.Equal(stored[2..], created.Applied);
+        Assert.Equal([stored[2]], created.Saved);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task RunsATransactionalProjectionInTransactions()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        var stored = await WriteAsync(subject, new BookAcquired("2001"), new BookBorrowed("jane"), new BookBorrowed("john"));
+        var registered = new TransactionalCollecting { BatchSize = 2 };
+        var created = new TransactionalCollecting { BatchSize = 3 };
+        var builder = Builder();
+        builder.Services.AddSingleton(registered);
+        builder.Services.AddTransactionalProjection<TransactionalCollecting>(Subjects.Exact(subject));
+        builder.Services.AddTransactionalProjection(Subjects.Exact(subject), _ => created);
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal(stored, registered.Applied);
+        Assert.Equal([stored[1], stored[2]], registered.Commits);
+        Assert.Equal(stored, created.Applied);
+        Assert.Equal([stored[2]], created.Commits);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    // The projections share one hosted service, which starts each of them once.
+    [Fact]
+    public async Task HandsOutTheRunsInTheOrderTheProjectionsWereRegistered()
+    {
+        var builder = Builder();
+        builder.Services.AddProjection(Subjects.Exact(UniqueNames.Subject("projection-hosting")), _ => new Collecting(), new ProjectionOptions { Name = "catalog" });
+        builder.Services.AddProjection(Subjects.Exact(UniqueNames.Subject("projection-hosting")), _ => new Collecting(), new ProjectionOptions { Name = "loans" });
+        builder.Services.AddProjection(Subjects.Exact(UniqueNames.Subject("projection-hosting")), _ => new Collecting(), new ProjectionOptions { Name = "readers" });
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+
+        Assert.Single(host.Services.GetServices<IHostedService>());
+        Assert.Equal(["catalog", "loans", "readers"], host.Services.GetRequiredService<ProjectionRuns>().Select(run => run.Name));
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    // An application that waited for its read models while starting would not even answer health
+    // checks until they have caught up.
+    [Fact]
+    public async Task DoesNotWaitForTheProjectionsToCatchUpWhileTheApplicationStarts()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var builder = Builder();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => Projection.From((_, cancellationToken) => gate.Task.WaitAsync(cancellationToken)));
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+
+        var run = Assert.Single(host.Services.GetRequiredService<ProjectionRuns>());
+        Assert.False(run.CaughtUp.IsCompleted);
+
+        gate.SetResult();
+        await run.CaughtUp.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task StopsTheProjectionsAndWaitsForThemWhileTheApplicationStops()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var isApplying = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var builder = Builder();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => Projection.From(async (_, cancellationToken) =>
+        {
+            isApplying.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }));
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await isApplying.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        await host.StopAsync(TestContext.Current.CancellationToken);
+
+        var run = Assert.Single(host.Services.GetRequiredService<ProjectionRuns>());
+        Assert.True(run.Completion.IsCompletedSuccessfully);
+        Assert.Equal(Phase.Stopped, run.Status.Phase);
+    }
+
+    // The token of stopping is canceled once the application should no longer stop gracefully, so
+    // a projection that ignores its own token does not keep the application from stopping.
+    [Fact]
+    public async Task GivesUpWaitingForTheProjectionsOnceTheTokenOfStoppingIsCanceled()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var isApplying = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var builder = Builder();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => Projection.From((_, _) =>
+        {
+            isApplying.TrySetResult();
+
+            return gate.Task;
+        }));
+        using var host = builder.Build();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await isApplying.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        await Assert.Single(host.Services.GetServices<IHostedService>()).StopAsync(new CancellationToken(canceled: true));
+
+        var run = Assert.Single(host.Services.GetRequiredService<ProjectionRuns>());
+        Assert.False(run.Completion.IsCompleted);
+
+        gate.SetResult();
+        await run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    // A projection that cannot be created fails the start of the application, which then does not
+    // stop the projections that were started before it, but disposes of its services.
+    [Fact]
+    public async Task StopsTheProjectionsThatWereStartedOnceTheApplicationIsDisposedOf()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var failure = new InvalidOperationException("The catalog is missing.");
+        var tokenOfApplying = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var builder = Builder();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => Projection.From(async (_, cancellationToken) =>
+        {
+            tokenOfApplying.TrySetResult(cancellationToken);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }));
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => throw failure);
+        var host = builder.Build();
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => host.StartAsync(TestContext.Current.CancellationToken)));
+        var token = await tokenOfApplying.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        Assert.False(token.IsCancellationRequested);
+
+        host.Dispose();
+
+        Assert.True(token.IsCancellationRequested);
+    }
+
+    // A run tries again by itself whatever may pass, so a run that ends with a failure has failed
+    // for good, and its read model would answer from where it stopped from now on.
+    [Fact]
+    public async Task LogsAndStopsTheApplicationOnceAProjectionHasFailedForGood()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        var stored = await WriteAsync(subject, new BookAcquired("2001"));
+        var failure = new InvalidOperationException("The shelf is on fire.");
+        var builder = Builder();
+        builder.Services.AddFakeLogging();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => Projection.From((_, _) => throw failure), new ProjectionOptions { Name = "catalog" });
+        using var host = builder.Build();
+        var isStopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(isStopping.SetResult);
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await isStopping.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        var record = Assert.Single(host.Services.GetFakeLogCollector().GetSnapshot(), record => record.Level == LogLevel.Critical);
+        Assert.Equal(typeof(Store).FullName, record.Category);
+        Assert.Equal(3, record.Id.Id);
+        Assert.Equal($"The projection 'catalog' of the subject '{subject}' failed, so the application stops.", record.Message);
+        var exception = Assert.IsType<ProjectionFailedException>(record.Exception);
+        Assert.Equal(stored[0], exception.EventId);
+        Assert.Same(failure, exception.InnerException);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task NamesAProjectionWithoutANameByItsSubjectWhenItStopsTheApplication()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var builder = Builder();
+        builder.Services.AddFakeLogging();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => Projection.From((_, _) => throw new InvalidOperationException("The shelf is on fire.")));
+        using var host = builder.Build();
+        var isStopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(isStopping.SetResult);
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await isStopping.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        var record = Assert.Single(host.Services.GetFakeLogCollector().GetSnapshot(), record => record.Level == LogLevel.Critical);
+        Assert.Equal(4, record.Id.Id);
+        Assert.Equal($"The projection of the subject '{subject}' failed, so the application stops.", record.Message);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    // A run that ends because the application stops has no failure. Stopping waits until that is
+    // clear, so the application would have been told to stop by the time it is done.
+    [Fact]
+    public async Task DoesNotStopTheApplicationForProjectionsThatStopWithIt()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var builder = Builder();
+        builder.Services.AddFakeLogging();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => new Collecting());
+        using var host = builder.Build();
+        var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        await Assert.Single(host.Services.GetServices<IHostedService>()).StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(lifetime.ApplicationStopping.IsCancellationRequested);
+        Assert.DoesNotContain(host.Services.GetFakeLogCollector().GetSnapshot(), record => record.Level == LogLevel.Critical);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    private HostApplicationBuilder Builder()
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["EventSourcingDb:BaseUrl"] = database.BaseUrl.ToString(),
+            ["EventSourcingDb:ApiToken"] = database.ApiToken,
+            ["ArchitectureKit:Source"] = Source,
+        });
+        builder.Services.AddEventSourcingDb(builder.Configuration);
+        builder.Services.AddArchitectureKit(builder.Configuration);
+
+        return builder;
+    }
+
+    private async Task<string[]> WriteAsync(string subject, params IEvent[] events)
+    {
+        var written = await database.Client.WriteEventsAsync(
+            events.Select(@event => new EventCandidate(Source, subject, EventTypes.Of(@event), JsonSerializer.SerializeToElement(@event, @event.GetType(), JsonFormat.Options))),
+            token: TestContext.Current.CancellationToken);
+
+        return [.. written.Select(@event => @event.Id)];
+    }
+
+    private sealed class Collecting : IProjection
+    {
+        private readonly ConcurrentQueue<string> _applied = new();
+
+        public IReadOnlyList<string> Applied => [.. _applied];
+
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+        {
+            _applied.Enqueue(@event.Id);
+
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class ResumableCollecting(string? checkpoint = null) : IResumableProjection
+    {
+        private readonly ConcurrentQueue<string> _applied = new();
+
+        private readonly ConcurrentQueue<string> _saved = new();
+
+        private string? _checkpoint = checkpoint;
+
+        public IReadOnlyList<string> Applied => [.. _applied];
+
+        public IReadOnlyList<string> Saved => [.. _saved];
+
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+        {
+            _applied.Enqueue(@event.Id);
+
+            return Task.CompletedTask;
+        }
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult(Volatile.Read(ref _checkpoint));
+
+        public Task SaveCheckpointAsync(string eventId, CancellationToken cancellationToken)
+        {
+            _saved.Enqueue(eventId);
+            Volatile.Write(ref _checkpoint, eventId);
+
+            return Task.CompletedTask;
+        }
+    }
+
+    // Applies the events of a batch to a list of its own, and adds them to the applied ones only
+    // once the batch is committed, as a database would.
+    private sealed class TransactionalCollecting : ITransactionalProjection
+    {
+        private readonly ConcurrentQueue<string> _applied = new();
+
+        private readonly ConcurrentQueue<string> _commits = new();
+
+        public IReadOnlyList<string> Applied => [.. _applied];
+
+        public IReadOnlyList<string> Commits => [.. _commits];
+
+        public int BatchSize { get; init; } = 1;
+
+        public int CatchUpBatchSize => BatchSize;
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult(_commits.LastOrDefault());
+
+        public Task<ITransaction> BeginAsync(CancellationToken cancellationToken) => Task.FromResult<ITransaction>(new Transaction(this));
+
+        private sealed class Transaction(TransactionalCollecting owner) : ITransaction
+        {
+            private readonly List<string> _applied = [];
+
+            public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+            {
+                _applied.Add(@event.Id);
+
+                return Task.CompletedTask;
+            }
+
+            public Task CommitAsync(string lastEventId, CancellationToken cancellationToken)
+            {
+                foreach (var eventId in _applied)
+                {
+                    owner._applied.Enqueue(eventId);
+                }
+
+                owner._commits.Enqueue(lastEventId);
+
+                return Task.CompletedTask;
+            }
+
+            public Task RollbackAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        }
+    }
+
+    private sealed class Journal
+    {
+        private readonly ConcurrentQueue<string> _applied = new();
+
+        public IReadOnlyList<string> Applied => [.. _applied];
+
+        public void Add(string eventId) => _applied.Enqueue(eventId);
+    }
+
+    private sealed class JournalingProjection(Journal journal) : IProjection
+    {
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+        {
+            journal.Add(@event.Id);
+
+            return Task.CompletedTask;
+        }
+    }
+
+    public sealed record BookAcquired(string Title) : IEvent<BookAcquired>
+    {
+        public static string EventType => "io.architecturekit.test.projection-hosting.book-acquired";
+    }
+
+    public sealed record BookBorrowed(string Reader) : IEvent<BookBorrowed>
+    {
+        public static string EventType => "io.architecturekit.test.projection-hosting.book-borrowed";
+    }
+}

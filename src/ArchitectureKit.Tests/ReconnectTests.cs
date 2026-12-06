@@ -106,6 +106,25 @@ public class ReconnectTests
         Assert.Equal("/books", reconnect.Subject);
     }
 
+    // A proxy may keep the connection open, but pass nothing on anymore, not even the heartbeats of
+    // the database, so the client ends the stream once nothing has arrived for its stall timeout,
+    // which is short here, since the client measures it in real time.
+    [Fact]
+    public async Task ReconnectsWhenTheConnectionStalls()
+    {
+        using var cancellation = Cancellation();
+        var time = new SteppedTime();
+        var library = new Library(time);
+        var reconnects = new Reconnects(cancellation, stopAfter: 1);
+        var client = library.CreateClient(new ClientOptions { StallTimeout = TimeSpan.FromMilliseconds(200) });
+
+        var run = StoreFor(client, time, reconnects).StartProjection(Books, new Collecting(), cancellationToken: cancellation.Token);
+        await run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        var error = Assert.IsType<TransientException>(Assert.Single(reconnects.All).Error);
+        Assert.NotNull(DatabaseFailures.Find<ConnectionStalledException>(error));
+    }
+
     // The database never ends an observation, so one that ends as if it were done has broken off
     // as well, as when a proxy in front of the database ends it.
     [Fact]
@@ -543,7 +562,7 @@ public class ReconnectTests
 
         public void Add() => Interlocked.Increment(ref _count);
 
-        public IClient CreateClient() => _database.CreateClient();
+        public IClient CreateClient(ClientOptions? options = null) => _database.CreateClient(options);
 
         private HttpResponseMessage Respond(FakeRequest request)
         {

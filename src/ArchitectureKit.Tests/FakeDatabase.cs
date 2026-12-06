@@ -58,9 +58,9 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
     // before anything of its body is sent, so that the client knows that nothing was stored.
     public Func<string, bool> IsUnreachable { get; init; } = _ => false;
 
-    public IClient CreateClient()
+    public IClient CreateClient(ClientOptions? options = null)
     {
-        return new Client(new HttpClient(this) { BaseAddress = new Uri("http://eventsourcingdb.test") });
+        return new Client(new HttpClient(this) { BaseAddress = new Uri("http://eventsourcingdb.test") }, options ?? new ClientOptions(), dataSerializerOptions: null, logger: null);
     }
 
     // Answers a read with the given events, which come from HashedEvents, as the given API streams

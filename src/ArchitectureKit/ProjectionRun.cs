@@ -123,18 +123,27 @@ public sealed class ProjectionRun
         // CaughtUp completes once a run has caught up, and once it has ended before, so whatever
         // decides the answer completes one of them, or cancels the token. The answer is then looked
         // at anew, from the status of every run, in a fixed order.
-        while (!HaveCaughtUp(checkedRuns, cancellationToken))
+        //
+        // The waiting is for the runs that had not caught up when their status was read, whether
+        // their task has completed by now or not. A run may catch up right after its status was
+        // read, and leaving out the tasks that have completed by the time of waiting would then
+        // leave nothing to wait for but the token. A task that has completed already ends the
+        // waiting at once instead, so that the answer is looked at anew, and a run that has caught
+        // up is not waited for again, so this does not spin.
+        var notCaughtUp = RunsNotCaughtUp(checkedRuns, cancellationToken);
+        while (notCaughtUp.Count > 0)
         {
-            var pending = checkedRuns.Select(run => run.CaughtUp).Where(task => !task.IsCompleted);
+            await Task.WhenAny(notCaughtUp.Select(run => run.CaughtUp).Append(tokenCanceled.Task)).ConfigureAwait(false);
 
-            await Task.WhenAny(pending.Append(tokenCanceled.Task)).ConfigureAwait(false);
+            notCaughtUp = RunsNotCaughtUp(checkedRuns, cancellationToken);
         }
     }
 
-    // Tells whether every run has caught up, and throws if the answer is that they will not.
-    private static bool HaveCaughtUp(ProjectionRun[] runs, CancellationToken cancellationToken)
+    // Returns the runs that have not caught up yet, which is none once every run has, and throws if
+    // the answer is that they will not.
+    private static List<ProjectionRun> RunsNotCaughtUp(ProjectionRun[] runs, CancellationToken cancellationToken)
     {
-        var hasEveryRunCaughtUp = true;
+        var notCaughtUp = new List<ProjectionRun>();
         ProjectionRun? stopped = null;
 
         foreach (var run in runs)
@@ -147,7 +156,7 @@ public sealed class ProjectionRun
                 continue;
             }
 
-            hasEveryRunCaughtUp = false;
+            notCaughtUp.Add(run);
             if (status.Phase != Phase.Stopped)
             {
                 continue;
@@ -161,9 +170,9 @@ public sealed class ProjectionRun
             stopped ??= run;
         }
 
-        if (hasEveryRunCaughtUp)
+        if (notCaughtUp.Count == 0)
         {
-            return true;
+            return notCaughtUp;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -173,7 +182,7 @@ public sealed class ProjectionRun
             throw ProjectionNotCaughtUpException.Stopped(stopped);
         }
 
-        return false;
+        return notCaughtUp;
     }
 
     // Records that the run has caught up, at first or after a disruption.

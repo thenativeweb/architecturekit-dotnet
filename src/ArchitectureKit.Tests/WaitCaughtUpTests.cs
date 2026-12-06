@@ -25,6 +25,38 @@ public class WaitCaughtUpTests
         await waiting;
     }
 
+    // A run may catch up while the waiting looks at it, after it has read the status of the run,
+    // but before it waits for the run. The moment is short, so the run catches up after a delay
+    // that changes from one attempt to the next, in order to hit it, which happens within a few
+    // attempts if the waiting misses such a run.
+    [Fact]
+    public async Task DoesNotMissARunThatCatchesUpWhileItLooksAtTheRun()
+    {
+        for (var attempt = 0; attempt < 1000; attempt++)
+        {
+            var run = Run("catalog");
+            using var isWaiting = new ManualResetEventSlim();
+
+            var waiting = Task.Run(
+                () =>
+                {
+                    isWaiting.Set();
+
+                    return ProjectionRun.WaitCaughtUpAsync([run], TestContext.Current.CancellationToken);
+                },
+                TestContext.Current.CancellationToken);
+
+            isWaiting.Wait(TestContext.Current.CancellationToken);
+            Thread.SpinWait(attempt % 400);
+            run.CaughtUpNow();
+
+            var finished = await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+
+            Assert.True(finished == waiting, $"The waiting missed the run that caught up while it looked at it, in attempt {attempt}.");
+            await waiting;
+        }
+    }
+
     [Fact]
     public async Task ReturnsAtOnceWithoutAnyRunAlsoOnceTheTokenIsCanceled()
     {

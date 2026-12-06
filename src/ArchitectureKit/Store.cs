@@ -189,6 +189,98 @@ public sealed class Store
     }
 
     /// <summary>
+    /// Applies every event of the subjects that is stored, and returns, rather than following the
+    /// events that are written afterwards, such as to build a read model once for a batch job or a
+    /// test. The projection keeps no checkpoint, so it applies every event from the first one on.
+    /// </summary>
+    /// <remarks>
+    /// Every event is verified before it is applied. A failure of applying an event comes as a
+    /// <see cref="ProjectionFailedException"/> that names the event, with the failure as its inner
+    /// exception, which keeps its category.
+    /// </remarks>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="projection">The projection.</param>
+    /// <param name="cancellationToken">The token to cancel catching up with, which the projection is handed as well.</param>
+    /// <returns>A task that completes once every event is applied.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
+    /// <exception cref="ProjectionFailedException">The projection failed to apply an event.</exception>
+    /// <exception cref="TransientException">Reading failed for now, and may succeed later.</exception>
+    /// <exception cref="PermanentException">Reading failed, and will fail again.</exception>
+    /// <exception cref="UnverifiedException">An event failed its verification.</exception>
+    /// <exception cref="OperationCanceledException">Catching up was canceled, so that the read model is only partly built.</exception>
+    public Task CatchUpProjectionAsync(Subjects subjects, IProjection projection, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subjects);
+        ArgumentNullException.ThrowIfNull(projection);
+
+        // A projection that is rebuilt commits nothing, so the size of its batches makes no
+        // difference.
+        return CatchUpCoreAsync(subjects, new RebuildWriter(projection), () => 1, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies every event of the subjects that is stored after the checkpoint of the projection,
+    /// and saves the checkpoint once per batch (see <see cref="IResumableProjection.CatchUpBatchSize"/>),
+    /// and returns, rather than following the events that are written afterwards.
+    /// </summary>
+    /// <remarks>
+    /// Every event is verified before it is applied. A failure of applying an event comes as a
+    /// <see cref="ProjectionFailedException"/> that names the event, with the failure as its inner
+    /// exception, which keeps its category. A failure of reading or saving the checkpoint comes
+    /// unchanged.
+    /// </remarks>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="projection">The projection.</param>
+    /// <param name="cancellationToken">The token to cancel catching up with, which the projection is handed as well.</param>
+    /// <returns>A task that completes once every event is applied.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
+    /// <exception cref="NotARevisionException">The checkpoint is not a revision.</exception>
+    /// <exception cref="ProjectionFailedException">The projection failed to apply an event.</exception>
+    /// <exception cref="TransientException">Reading failed for now, and may succeed later.</exception>
+    /// <exception cref="PermanentException">Reading failed, and will fail again.</exception>
+    /// <exception cref="UnverifiedException">An event failed its verification.</exception>
+    /// <exception cref="OperationCanceledException">Catching up was canceled, so that the read model is only partly built.</exception>
+    public Task CatchUpResumableProjectionAsync(Subjects subjects, IResumableProjection projection, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subjects);
+        ArgumentNullException.ThrowIfNull(projection);
+
+        return CatchUpCoreAsync(subjects, new ResumableWriter(projection), () => projection.CatchUpBatchSize, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies every event of the subjects that is stored after the checkpoint of the projection,
+    /// in one transaction per batch (see <see cref="ITransactionalProjection.CatchUpBatchSize"/>),
+    /// and returns, rather than following the events that are written afterwards.
+    /// </summary>
+    /// <remarks>
+    /// Every event is verified before it is applied. A batch is rolled back if reading breaks
+    /// off, an event fails its verification, the projection fails to apply an event, or catching
+    /// up is canceled. A failure of applying an event, or of rolling back, comes as a
+    /// <see cref="ProjectionFailedException"/>, with the failure as its inner exception, which
+    /// keeps its category. A failure of reading the checkpoint, of beginning a transaction, or of
+    /// committing one comes unchanged.
+    /// </remarks>
+    /// <param name="subjects">The subjects whose events to apply.</param>
+    /// <param name="projection">The projection.</param>
+    /// <param name="cancellationToken">The token to cancel catching up with, which the projection is handed as well.</param>
+    /// <returns>A task that completes once every event is applied.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
+    /// <exception cref="NotARevisionException">The checkpoint is not a revision.</exception>
+    /// <exception cref="ProjectionFailedException">The projection failed to apply an event, or to roll back.</exception>
+    /// <exception cref="TransientException">Reading failed for now, and may succeed later.</exception>
+    /// <exception cref="PermanentException">Reading failed, and will fail again.</exception>
+    /// <exception cref="UnverifiedException">An event failed its verification.</exception>
+    /// <exception cref="OperationCanceledException">Catching up was canceled, so that the read model is only partly built.</exception>
+    public Task CatchUpTransactionalProjectionAsync(Subjects subjects, ITransactionalProjection projection, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subjects);
+        ArgumentNullException.ThrowIfNull(projection);
+
+        return CatchUpCoreAsync(subjects, new TransactionalWriter(projection), () => projection.CatchUpBatchSize, cancellationToken);
+    }
+
+    /// <summary>
     /// Reads the state of the subject of a command, lets the decider decide on it, and writes the
     /// events it decides on, under the preconditions of the command.
     /// </summary>
@@ -594,13 +686,37 @@ public sealed class Store
         }
     }
 
+    // Names a read of the subjects, for the messages of its failures.
+    private static string Reading(Subjects subjects) =>
+        subjects.IsTree
+            ? $"reading the subject {Quoted.Of(subjects.Subject)} and the subjects below it"
+            : $"reading the subject {Quoted.Of(subjects.Subject)}";
+
+    // Applies what is stored after the checkpoint of the projection. The batch size is asked for
+    // only now, so that whatever the projection throws for it comes back from catching up, as
+    // whatever else it throws does.
+    private async Task CatchUpCoreAsync(Subjects subjects, IProjectionWriter writer, Func<int> getBatchSize, CancellationToken cancellationToken)
+    {
+        var checkpoint = await writer.GetCheckpointAsync(cancellationToken).ConfigureAwait(false);
+        if (checkpoint is not null)
+        {
+            _ = Revision.Parse(checkpoint);
+        }
+
+        var batchSize = Projecting.BatchSizeOf(getBatchSize());
+        var events = _getClient().ReadEventsAsync(
+            subjects.Subject,
+            new ReadEventsOptions(Recursive: subjects.IsTree, LowerBound: Projecting.BoundAfter(checkpoint)),
+            cancellationToken);
+
+        await Projecting.DriveAsync(writer, events, Verify, batchSize, Reading(subjects), cancellationToken).ConfigureAwait(false);
+    }
+
     // Reads the events, which happens only once they are enumerated, and anew for every
     // enumeration. The token of the call and the token of the enumeration both cancel the read.
     private async IAsyncEnumerable<Event> ReadCoreAsync(Subjects subjects, ReadOptions options, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var doing = subjects.IsTree
-            ? $"reading the subject {Quoted.Of(subjects.Subject)} and the subjects below it"
-            : $"reading the subject {Quoted.Of(subjects.Subject)}";
+        var doing = Reading(subjects);
 
         var events = _getClient().ReadEventsAsync(subjects.Subject, options.ToDatabaseOptions(subjects), cancellationToken).GetAsyncEnumerator(cancellationToken);
         await using (events.ConfigureAwait(false))

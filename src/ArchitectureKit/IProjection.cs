@@ -11,7 +11,9 @@ namespace ArchitectureKit;
 /// <remarks>
 /// A projection whose target can hold a checkpoint is an <see cref="IResumableProjection"/>, and
 /// one whose target can make data and checkpoint durable together is an
-/// <see cref="ITransactionalProjection"/>.
+/// <see cref="ITransactionalProjection"/>. The method that drives a projection tells how it is
+/// driven, so that the kind is always written in the code, such as
+/// <see cref="Store.CatchUpProjectionAsync"/> or <see cref="Store.CatchUpResumableProjectionAsync"/>.
 /// </remarks>
 public interface IProjection
 {

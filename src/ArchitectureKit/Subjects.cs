@@ -51,8 +51,9 @@ public sealed record Subjects
 
     // Only the leading slash is checked, as in the other languages of ArchitectureKit: it tells a
     // subject from a mistake such as a missing slash, while the database judges everything else
-    // about a subject when it is read.
-    private static string Checked(string subject)
+    // about a subject when it is read. The subject of LowerBound.FromLatestEvent is checked the
+    // same way.
+    internal static string Checked(string subject)
     {
         ArgumentNullException.ThrowIfNull(subject);
 

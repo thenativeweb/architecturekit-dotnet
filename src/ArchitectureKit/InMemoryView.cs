@@ -1,0 +1,537 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace ArchitectureKit;
+
+/// <summary>
+/// Holds the items of a read model in memory, each under a key of its own. It is the one view the
+/// kit ships, and since it keeps no checkpoint, its projection is rebuilt on every start.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Every item carries a revision of its own, which is the ID of the last event that changed it. An
+/// event that is not newer than the item it is about is skipped, so that applying the same event
+/// twice changes nothing, as long as the item is still there. The view forgets the revision of an
+/// item it removes, so an event that adds the item, applied again after a later event has removed
+/// it, adds it again. A projection that is rebuilt applies every event once, in order, so that does
+/// not happen to a view in memory.
+/// </para>
+/// <para>
+/// Every method that changes the view takes the envelope of the event it applies, and refuses one
+/// whose ID is not a revision (see <see cref="Revision.Parse"/>) at once, with a
+/// <see cref="PermanentException"/> whose inner exception is a <see cref="NotARevisionException"/>,
+/// and leaves the view as it is. So the mistake shows where it is made, rather than at the next
+/// change of the same item.
+/// </para>
+/// <para>
+/// An upcaster may split a stored event into several events, its parts, which all carry the ID of
+/// the stored event (see <see cref="Envelope{TEvent}.Part"/>). Next to the revision of an item, the
+/// view keeps the part of the last change, and for the same ID, a later part counts as newer than
+/// an earlier one. So every part of a split event is applied, in order, even if several parts
+/// change the same item, and applying the stored event again still changes nothing.
+/// </para>
+/// <para>
+/// A change is a function that returns the changed item, such as <c>book =&gt; book with { Title =
+/// title }</c>, and the view keeps what it returns. An item that a reader got before stays as it was,
+/// unless the change writes into it, which a change of an item that cannot be copied with
+/// <c>with</c> may do only if the view clones the item first (see <see cref="CloneWith"/>).
+/// </para>
+/// <para>
+/// The view runs the functions it is given, such as a change, while it holds its lock. So these
+/// functions must not call the view or one of its indexes, not even <see cref="GetAsync"/>, which
+/// would wait for itself, and the view refuses such a call with an
+/// <see cref="InvalidOperationException"/>. To use data of another item in a change, read it before.
+/// </para>
+/// <para>
+/// This is the stored shape, not the answer to a query. Use the operators of LINQ to filter, order,
+/// and project it into whatever an answer needs.
+/// </para>
+/// </remarks>
+/// <typeparam name="TKey">The type of the keys.</typeparam>
+/// <typeparam name="TItem">The type of the items.</typeparam>
+public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
+    where TKey : notnull
+    where TItem : class
+{
+    // One lock for reading and changing, rather than one that lets readers in together, since
+    // reading takes no longer than copying references, and a lock that is not disposable keeps the
+    // view from having to be disposed of. It also tells whether the current thread holds it, which
+    // is how the view refuses a call from a function it runs.
+    private readonly Lock _lock = new();
+
+    private readonly Func<TItem, TKey> _keyOf;
+
+    // The entries hold the items by key. The order keeps the keys in the order in which they were
+    // inserted, and may still hold keys that have been deleted since. An entry knows its position
+    // in the order, so that a key that was deleted and inserted again is only handed out at its
+    // new position.
+    private readonly Dictionary<TKey, Entry> _entries = [];
+
+    private readonly List<TKey> _order = [];
+
+    private Func<TItem, string, TItem>? _setRevision;
+
+    /// <summary>
+    /// Creates an empty view, which takes the key of an item from the given function.
+    /// </summary>
+    /// <param name="keyOf">The function that returns the key of an item.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="keyOf"/> is null.</exception>
+    public InMemoryView(Func<TItem, TKey> keyOf)
+    {
+        ArgumentNullException.ThrowIfNull(keyOf);
+
+        _keyOf = keyOf;
+    }
+
+    /// <summary>
+    /// Makes the view keep the revision of every item in the item itself, so that it travels with
+    /// the item, for example to a caller that hands it over to a command later. The view sets it on
+    /// every change, so changes do not.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The revision of an item fits a precondition on the last event of a subject, such as
+    /// <see cref="Precondition.OnEventId"/>, only if the item stands for exactly one subject, and the
+    /// projection applies every event type of that subject to the item. Otherwise the two drift apart
+    /// as soon as an event lands in the subject that the view does not apply to the item, and every
+    /// command with the revision of the item fails with a conflict, until an event changes the item
+    /// again. For an event type the item does not change for, call <see cref="Update"/> with a change
+    /// that does nothing, which only moves the revision on. For an item that gathers several
+    /// subjects, use <see cref="Precondition.OnStateRead"/> instead.
+    /// </para>
+    /// <para>
+    /// Without it, the view keeps the revisions to itself. Set it up before the view is used.
+    /// </para>
+    /// </remarks>
+    /// <param name="setRevision">The function that returns the item with the given revision, such as <c>(book, revision) =&gt; book with { Revision = revision }</c>.</param>
+    /// <returns>The view, to go on with.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="setRevision"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The view has a function to set the revision with already.</exception>
+    public InMemoryView<TKey, TItem> RevisionIn(Func<TItem, string, TItem> setRevision)
+    {
+        ArgumentNullException.ThrowIfNull(setRevision);
+
+        using (EnterLock())
+        {
+            if (_setRevision is not null)
+            {
+                throw new InvalidOperationException("The view sets the revision of its items with a function already.");
+            }
+
+            _setRevision = setRevision;
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// Returns the item with the given key. The view keeps it in memory, so it ignores the token.
+    /// </summary>
+    /// <param name="key">The key of the item.</param>
+    /// <param name="cancellationToken">The token to stop with, which the view ignores.</param>
+    /// <returns>The item, or <see langword="null"/> if there is none.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
+    public Task<TItem?> GetAsync(TKey key, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        using (EnterLock())
+        {
+            return Task.FromResult(_entries.TryGetValue(key, out var entry) ? entry.Item : null);
+        }
+    }
+
+    /// <summary>
+    /// Hands out every item, in the order in which they were inserted. The items are taken when
+    /// the method is called, so a query can take its time without holding up the projection that
+    /// feeds the view, and the sequence hands out the same items however often it is read. The view
+    /// keeps them in memory, so it ignores the token.
+    /// </summary>
+    /// <param name="cancellationToken">The token to stop with, which the view ignores.</param>
+    /// <returns>The items.</returns>
+    public IAsyncEnumerable<TItem> AllAsync(CancellationToken cancellationToken = default)
+    {
+        using (EnterLock())
+        {
+            return ItemsInOrder().ToArray().ToAsyncEnumerable();
+        }
+    }
+
+    /// <summary>
+    /// Adds an item for the given event.
+    /// </summary>
+    /// <remarks>
+    /// An item with the same key that has seen the event already, or a newer one, makes the view skip
+    /// the event. If the event is newer than that item, a second item with the same key points to a
+    /// mistake in the events or in the key. To add an item or change an existing one, use
+    /// <see cref="Upsert"/>.
+    /// </remarks>
+    /// <typeparam name="TEvent">The type of the event.</typeparam>
+    /// <param name="envelope">The envelope of the event.</param>
+    /// <param name="item">The item.</param>
+    /// <returns><see cref="Outcome.Added"/> if the view added the item, and <see cref="Outcome.AlreadyApplied"/> if it skipped the event.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="envelope"/> or <paramref name="item"/> is null.</exception>
+    /// <exception cref="PermanentException">The ID of the event is not a revision, or the key of the item is taken by an item that is older than the event.</exception>
+    public Outcome Insert<TEvent>(Envelope<TEvent> envelope, TItem item)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(item);
+
+        var applied = AppliedEvent.Of(envelope);
+
+        using (EnterLock())
+        {
+            var key = _keyOf(item);
+
+            if (_entries.TryGetValue(key, out var entry))
+            {
+                if (!applied.IsNewerThan(entry))
+                {
+                    return Outcome.AlreadyApplied;
+                }
+
+                throw new PermanentException($"The event {applied.Id} inserts an item with the key {key}, which is already taken.");
+            }
+
+            Add(key, item, applied);
+
+            return Outcome.Added;
+        }
+    }
+
+    /// <summary>
+    /// Changes the item with the given key, or adds one if there is none. The change gets the
+    /// existing item, or <see langword="null"/>, so a single function describes both, and it has to
+    /// return an item with the given key.
+    /// </summary>
+    /// <typeparam name="TEvent">The type of the event.</typeparam>
+    /// <param name="envelope">The envelope of the event.</param>
+    /// <param name="key">The key of the item.</param>
+    /// <param name="change">The function that returns the changed item, or the new one.</param>
+    /// <returns><see cref="Outcome.Added"/> if the view added the item, <see cref="Outcome.Applied"/> if it changed the existing one, and <see cref="Outcome.AlreadyApplied"/> if the existing one has seen the event already, or a newer one.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="envelope"/>, <paramref name="key"/>, or <paramref name="change"/> is null.</exception>
+    /// <exception cref="PermanentException">The ID of the event is not a revision, the change returns null, or it returns an item with another key.</exception>
+    public Outcome Upsert<TEvent>(Envelope<TEvent> envelope, TKey key, Func<TItem?, TItem> change)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(change);
+
+        var applied = AppliedEvent.Of(envelope);
+
+        using (EnterLock())
+        {
+            if (_entries.ContainsKey(key))
+            {
+                return Change(key, applied, change);
+            }
+
+            var item = change(null) ?? throw ChangeReturnedNull(applied);
+
+            var itemKey = _keyOf(item);
+            if (!EqualityComparer<TKey>.Default.Equals(itemKey, key))
+            {
+                throw new PermanentException($"The event {applied.Id} upserts an item with the key {itemKey} under the key {key}.");
+            }
+
+            Add(key, item, applied);
+
+            return Outcome.Added;
+        }
+    }
+
+    /// <summary>
+    /// Changes the item with the given key. A change that returns the item as it is still moves its
+    /// revision on.
+    /// </summary>
+    /// <typeparam name="TEvent">The type of the event.</typeparam>
+    /// <param name="envelope">The envelope of the event.</param>
+    /// <param name="key">The key of the item.</param>
+    /// <param name="change">The function that returns the changed item.</param>
+    /// <returns><see cref="Outcome.Applied"/> if the view changed the item, <see cref="Outcome.Missing"/> if there is no such item, and <see cref="Outcome.AlreadyApplied"/> if it has seen the event already, or a newer one.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="envelope"/>, <paramref name="key"/>, or <paramref name="change"/> is null.</exception>
+    /// <exception cref="PermanentException">The ID of the event is not a revision, the change returns null, or it changes the key of the item.</exception>
+    public Outcome Update<TEvent>(Envelope<TEvent> envelope, TKey key, Func<TItem, TItem> change)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(change);
+
+        var applied = AppliedEvent.Of(envelope);
+
+        using (EnterLock())
+        {
+            return Change(key, applied, change);
+        }
+    }
+
+    /// <summary>
+    /// Removes the item with the given key. Its revision goes with it, so an older event that adds
+    /// the item again, such as one that is applied a second time, adds it again.
+    /// </summary>
+    /// <typeparam name="TEvent">The type of the event.</typeparam>
+    /// <param name="envelope">The envelope of the event.</param>
+    /// <param name="key">The key of the item.</param>
+    /// <returns><see cref="Outcome.Applied"/> if the view removed the item, <see cref="Outcome.Missing"/> if there is no such item, and <see cref="Outcome.AlreadyApplied"/> if it has seen the event already, or a newer one.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="envelope"/> or <paramref name="key"/> is null.</exception>
+    /// <exception cref="PermanentException">The ID of the event is not a revision.</exception>
+    public Outcome Delete<TEvent>(Envelope<TEvent> envelope, TKey key)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(key);
+
+        var applied = AppliedEvent.Of(envelope);
+
+        using (EnterLock())
+        {
+            return Remove(key, applied);
+        }
+    }
+
+    /// <summary>
+    /// Changes every matching item that has not seen the event yet. If changing one of them fails,
+    /// the items that were changed before stay changed.
+    /// </summary>
+    /// <typeparam name="TEvent">The type of the event.</typeparam>
+    /// <param name="envelope">The envelope of the event.</param>
+    /// <param name="match">The function that tells whether an item matches.</param>
+    /// <param name="change">The function that returns the changed item.</param>
+    /// <returns>How many items the view changed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="envelope"/>, <paramref name="match"/>, or <paramref name="change"/> is null.</exception>
+    /// <exception cref="PermanentException">The ID of the event is not a revision, the change returns null, or it changes the key of an item.</exception>
+    public int UpdateWhere<TEvent>(Envelope<TEvent> envelope, Func<TItem, bool> match, Func<TItem, TItem> change)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(match);
+        ArgumentNullException.ThrowIfNull(change);
+
+        var applied = AppliedEvent.Of(envelope);
+
+        using (EnterLock())
+        {
+            return ChangeAll(KeysWhere(match), applied, change);
+        }
+    }
+
+    /// <summary>
+    /// Removes every matching item that has not seen the event yet.
+    /// </summary>
+    /// <typeparam name="TEvent">The type of the event.</typeparam>
+    /// <param name="envelope">The envelope of the event.</param>
+    /// <param name="match">The function that tells whether an item matches.</param>
+    /// <returns>How many items the view removed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="envelope"/> or <paramref name="match"/> is null.</exception>
+    /// <exception cref="PermanentException">The ID of the event is not a revision.</exception>
+    public int DeleteWhere<TEvent>(Envelope<TEvent> envelope, Func<TItem, bool> match)
+    {
+        ArgumentNullException.ThrowIfNull(envelope);
+        ArgumentNullException.ThrowIfNull(match);
+
+        var applied = AppliedEvent.Of(envelope);
+
+        using (EnterLock())
+        {
+            return RemoveAll(KeysWhere(match), applied);
+        }
+    }
+
+    private static PermanentException ChangeReturnedNull(AppliedEvent applied) => new($"The change of the event {applied.Id} returned null.");
+
+    // Takes the lock, unless the current thread holds it already, which means that a function the
+    // view runs calls the view, which would wait for itself.
+    private Lock.Scope EnterLock()
+    {
+        if (_lock.IsHeldByCurrentThread)
+        {
+            throw new InvalidOperationException(
+                "A function that the view runs while it changes calls the view or one of its indexes, which would wait for itself, so read what the function needs before the change.");
+        }
+
+        return _lock.EnterScope();
+    }
+
+    // The following methods expect the lock to be held.
+    private IEnumerable<TItem> ItemsInOrder()
+    {
+        for (var position = 0; position < _order.Count; position++)
+        {
+            if (_entries.TryGetValue(_order[position], out var entry) && entry.Position == position)
+            {
+                yield return entry.Item;
+            }
+        }
+    }
+
+    private List<TKey> KeysWhere(Func<TItem, bool> match)
+    {
+        var keys = new List<TKey>();
+        for (var position = 0; position < _order.Count; position++)
+        {
+            var key = _order[position];
+            if (_entries.TryGetValue(key, out var entry) && entry.Position == position && match(entry.Item))
+            {
+                keys.Add(key);
+            }
+        }
+
+        return keys;
+    }
+
+    private TItem WithRevision(TItem item, AppliedEvent applied) =>
+        _setRevision is null
+            ? item
+            : _setRevision(item, applied.Id) ?? throw new PermanentException("The function that sets the revision of an item returned null.");
+
+    private void Add(TKey key, TItem item, AppliedEvent applied)
+    {
+        var stored = WithRevision(item, applied);
+
+        _entries[key] = new Entry(stored, applied, _order.Count);
+        _order.Add(key);
+    }
+
+    // Applies a change to one item, if the event is newer than the item. Everything that may fail
+    // runs before the entry changes, so that a failure leaves the item as it was.
+    private Outcome Change(TKey key, AppliedEvent applied, Func<TItem, TItem> change)
+    {
+        if (!_entries.TryGetValue(key, out var entry))
+        {
+            return Outcome.Missing;
+        }
+
+        if (!applied.IsNewerThan(entry))
+        {
+            return Outcome.AlreadyApplied;
+        }
+
+        var changed = change(entry.Item) ?? throw ChangeReturnedNull(applied);
+
+        var changedKey = _keyOf(changed);
+        if (!EqualityComparer<TKey>.Default.Equals(changedKey, key))
+        {
+            throw new PermanentException($"The event {applied.Id} changes the key of an item from {key} to {changedKey}.");
+        }
+
+        entry.Change(WithRevision(changed, applied), applied);
+
+        return Outcome.Applied;
+    }
+
+    private int ChangeAll(List<TKey> keys, AppliedEvent applied, Func<TItem, TItem> change)
+    {
+        var changed = 0;
+        foreach (var key in keys)
+        {
+            if (Change(key, applied, change) == Outcome.Applied)
+            {
+                changed++;
+            }
+        }
+
+        return changed;
+    }
+
+    private Outcome Remove(TKey key, AppliedEvent applied)
+    {
+        if (!_entries.TryGetValue(key, out var entry))
+        {
+            return Outcome.Missing;
+        }
+
+        if (!applied.IsNewerThan(entry))
+        {
+            return Outcome.AlreadyApplied;
+        }
+
+        _entries.Remove(key);
+        Compact();
+
+        return Outcome.Applied;
+    }
+
+    private int RemoveAll(List<TKey> keys, AppliedEvent applied)
+    {
+        var removed = 0;
+        foreach (var key in keys)
+        {
+            if (Remove(key, applied) == Outcome.Applied)
+            {
+                removed++;
+            }
+        }
+
+        return removed;
+    }
+
+    // Drops the keys of removed items from the order once they make up most of it, so that removing
+    // stays cheap, and the order does not grow without bounds.
+    private void Compact()
+    {
+        if (_order.Count < (2 * _entries.Count) + 16)
+        {
+            return;
+        }
+
+        var order = new List<TKey>(_entries.Count);
+        for (var position = 0; position < _order.Count; position++)
+        {
+            var key = _order[position];
+            if (_entries.TryGetValue(key, out var entry) && entry.Position == position)
+            {
+                entry.Position = order.Count;
+                order.Add(key);
+            }
+        }
+
+        _order.Clear();
+        _order.AddRange(order);
+    }
+
+    // An item together with the event that changed it last, and where its key is in the order.
+    private sealed class Entry(TItem item, AppliedEvent applied, int position)
+    {
+        public TItem Item { get; private set; } = item;
+
+        public ulong Revision { get; private set; } = applied.Number;
+
+        public int Part { get; private set; } = applied.Part;
+
+        public int Position { get; set; } = position;
+
+        public void Change(TItem item, AppliedEvent applied)
+        {
+            Item = item;
+            Revision = applied.Number;
+            Part = applied.Part;
+        }
+    }
+
+    // The event a change of the view applies: its ID, which becomes the revision of the item, the
+    // same ID read as a number, which is what the view compares, and its part.
+    private readonly record struct AppliedEvent(string Id, ulong Number, int Part)
+    {
+        // Refuses an ID that is not a revision, so that the view never keeps an ID it cannot
+        // compare with the next one, and fails where the mistake is made. That includes the empty
+        // ID, which would come before every revision, so that every change with it would be
+        // skipped silently.
+        public static AppliedEvent Of<TEvent>(Envelope<TEvent> envelope)
+        {
+            if (!ArchitectureKit.Revision.TryParse(envelope.Id, out var number))
+            {
+                throw new PermanentException(
+                    $"An operation on a view needs the ID of the event it applies, not {Quoted.Of(envelope.Id)}.",
+                    new NotARevisionException(envelope.Id));
+            }
+
+            return new AppliedEvent(envelope.Id, number, envelope.Part);
+        }
+
+        // An event with a higher ID is newer, whatever its part, and for the same ID, a later part
+        // is newer than an earlier one.
+        public bool IsNewerThan(Entry entry) =>
+            Number == entry.Revision ? Part > entry.Part : Number > entry.Revision;
+    }
+}

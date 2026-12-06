@@ -123,11 +123,13 @@ public class QueryExtensionsTests
     }
 
     // The null-forgiving operator passes what a caller without nullable reference types can pass.
+    // The items are checked as soon as a method is called, rather than once its task is awaited,
+    // as the operators of LINQ do.
     [Fact]
-    public async Task RefusesNullForTheItems()
+    public void RefusesNullForTheItemsAtOnce()
     {
-        Assert.Equal("items", (await Assert.ThrowsAsync<ArgumentNullException>(() => QueryExtensions.SingleItemAsync<Book>(null!, TestContext.Current.CancellationToken))).ParamName);
-        Assert.Equal("items", (await Assert.ThrowsAsync<ArgumentNullException>(() => QueryExtensions.FirstItemAsync<Book>(null!, TestContext.Current.CancellationToken))).ParamName);
+        Assert.Equal("items", Assert.Throws<ArgumentNullException>(() => CallAtOnce(() => QueryExtensions.SingleItemAsync<Book>(null!, TestContext.Current.CancellationToken))).ParamName);
+        Assert.Equal("items", Assert.Throws<ArgumentNullException>(() => CallAtOnce(() => QueryExtensions.FirstItemAsync<Book>(null!, TestContext.Current.CancellationToken))).ParamName);
     }
 
     // Whether a query finds no item, or more than one, is up to what the caller asks for, rather
@@ -155,6 +157,10 @@ public class QueryExtensionsTests
         Assert.Equal("The message.", new NoItemsException("The message.").Message);
         Assert.Equal("The message.", new TooManyItemsException("The message.").Message);
     }
+
+    // Calls a method, and drops its task, so that a test sees whether a mistake fails at once
+    // rather than with the task.
+    private static void CallAtOnce(Func<Task> call) => _ = call();
 
     internal sealed record Book(string Title, int Year);
 

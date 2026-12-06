@@ -19,7 +19,8 @@ namespace ArchitectureKit;
 /// <para>
 /// Their names differ from <c>SingleAsync</c> and <c>FirstAsync</c> of LINQ, which a call could
 /// otherwise not tell apart from these. A failure of the view comes unchanged, so that it keeps
-/// its category, and so does a cancellation of the view.
+/// its category, and so does a cancellation of the view. As with the operators of LINQ, the items
+/// are checked as soon as a method is called, rather than once its task is awaited.
 /// </para>
 /// </remarks>
 public static class QueryExtensions
@@ -40,10 +41,34 @@ public static class QueryExtensions
     /// <exception cref="ArgumentNullException"><paramref name="items"/> is null.</exception>
     /// <exception cref="NoItemsException">There are no items.</exception>
     /// <exception cref="TooManyItemsException">There is more than one item.</exception>
-    public static async Task<T> SingleItemAsync<T>(this IAsyncEnumerable<T> items, CancellationToken cancellationToken = default)
+    public static Task<T> SingleItemAsync<T>(this IAsyncEnumerable<T> items, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(items);
 
+        return SingleItemCoreAsync(items, cancellationToken);
+    }
+
+    /// <summary>
+    /// Returns the first item, if there is one.
+    /// </summary>
+    /// <remarks>
+    /// It reads no further than the first item, so a failure that would come after it goes
+    /// unnoticed.
+    /// </remarks>
+    /// <typeparam name="T">The type of the items.</typeparam>
+    /// <param name="items">The items of the query.</param>
+    /// <param name="cancellationToken">The token to stop reading the items with, which is handed to them.</param>
+    /// <returns>Whether there was a first item, and the item, which is the default value if there was none.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/> is null.</exception>
+    public static Task<(bool IsFound, T Item)> FirstItemAsync<T>(this IAsyncEnumerable<T> items, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+
+        return FirstItemCoreAsync(items, cancellationToken);
+    }
+
+    private static async Task<T> SingleItemCoreAsync<T>(IAsyncEnumerable<T> items, CancellationToken cancellationToken)
+    {
         var enumerator = items.GetAsyncEnumerator(cancellationToken);
         await using (enumerator.ConfigureAwait(false))
         {
@@ -63,22 +88,8 @@ public static class QueryExtensions
         }
     }
 
-    /// <summary>
-    /// Returns the first item, if there is one.
-    /// </summary>
-    /// <remarks>
-    /// It reads no further than the first item, so a failure that would come after it goes
-    /// unnoticed.
-    /// </remarks>
-    /// <typeparam name="T">The type of the items.</typeparam>
-    /// <param name="items">The items of the query.</param>
-    /// <param name="cancellationToken">The token to stop reading the items with, which is handed to them.</param>
-    /// <returns>Whether there was a first item, and the item, which is the default value if there was none.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="items"/> is null.</exception>
-    public static async Task<(bool IsFound, T Item)> FirstItemAsync<T>(this IAsyncEnumerable<T> items, CancellationToken cancellationToken = default)
+    private static async Task<(bool IsFound, T Item)> FirstItemCoreAsync<T>(IAsyncEnumerable<T> items, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(items);
-
         var enumerator = items.GetAsyncEnumerator(cancellationToken);
         await using (enumerator.ConfigureAwait(false))
         {

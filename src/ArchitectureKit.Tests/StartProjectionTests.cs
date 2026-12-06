@@ -32,7 +32,7 @@ public class StartProjectionTests(DatabaseFixture database)
         Assert.True(run.Status.HasCaughtUp);
 
         var written = await WriteAsync(subject, new BookReturned());
-        await EventuallyAsync(() => projection.Applied.Count == 3);
+        await Eventually.HoldsAsync(() => projection.Applied.Count == 3);
 
         Assert.Equal(stored.Concat(written), projection.Applied);
         Assert.Equal(written[0], run.Status.Revision);
@@ -61,7 +61,7 @@ public class StartProjectionTests(DatabaseFixture database)
         Assert.Equal([stored[2]], projection.Saved);
 
         var written = await WriteAsync(subject, new BookBorrowed("john"), new BookReturned());
-        await EventuallyAsync(() => projection.Saved.Count == 3);
+        await Eventually.HoldsAsync(() => projection.Saved.Count == 3);
 
         Assert.Equal([stored[2], written[0], written[1]], projection.Saved);
 
@@ -83,7 +83,7 @@ public class StartProjectionTests(DatabaseFixture database)
         Assert.Equal([stored[1], stored[2]], projection.Commits);
 
         var written = await WriteAsync(subject, new BookBorrowed("john"), new BookReturned());
-        await EventuallyAsync(() => projection.Commits.Count == 4);
+        await Eventually.HoldsAsync(() => projection.Commits.Count == 4);
 
         Assert.Equal([stored[1], stored[2], written[0], written[1]], projection.Commits);
         Assert.Equal(stored.Concat(written), projection.Applied);
@@ -104,7 +104,7 @@ public class StartProjectionTests(DatabaseFixture database)
         var run = Store().StartProjection(Subjects.Tree(subject), projection, cancellationToken: cancellation.Token);
         await run.CaughtUp.WaitAsync(Patience, TestContext.Current.CancellationToken);
         await WriteAsync($"{subject}/copies/1", new BookBorrowed("john"));
-        await EventuallyAsync(() => readers.Count == 2);
+        await Eventually.HoldsAsync(() => readers.Count == 2);
 
         Assert.Equal(["jane", "john"], readers);
 
@@ -195,17 +195,6 @@ public class StartProjectionTests(DatabaseFixture database)
             token: TestContext.Current.CancellationToken);
 
         return [.. written.Select(@event => @event.Id)];
-    }
-
-    // The run applies events on a task of its own, so the test waits until it has got there.
-    private static async Task EventuallyAsync(Func<bool> condition)
-    {
-        var deadline = DateTimeOffset.UtcNow + Patience;
-        while (!condition())
-        {
-            Assert.True(DateTimeOffset.UtcNow < deadline, "The run did not get there in time.");
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
-        }
     }
 
     private sealed class Collecting : IProjection

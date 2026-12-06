@@ -40,7 +40,7 @@ public class ReconnectTests
         var projection = new Collecting();
 
         var run = StoreFor(library.CreateClient(), time, reconnects).StartProjection(Books, projection, cancellationToken: cancellation.Token);
-        await EventuallyAsync(() => projection.Applied.Count == 4);
+        await Eventually.HoldsAsync(() => projection.Applied.Count == 4);
         await cancellation.CancelAsync();
         await run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
@@ -329,7 +329,7 @@ public class ReconnectTests
             eventId == "1" && Interlocked.Decrement(ref failuresLeft) >= 0 ? new TransientException("The target is unavailable.") : null);
 
         var run = StoreFor(library.CreateClient(), time, reconnects).StartProjection(Books, projection, cancellationToken: cancellation.Token);
-        await EventuallyAsync(() => projection.Applied.Count == 3);
+        await Eventually.HoldsAsync(() => projection.Applied.Count == 3);
         await cancellation.CancelAsync();
         await run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
@@ -367,7 +367,7 @@ public class ReconnectTests
         var reconnects = new Reconnects(cancellation);
 
         var run = StoreFor(library.CreateClient(), time, reconnects).StartProjection(Books, new Collecting(), cancellationToken: cancellation.Token);
-        await EventuallyAsync(() => reconnects.All.Count == 1);
+        await Eventually.HoldsAsync(() => reconnects.All.Count == 1);
 
         var status = run.Status;
         Assert.Equal(Phase.Reconnecting, status.Phase);
@@ -393,7 +393,7 @@ public class ReconnectTests
         var reconnects = new Reconnects(cancellation);
 
         var run = StoreFor(library.CreateClient(), time, reconnects).StartProjection(Books, new Collecting(), cancellationToken: cancellation.Token);
-        await EventuallyAsync(() => reconnects.All.Count == 1 && run.Status.Phase == Phase.Live);
+        await Eventually.HoldsAsync(() => reconnects.All.Count == 1 && run.Status.Phase == Phase.Live);
 
         Assert.Equal(0, run.Status.Attempts);
         Assert.Null(run.Status.Error);
@@ -413,7 +413,7 @@ public class ReconnectTests
         var reconnects = new Reconnects(cancellation);
 
         var run = StoreFor(library.CreateClient(), time, reconnects).StartProjection(Books, new Collecting(), cancellationToken: cancellation.Token);
-        await EventuallyAsync(() => reconnects.All.Count == 4);
+        await Eventually.HoldsAsync(() => reconnects.All.Count == 4);
 
         Assert.Equal(4, reconnects.All[3].Attempt);
         Assert.Equal(1, run.Status.Attempts);
@@ -433,7 +433,7 @@ public class ReconnectTests
 
         var run = StoreFor(new UnreachableDatabase().CreateClient(), time, reconnects)
             .StartProjection(Books, new Collecting(), cancellationToken: cancellation.Token);
-        await EventuallyAsync(() => reconnects.All.Count == 3);
+        await Eventually.HoldsAsync(() => reconnects.All.Count == 3);
 
         var status = run.Status;
         Assert.Equal(Phase.Reconnecting, status.Phase);
@@ -508,17 +508,6 @@ public class ReconnectTests
         };
 
         return new Store(client, Source, options, logger) { Time = time };
-    }
-
-    // The run applies events on a task of its own, so the test waits until it has got there.
-    private static async Task EventuallyAsync(Func<bool> condition)
-    {
-        var deadline = DateTimeOffset.UtcNow + Patience;
-        while (!condition())
-        {
-            Assert.True(DateTimeOffset.UtcNow < deadline, "The run did not get there in time.");
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
-        }
     }
 
     // Stands in for a database that holds events of the subject /books, with the IDs 0, 1, and so

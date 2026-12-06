@@ -197,10 +197,7 @@ public class DependencyInjectionTests(DatabaseFixture database)
 
         var run = provider.GetRequiredService<Store>()
             .StartProjection(Subjects.Exact("/books"), Projection.From((_, _) => Task.CompletedTask), cancellationToken: cancellation.Token);
-        while (logs.Count == 0)
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
-        }
+        await Eventually.HoldsAsync(() => logs.Count > 0);
 
         await cancellation.CancelAsync();
         await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);

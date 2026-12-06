@@ -14,7 +14,7 @@
         <PackageId>ArchitectureKit.Testing</PackageId>
         <Authors>the native web GmbH</Authors>
         <Company>the native web GmbH</Company>
-        <Description>Given-when-then for the deciders of ArchitectureKit, stored events for tests, and an EventSourcingDB in a container for the tests that need a real database.</Description>
+        <Description>Given-when-then for the deciders of ArchitectureKit, stored events for tests, projections driven without a database, and an EventSourcingDB in a container for the tests that need a real database.</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://www.architecturekit.io</PackageProjectUrl>
         <PackageReadmeFile>README.md</PackageReadmeFile>

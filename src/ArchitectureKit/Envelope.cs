@@ -33,7 +33,7 @@ public static class Envelope
             throw new PermanentException($"The event {Quoted.Of(@event.Id)} has the type {Quoted.Of(@event.Type)}, not {Quoted.Of(TEvent.EventType)}.");
         }
 
-        return Wrap(@event, Read<TEvent>(@event));
+        return Wrap(@event, Read(@event.Id, @event.Type, () => @event.Data.Deserialize<TEvent>(JsonFormat.Options)));
     }
 
     /// <summary>
@@ -49,6 +49,16 @@ public static class Envelope
         ArgumentNullException.ThrowIfNull(@event);
 
         return Wrap(@event, @event);
+    }
+
+    // Decodes an event that the upcasters of a typed projection returned for a stored event, as
+    // Decode decodes a stored one, with the metadata of the stored event, and the type and the part
+    // of the upcasted one. Its type is the one of the handler, so it needs no check.
+    internal static Envelope<TEvent> DecodeUpcasted<TEvent>(Event stored, UpcastEvent upcasted, int part)
+    {
+        var data = Read(stored.Id, upcasted.Type, () => upcasted.Data.Deserialize<TEvent>(JsonFormat.Options));
+
+        return Wrap(stored, data) with { Type = upcasted.Type, Part = part };
     }
 
     // The ID of an envelope is the revision of the event, which a view compares, so an event whose
@@ -79,15 +89,15 @@ public static class Envelope
 
     // Any exception of the serializer, or of a converter or a constructor it calls, means that the
     // data does not fit the type, so all of them are reported alike, as the states do.
-    private static TEvent Read<TEvent>(Event @event)
+    private static TEvent Read<TEvent>(string eventId, string eventType, Func<TEvent?> deserialize)
     {
         try
         {
-            return @event.Data.Deserialize<TEvent>(JsonFormat.Options) ?? throw new JsonException("The data is null.");
+            return deserialize() ?? throw new JsonException("The data is null.");
         }
         catch (Exception exception)
         {
-            throw new PermanentException($"The data of the event {Quoted.Of(@event.Id)} of the type {Quoted.Of(@event.Type)} cannot be read.", exception);
+            throw new PermanentException($"The data of the event {Quoted.Of(eventId)} of the type {Quoted.Of(eventType)} cannot be read.", exception);
         }
     }
 }

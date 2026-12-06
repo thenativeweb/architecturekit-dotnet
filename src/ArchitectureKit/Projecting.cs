@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using EventSourcingDb.Types;
+
+namespace ArchitectureKit;
+
+// Drives a projection: it applies the events of a stream in batches, and commits each batch with
+// the ID of its last event, as the writer of the projection does that (see IProjectionWriter).
+internal static class Projecting
+{
+    // A projection that announces nonsense is corrected rather than trusted.
+    public static int BatchSizeOf(int announced) => Math.Max(announced, 1);
+
+    // Turns a checkpoint into a lower bound that leaves out the event it names, which has been
+    // applied already.
+    public static Bound? BoundAfter(string? checkpoint) => checkpoint is null ? null : new Bound(checkpoint, BoundType.Exclusive);
+
+    // Applies the events in batches and returns the ID of the last one it applied, or null if
+    // there was none. Every event is verified before it is applied.
+    //
+    // A batch is rolled back when the stream breaks off, an event fails its verification, the
+    // projection fails to apply an event, or the drive is canceled, so that no part of a batch is
+    // committed. A failure of applying an event names the event, and a failure of the rollback
+    // comes alongside the failure that caused it, never instead of it (see
+    // ProjectionFailedException). Anything else, such as a failure of beginning or committing,
+    // comes unchanged.
+    public static async Task<string?> DriveAsync(
+        IProjectionWriter writer,
+        IAsyncEnumerable<Event> events,
+        Action<Event> verify,
+        int batchSize,
+        string doing,
+        CancellationToken cancellationToken)
+    {
+        string? lastEventId = null;
+
+        // The ID of the last event of the open batch, which is null as long as no batch is open.
+        string? uncommitted = null;
+        var inBatch = 0;
+
+        var stream = events.GetAsyncEnumerator(cancellationToken);
+        await using (stream.ConfigureAwait(false))
+        {
+            while (true)
+            {
+                Event @event;
+                try
+                {
+                    // A canceled drive fails before it asks for the next event, so that one that
+                    // is canceled after its last event does not end as if it were complete.
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        throw DatabaseFailures.Canceled(doing, cancellationToken);
+                    }
+
+                    if (!await Store.MoveNextAsync(stream, doing, cancellationToken).ConfigureAwait(false))
+                    {
+                        break;
+                    }
+
+                    @event = stream.Current;
+                    verify(@event);
+                }
+                catch (Exception failure) when (uncommitted is not null)
+                {
+                    if (await TryRollbackAsync(writer).ConfigureAwait(false) is { } rollbackFailure)
+                    {
+                        throw ProjectionFailedException.WithRollbackFailure(failure, rollbackFailure);
+                    }
+
+                    throw;
+                }
+
+                if (uncommitted is null)
+                {
+                    await writer.BeginAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                await ApplyAsync(writer, @event, doing, cancellationToken).ConfigureAwait(false);
+
+                lastEventId = @event.Id;
+                uncommitted = @event.Id;
+                inBatch++;
+
+                if (inBatch < batchSize)
+                {
+                    continue;
+                }
+
+                await writer.CommitAsync(uncommitted, cancellationToken).ConfigureAwait(false);
+                uncommitted = null;
+                inBatch = 0;
+            }
+        }
+
+        if (uncommitted is not null)
+        {
+            await writer.CommitAsync(uncommitted, cancellationToken).ConfigureAwait(false);
+        }
+
+        // The stream may have ended just as the drive was canceled, which is reported as well,
+        // although the last batch is committed, so that the caller never takes a canceled drive
+        // for a complete one.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            throw DatabaseFailures.Canceled(doing, cancellationToken);
+        }
+
+        return lastEventId;
+    }
+
+    // Applies an event, and rolls the batch back if that fails. A projection that is stopped while
+    // it applies an event may throw because of it, which is a cancellation rather than a failure
+    // of the projection, so it is reported as such. Any other failure names the event.
+    private static async Task ApplyAsync(IProjectionWriter writer, Event @event, string doing, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await writer.ApplyAsync(@event, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            var rollbackFailure = await TryRollbackAsync(writer).ConfigureAwait(false);
+
+            if (failure is OperationCanceledException && cancellationToken.IsCancellationRequested && rollbackFailure is null)
+            {
+                throw DatabaseFailures.Canceled(doing, cancellationToken, failure);
+            }
+
+            throw ProjectionFailedException.AtEvent(@event.Id, failure, rollbackFailure);
+        }
+    }
+
+    // Rolls back, and returns the failure of the rollback rather than throwing it, so that it is
+    // reported alongside the failure that caused the rollback.
+    private static async Task<Exception?> TryRollbackAsync(IProjectionWriter writer)
+    {
+        try
+        {
+            await writer.RollbackAsync().ConfigureAwait(false);
+
+            return null;
+        }
+        catch (Exception rollbackFailure)
+        {
+            return rollbackFailure;
+        }
+    }
+}

@@ -2,13 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using ArchitectureKit.Testing;
+using EventSourcingDb.Types;
 using Xunit;
 
 namespace ArchitectureKit.Tests;
 
-public class InMemoryViewTests
+public class InMemoryViewTests(DatabaseFixture database)
 {
     // The null-forgiving operator passes what a caller without nullable reference types can pass.
     [Fact]
@@ -645,6 +648,364 @@ public class InMemoryViewTests
         Assert.Empty(await IdsInAsync(view));
     }
 
+    // The item of these tests holds a list and a dictionary, which a copy with `with` shares with
+    // the original, so a change that writes into them reaches every reader of the item, unless the
+    // view hands the change a clone.
+    public static TheoryData<string> ChangesOfAnExistingShelf() => [.. ShelfChanges.Keys];
+
+    [Theory]
+    [MemberData(nameof(ChangesOfAnExistingShelf))]
+    public async Task HandsACloneToEveryChangeOfAnExistingItem(string change)
+    {
+        var view = ShelfView().CloneWith(shelf => shelf.Copied());
+        var byId = view.Index(shelf => shelf.Id);
+        Assert.Equal(Outcome.Added, view.Insert(Event("1"), Shelf.New("a")));
+
+        var got = await GetShelfAsync(view, "a");
+        var shelves = view.AllAsync(TestContext.Current.CancellationToken);
+
+        ShelfChanges[change](view, byId);
+
+        // What the readers got before the change stays as it was.
+        Assert.Equal(["42"], got.BookIds);
+        Assert.Equal("fiction", got.Labels["genre"]);
+        await foreach (var shelf in shelves)
+        {
+            Assert.Equal(["42"], shelf.BookIds);
+            Assert.Equal("fiction", shelf.Labels["genre"]);
+        }
+
+        var changed = await GetShelfAsync(view, "a");
+        Assert.Equal(["23"], changed.BookIds);
+        Assert.Equal("poetry", changed.Labels["genre"]);
+    }
+
+    // A new item has no readers yet, and a change that is skipped changes nothing.
+    [Fact]
+    public void ClonesNeitherANewItemNorAChangeThatIsSkipped()
+    {
+        var clones = 0;
+        var view = ShelfView().CloneWith(shelf =>
+        {
+            clones++;
+
+            return shelf.Copied();
+        });
+
+        Assert.Equal(Outcome.Added, view.Insert(Event("1"), Shelf.New("a")));
+        Assert.Equal(Outcome.Added, view.Upsert(Event("2"), "b", shelf => shelf ?? Shelf.New("b")));
+        Assert.Equal(0, clones);
+
+        Assert.Equal(Outcome.Applied, view.Update(Event("3"), "a", Rearrange));
+        Assert.Equal(Outcome.Applied, view.Upsert(Event("4"), "b", shelf => shelf ?? Shelf.New("b")));
+        Assert.Equal(2, clones);
+
+        Assert.Equal(Outcome.AlreadyApplied, view.Update(Event("3"), "a", Rearrange));
+        Assert.Equal(Outcome.Missing, view.Update(Event("5"), "c", Rearrange));
+        Assert.Equal(2, clones);
+    }
+
+    // The clone leaves out the revision, which the view sets afterwards.
+    [Fact]
+    public async Task SetsTheRevisionOnTheCloneItKeeps()
+    {
+        var view = ShelfView()
+            .RevisionIn((shelf, revision) => shelf with { Revision = revision })
+            .CloneWith(shelf => new Shelf(shelf.Id, [.. shelf.BookIds], new(shelf.Labels)));
+        Assert.Equal(Outcome.Added, view.Insert(Event("1"), Shelf.New("a")));
+        var got = await GetShelfAsync(view, "a");
+
+        view.Update(Event("2"), "a", Rearrange);
+
+        Assert.Equal("1", got.Revision);
+        var changed = await GetShelfAsync(view, "a");
+        Assert.Equal("2", changed.Revision);
+        Assert.Equal(["23"], changed.BookIds);
+    }
+
+    // The index keeps the value an item had, rather than taking it from the item again, so it
+    // follows a change that writes into the item, also without a clone.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task KeepsAnIndexOnDataThatAChangeWritesInto(bool isCloning)
+    {
+        var view = isCloning ? ShelfView().CloneWith(shelf => shelf.Copied()) : ShelfView();
+        var byGenre = view.Index(shelf => shelf.Labels["genre"]);
+        Assert.Equal(Outcome.Added, view.Insert(Event("1"), Shelf.New("a")));
+
+        view.Update(Event("2"), "a", Rearrange);
+
+        Assert.Empty(await byGenre.LookupAsync("fiction", TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Single(await byGenre.LookupAsync("poetry", TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task LetsReadersReadWhileAChangeWritesIntoAnItem()
+    {
+        const int Rounds = 1000;
+        var view = ShelfView().CloneWith(shelf => shelf.Copied());
+        Assert.Equal(Outcome.Added, view.Insert(Event("1"), Shelf.New("a")));
+        var hasRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var done = new CancellationTokenSource();
+
+        // The reader goes on until the writer is done, and reads the list and the dictionary of
+        // every item it gets, outside of the lock of the view.
+        var reader = Task.Run(
+            async () =>
+            {
+                while (!done.IsCancellationRequested)
+                {
+                    var shelf = await GetShelfAsync(view, "a");
+                    _ = shelf.BookIds[0] + shelf.Labels["genre"];
+
+                    await foreach (var item in view.AllAsync(TestContext.Current.CancellationToken))
+                    {
+                        foreach (var (name, label) in item.Labels)
+                        {
+                            _ = name + label;
+                        }
+                    }
+
+                    hasRead.TrySetResult();
+                }
+            },
+            TestContext.Current.CancellationToken);
+
+        // The writer starts once the reader has read, so that the two overlap.
+        await hasRead.Task;
+
+        for (var round = 0; round < Rounds; round++)
+        {
+            view.Update(Event($"{round + 2}"), "a", shelf =>
+            {
+                shelf.BookIds[0] = $"{round}";
+                shelf.Labels["genre"] = $"{round}";
+
+                return shelf;
+            });
+        }
+
+        await done.CancelAsync();
+        await reader;
+
+        Assert.Equal([$"{Rounds - 1}"], (await GetShelfAsync(view, "a")).BookIds);
+    }
+
+    [Fact]
+    public async Task LeavesAReaderAloneWithoutACloneIfAChangeReplacesWhatItHolds()
+    {
+        var view = ShelfView();
+        Assert.Equal(Outcome.Added, view.Insert(Event("1"), Shelf.New("a")));
+        var got = await GetShelfAsync(view, "a");
+
+        view.Update(Event("2"), "a", shelf => shelf with { BookIds = [.. shelf.BookIds, "23"], Labels = new(shelf.Labels) { ["genre"] = "poetry" } });
+
+        Assert.Equal(["42"], got.BookIds);
+        Assert.Equal("fiction", got.Labels["genre"]);
+        var changed = await GetShelfAsync(view, "a");
+        Assert.Equal(["42", "23"], changed.BookIds);
+        Assert.Equal("poetry", changed.Labels["genre"]);
+    }
+
+    // The null-forgiving operator passes what a caller without nullable reference types can pass.
+    [Fact]
+    public void RefusesNullForTheClone()
+    {
+        var exception = Assert.Throws<ArgumentNullException>(() => ShelfView().CloneWith(null!));
+
+        Assert.Equal("clone", exception.ParamName);
+    }
+
+    [Fact]
+    public void RefusesTheCloneTwice()
+    {
+        var view = ShelfView().CloneWith(shelf => shelf.Copied());
+
+        var exception = Assert.Throws<InvalidOperationException>(() => view.CloneWith(shelf => shelf.Copied()));
+
+        Assert.Equal("The view clones its items with a function already.", exception.Message);
+    }
+
+    // The null-forgiving operator passes what a caller without nullable reference types can pass.
+    [Fact]
+    public async Task RefusesACloneThatReturnsNull()
+    {
+        var view = ShelfView().CloneWith(_ => null!);
+        Assert.Equal(Outcome.Added, view.Insert(Event("1"), Shelf.New("a")));
+
+        var exception = Assert.Throws<PermanentException>(() => view.Update(Event("2"), "a", Rearrange));
+
+        Assert.Equal("The function that clones an item returned null.", exception.Message);
+        Assert.Equal(["42"], (await GetShelfAsync(view, "a")).BookIds);
+    }
+
+    // The decider ignores resets, as a state does with events that matter for no decision.
+    [Fact]
+    public async Task FitsAPreconditionOnTheSubjectIfTheItemFollowsEveryEventOfIt()
+    {
+        var (counter, written) = await ProjectIncrementAndResetAsync(isFollowingResets: true);
+
+        Assert.Equal(2, counter.Total);
+        Assert.Equal(written[1].Id, counter.Revision);
+
+        await Store().ExecuteAsync(CounterDecider(), Increment.OnEventId(counter.Subject, counter.Revision), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task FallsBehindTheSubjectIfTheProjectionSkipsAnEventOfIt()
+    {
+        var (counter, written) = await ProjectIncrementAndResetAsync(isFollowingResets: false);
+
+        Assert.Equal(written[0].Id, counter.Revision);
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            Store().ExecuteAsync(CounterDecider(), Increment.OnEventId(counter.Subject, counter.Revision), TestContext.Current.CancellationToken));
+    }
+
+    public static TheoryData<string> ChangesOfABook() => [.. BookChanges.Keys];
+
+    public static TheoryData<string> RemovalsOfABook() => [.. BookRemovals.Keys];
+
+    public static TheoryData<string> AcquisitionsOfABook() => [.. BookAcquisitions.Keys];
+
+    [Theory]
+    [MemberData(nameof(ChangesOfABook))]
+    public async Task AppliesALaterPartThatChangesTheItemAnEarlierPartInserted(string change)
+    {
+        var catalog = new Catalog("Insert", change, "Delete");
+
+        await catalog.ProjectAsync(AcquiredAndShelved());
+
+        Assert.Equal(new Book("42", "A3", "Dune", "0"), await GetAsync(catalog.View, "42"));
+        Assert.Equal(1, catalog.Changes);
+        Assert.Equal([Outcome.Added], catalog.Acquired);
+    }
+
+    [Theory]
+    [MemberData(nameof(ChangesOfABook))]
+    public async Task ChangesNothingWhenTheStoredEventIsAppliedAgain(string change)
+    {
+        var catalog = new Catalog("Insert", change, "Delete");
+
+        await catalog.ProjectAsync(AcquiredAndShelved(), AcquiredAndShelved());
+
+        Assert.Equal(new Book("42", "A3", "Dune", "0"), await GetAsync(catalog.View, "42"));
+        Assert.Equal(1, catalog.Changes);
+        Assert.Equal([Outcome.Added, Outcome.AlreadyApplied], catalog.Acquired);
+    }
+
+    // A later event is newer than every part of an earlier one.
+    [Theory]
+    [MemberData(nameof(ChangesOfABook))]
+    public async Task AppliesALaterStoredEventAfterASplitOne(string change)
+    {
+        var catalog = new Catalog("Insert", change, "Delete");
+
+        await catalog.ProjectAsync(AcquiredAndShelved(), StoredBook("1", new BookShelved("B7")));
+
+        Assert.Equal(new Book("42", "B7", "Dune", "1"), await GetAsync(catalog.View, "42"));
+        Assert.Equal(2, catalog.Changes);
+    }
+
+    [Fact]
+    public async Task SkipsAChangeOfTheSameEventWithoutAPartWhichCountsAsPartZero()
+    {
+        var catalog = new Catalog("Insert", "Update", "Delete");
+        await catalog.ProjectAsync(AcquiredAndShelved());
+
+        Assert.Equal(Outcome.AlreadyApplied, catalog.View.Update(Event("0"), "42", book => book with { Shelf = "C1" }));
+        Assert.Equal(Outcome.Applied, catalog.View.Update(Event("1"), "42", book => book with { Shelf = "C1" }));
+    }
+
+    [Theory]
+    [MemberData(nameof(RemovalsOfABook))]
+    public async Task RemovesAnItemInALaterPart(string removal)
+    {
+        var catalog = new Catalog("Insert", "Update", removal);
+        var shelvedAndDiscarded = StoredBook("1", BookShelvedAndDiscarded, new JsonObject { ["shelf"] = "B7" });
+
+        await catalog.ProjectAsync(AcquiredAndShelved(), shelvedAndDiscarded);
+
+        Assert.Empty(await IdsInAsync(catalog.View));
+        Assert.Equal(1, catalog.Removed);
+        Assert.Equal(2, catalog.Changes);
+
+        await catalog.ProjectAsync(shelvedAndDiscarded);
+
+        Assert.Empty(await IdsInAsync(catalog.View));
+        Assert.Equal(1, catalog.Removed);
+        Assert.Equal(2, catalog.Changes);
+    }
+
+    // The first part removes the old item, and the second one adds the new one.
+    [Theory]
+    [MemberData(nameof(AcquisitionsOfABook))]
+    public async Task AddsAnItemInALaterPartAndKeepsItWhenTheStoredEventIsAppliedAgain(string acquisition)
+    {
+        var catalog = new Catalog(acquisition, "Update", "Delete");
+        var replaced = StoredBook("1", BookReplaced, new JsonObject { ["title"] = "Dune, second copy" });
+        var expected = new Book("42", Title: "Dune, second copy", Revision: "1");
+
+        await catalog.ProjectAsync(StoredBook("0", new BookAcquired("Dune")), replaced);
+
+        Assert.Equal(expected, await GetAsync(catalog.View, "42"));
+        Assert.Equal(1, catalog.Removed);
+        Assert.Equal([Outcome.Added, Outcome.Added], catalog.Acquired);
+        var changes = catalog.Changes;
+
+        await catalog.ProjectAsync(replaced);
+
+        Assert.Equal(expected, await GetAsync(catalog.View, "42"));
+        Assert.Equal(1, catalog.Removed);
+        Assert.Equal(changes, catalog.Changes);
+        Assert.Equal([Outcome.Added, Outcome.Added, Outcome.AlreadyApplied], catalog.Acquired);
+    }
+
+    // A second item with the same key is a mistake, also within one stored event, so the second
+    // part fails without an outcome.
+    [Fact]
+    public async Task RefusesALaterPartThatInsertsAnItemWhoseKeyAnEarlierPartTook()
+    {
+        var catalog = new Catalog("Insert", "Update", "Delete");
+
+        var exception = await Assert.ThrowsAsync<PermanentException>(() =>
+            catalog.ProjectAsync(StoredBook("0", BookAcquiredTwice, new JsonObject { ["title"] = "Dune" })));
+
+        Assert.Equal("The event 0 inserts an item with the key 42, which is already taken.", exception.Message);
+        Assert.Equal([Outcome.Added, null], catalog.Acquired);
+    }
+
+    [Fact]
+    public async Task UpsertsInALaterPartTheItemAnEarlierPartAddedAndSkipsBothWhenTheStoredEventIsAppliedAgain()
+    {
+        var catalog = new Catalog("Upsert", "Update", "Delete");
+        var acquiredTwice = StoredBook("0", BookAcquiredTwice, new JsonObject { ["title"] = "Dune" });
+
+        await catalog.ProjectAsync(acquiredTwice, acquiredTwice);
+
+        Assert.Equal([Outcome.Added, Outcome.Applied, Outcome.AlreadyApplied, Outcome.AlreadyApplied], catalog.Acquired);
+        Assert.Equal(2, catalog.Changes);
+        Assert.Equal(new Book("42", Title: "Dune", Revision: "0"), await GetAsync(catalog.View, "42"));
+    }
+
+    // An event applied again is skipped, as before.
+    [Fact]
+    public async Task TreatsEveryEventAsPartZeroWithoutUpcasters()
+    {
+        var catalog = new Catalog("Insert", "Update", "Delete", isUpcasting: false);
+
+        await catalog.ProjectAsync(
+            StoredBook("0", new BookAcquired("Dune")),
+            StoredBook("1", new BookShelved("A3")),
+            StoredBook("1", new BookShelved("B7")),
+            StoredBook("0", new BookAcquired("Dune, again")));
+
+        Assert.Equal(new Book("42", "A3", "Dune", "1"), await GetAsync(catalog.View, "42"));
+        Assert.Equal(1, catalog.Changes);
+        Assert.Equal([Outcome.Added, Outcome.AlreadyApplied], catalog.Acquired);
+    }
+
     private static readonly Dictionary<string, Action<InMemoryView<string, Book>, InMemoryIndex<string, Book, string>>> CallsOf = new()
     {
         ["GetAsync"] = (view, index) => _ = view.GetAsync("42"),
@@ -656,6 +1017,7 @@ public class InMemoryViewTests
         ["UpdateWhere"] = (view, index) => view.UpdateWhere(Event("3"), _ => true, book => book),
         ["DeleteWhere"] = (view, index) => view.DeleteWhere(Event("3"), _ => true),
         ["RevisionIn"] = (view, index) => view.RevisionIn((book, _) => book),
+        ["CloneWith"] = (view, index) => view.CloneWith(book => book),
         ["Index"] = (view, index) => view.Index(book => book.Title),
         ["Index.LookupAsync"] = (view, index) => _ = index.LookupAsync("left"),
         ["Index.Update"] = (view, index) => index.Update(Event("3"), "left", book => book),
@@ -755,9 +1117,216 @@ public class InMemoryViewTests
         }
     }
 
+    private const string Source = "https://architecturekit.test";
+
+    // An older version of the application wrote a single event for what are two events now, which
+    // the upcasters split. The last one is a mistake, since a book is acquired only once.
+    private const string BookAcquiredAndShelved = "io.architecturekit.test.in-memory-view.book-acquired-and-shelved";
+
+    private const string BookShelvedAndDiscarded = "io.architecturekit.test.in-memory-view.book-shelved-and-discarded";
+
+    private const string BookReplaced = "io.architecturekit.test.in-memory-view.book-replaced";
+
+    private const string BookAcquiredTwice = "io.architecturekit.test.in-memory-view.book-acquired-twice";
+
+    private static readonly Dictionary<string, Action<InMemoryView<string, Shelf>, InMemoryIndex<string, Shelf, string>>> ShelfChanges = new()
+    {
+        ["Update"] = (view, byId) => view.Update(Event("2"), "a", Rearrange),
+        ["Upsert"] = (view, byId) => view.Upsert(Event("2"), "a", shelf => Rearrange(shelf ?? Shelf.New("a"))),
+        ["UpdateWhere"] = (view, byId) => view.UpdateWhere(Event("2"), _ => true, Rearrange),
+        ["Index.Update"] = (view, byId) => byId.Update(Event("2"), "a", Rearrange),
+    };
+
+    // The ways to add, change, and remove a book, through the view or its index.
+    private static readonly Dictionary<string, Func<Catalog, string, Envelope<BookAcquired>, Outcome>> BookAcquisitions = new()
+    {
+        ["Insert"] = (catalog, id, envelope) => catalog.View.Insert(envelope, new Book(id, Title: envelope.Data.Title)),
+        ["Upsert"] = (catalog, id, envelope) => catalog.View.Upsert(envelope, id, book =>
+        {
+            catalog.Changes++;
+
+            return (book ?? new Book(id)) with { Id = id, Title = envelope.Data.Title };
+        }),
+    };
+
+    private static readonly Dictionary<string, Action<Catalog, string, Envelope<BookShelved>, Func<Book, Book>>> BookChanges = new()
+    {
+        ["Update"] = (catalog, id, envelope, change) => catalog.View.Update(envelope, id, change),
+        ["Upsert"] = (catalog, id, envelope, change) => catalog.View.Upsert(envelope, id, book => change((book ?? new Book(id)) with { Id = id })),
+        ["UpdateWhere"] = (catalog, id, envelope, change) => catalog.View.UpdateWhere(envelope, book => book.Id == id, change),
+        ["Index.Update"] = (catalog, id, envelope, change) => catalog.ById.Update(envelope, id, change),
+    };
+
+    private static readonly Dictionary<string, Func<Catalog, string, Envelope<BookDiscarded>, int>> BookRemovals = new()
+    {
+        ["Delete"] = (catalog, id, envelope) => catalog.View.Delete(envelope, id) == Outcome.Applied ? 1 : 0,
+        ["DeleteWhere"] = (catalog, id, envelope) => catalog.View.DeleteWhere(envelope, book => book.Id == id),
+        ["Index.Delete"] = (catalog, id, envelope) => catalog.ById.Delete(envelope, id),
+    };
+
+    private static InMemoryView<string, Shelf> ShelfView() => new(shelf => shelf.Id);
+
+    private static async Task<Shelf> GetShelfAsync(InMemoryView<string, Shelf> view, string id) =>
+        await view.GetAsync(id, TestContext.Current.CancellationToken) ?? throw new InvalidOperationException($"The shelf {id} is missing.");
+
+    // Writes into the list and the dictionary of a shelf, rather than replacing them, which leaves
+    // the readers of the shelf alone only if the view hands over a clone.
+    private static Shelf Rearrange(Shelf shelf)
+    {
+        shelf.BookIds[0] = "23";
+        shelf.Labels["genre"] = "poetry";
+
+        return shelf;
+    }
+
+    private static Decider<Increment, int> CounterDecider() =>
+        Decider.For(
+            new State<int>(0).Evolve<Incremented>((total, incremented) => total + incremented.By).Ignore<Reset>(),
+            (Increment command, int _) => [new Incremented(command.By)]);
+
+    private static Upcasters BookUpcasters() =>
+        new Upcasters()
+            .Upcast(BookAcquiredAndShelved, SplitInto(BookAcquired.EventType, BookShelved.EventType))
+            .Upcast(BookShelvedAndDiscarded, SplitInto(BookShelved.EventType, BookDiscarded.EventType))
+            .Upcast(BookReplaced, SplitInto(BookDiscarded.EventType, BookAcquired.EventType))
+            .Upcast(BookAcquiredTwice, SplitInto(BookAcquired.EventType, BookAcquired.EventType));
+
+    // Splits a stored event into one event per given type. Each is a copy of the stored event, with
+    // its ID and its data, of which every type reads the fields it knows.
+    private static Func<UpcastEvent, IReadOnlyList<UpcastEvent>> SplitInto(params string[] eventTypes) =>
+        @event => [.. eventTypes.Select(eventType => @event with { Type = eventType })];
+
+    private static Event AcquiredAndShelved() => StoredBook("0", BookAcquiredAndShelved, new JsonObject { ["title"] = "Dune", ["shelf"] = "A3" });
+
+    private static Event StoredBook(string eventId, IEvent @event) => Stored.Event("/books/42", eventId, @event);
+
+    private static Event StoredBook(string eventId, string type, JsonNode data) => Stored.Event("/books/42", eventId, type, data);
+
+    private static EventCandidate Candidate(string subject, IEvent @event) =>
+        new(Source, subject, EventTypes.Of(@event), JsonSerializer.SerializeToElement(@event, @event.GetType(), JsonFormat.Options));
+
+    private Store Store() => new(database.Client, Source);
+
+    // Writes an increment and a reset, which the state ignores, and projects them into a view of
+    // counters, which keeps the revision of every counter for a precondition on its subject. With
+    // isFollowingResets, the projection handles resets, which change nothing about the counter,
+    // with a change that does nothing, so that the revision follows the subject.
+    private async Task<(Counter Counter, IReadOnlyList<Event> Written)> ProjectIncrementAndResetAsync(bool isFollowingResets)
+    {
+        var subject = UniqueNames.Subject("counter");
+        var written = await database.Client.WriteEventsAsync(
+            [Candidate(subject, new Incremented(2)), Candidate(subject, new Reset())],
+            token: TestContext.Current.CancellationToken);
+
+        var view = new InMemoryView<string, Counter>(counter => counter.Subject).RevisionIn((counter, revision) => counter with { Revision = revision });
+        var projection = new TypedProjection().On<Incremented>(envelope =>
+            view.Upsert(envelope, envelope.Subject, counter => (counter ?? new Counter(envelope.Subject)) with { Total = (counter?.Total ?? 0) + envelope.Data.By }));
+        if (isFollowingResets)
+        {
+            projection.On<Reset>(envelope => view.Update(envelope, envelope.Subject, counter => counter));
+        }
+
+        await Store().CatchUpProjectionAsync(Subjects.Exact(subject), projection, TestContext.Current.CancellationToken);
+
+        var counter = await view.GetAsync(subject, TestContext.Current.CancellationToken) ?? throw new InvalidOperationException("The counter is missing.");
+
+        return (counter, written);
+    }
+
+    private sealed record Shelf(string Id, List<string> BookIds, Dictionary<string, string> Labels, string? Revision = null)
+    {
+        public static Shelf New(string id) => new(id, ["42"], new() { ["genre"] = "fiction" });
+
+        public Shelf Copied() => this with { BookIds = [.. BookIds], Labels = new(Labels) };
+    }
+
+    private sealed record Counter(string Subject, int Total = 0, string Revision = "");
+
+    // A view of books with an index by ID, so that the index can stand in for the view, and a
+    // projection that applies the events of books to it in the given ways. It counts how often a
+    // change of a book runs, and how many books are removed, and it keeps what every acquisition of
+    // a book reported, so that a test sees whether a part was applied again.
+    private sealed class Catalog
+    {
+        private readonly TypedProjection _projection;
+
+        public Catalog(string acquisition, string change, string removal, bool isUpcasting = true)
+        {
+            ById = View.Index(book => book.Id);
+
+            var projection = new TypedProjection()
+                .On<BookAcquired>(envelope =>
+                {
+                    Outcome? outcome = null;
+                    try
+                    {
+                        outcome = BookAcquisitions[acquisition](this, IdOf(envelope), envelope);
+                    }
+                    finally
+                    {
+                        Acquired.Add(outcome);
+                    }
+                })
+                .On<BookShelved>(envelope => BookChanges[change](this, IdOf(envelope), envelope, book =>
+                {
+                    Changes++;
+
+                    return book with { Shelf = envelope.Data.Shelf };
+                }))
+                .On<BookDiscarded>(envelope => Removed += BookRemovals[removal](this, IdOf(envelope), envelope));
+
+            _projection = isUpcasting ? projection.UpcastWith(BookUpcasters()) : projection;
+        }
+
+        public InMemoryView<string, Book> View { get; } = BookView();
+
+        public InMemoryIndex<string, Book, string> ById { get; }
+
+        public int Changes { get; set; }
+
+        public int Removed { get; private set; }
+
+        public List<Outcome?> Acquired { get; } = [];
+
+        public async Task ProjectAsync(params IEnumerable<Event> events)
+        {
+            foreach (var @event in events)
+            {
+                await _projection.ApplyAsync(@event, TestContext.Current.CancellationToken);
+            }
+        }
+
+        private static string IdOf<TEvent>(Envelope<TEvent> envelope) => envelope.Subject["/books/".Length..];
+    }
+
+    public sealed record Increment(string Subject, int By, IReadOnlyList<Precondition> Preconditions) : ICommand
+    {
+        public static Increment OnEventId(string subject, string eventId) => new(subject, 1, [Precondition.OnEventId(subject, eventId)]);
+    }
+
+    public sealed record Incremented(int By) : IEvent<Incremented>
+    {
+        public static string EventType => "io.architecturekit.test.in-memory-view.incremented";
+    }
+
+    public sealed record Reset : IEvent<Reset>
+    {
+        public static string EventType => "io.architecturekit.test.in-memory-view.reset";
+    }
+
+    public sealed record BookAcquired(string Title) : IEvent<BookAcquired>
+    {
+        public static string EventType => "io.architecturekit.test.in-memory-view.book-acquired";
+    }
+
+    public sealed record BookDiscarded : IEvent<BookDiscarded>
+    {
+        public static string EventType => "io.architecturekit.test.in-memory-view.book-discarded";
+    }
+
     public sealed record Book(string Id, string Shelf = "", string Title = "", string? Revision = null);
 
-    public sealed record BookShelved : IEvent<BookShelved>
+    public sealed record BookShelved(string Shelf = "") : IEvent<BookShelved>
     {
         public static string EventType => "io.architecturekit.test.in-memory-view.book-shelved";
     }

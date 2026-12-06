@@ -76,6 +76,8 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
 
     private Func<TItem, string, TItem>? _setRevision;
 
+    private Func<TItem, TItem>? _clone;
+
     /// <summary>
     /// Creates an empty view, which takes the key of an item from the given function.
     /// </summary>
@@ -124,6 +126,44 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
             }
 
             _setRevision = setRevision;
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// Makes the view hand every change of an existing item a clone of the item, rather than the
+    /// item itself, so that a change may write into the item, for example into a list or a
+    /// dictionary it holds, which a copy with <c>with</c> shares with the original.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The view hands out the items it keeps, and readers read them without its lock. A change that
+    /// writes into an item without a clone reaches every reader of the item, while they read it. A
+    /// change that replaces what it changes, such as <c>shelf =&gt; shelf with { BookIds = [..
+    /// shelf.BookIds, id] }</c>, needs no clone.
+    /// </para>
+    /// <para>
+    /// A new item has no readers yet, and a change that is skipped changes nothing, so neither is
+    /// cloned. Set it up before the view is used.
+    /// </para>
+    /// </remarks>
+    /// <param name="clone">The function that returns a clone of an item, which shares nothing with it that a change writes into.</param>
+    /// <returns>The view, to go on with.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="clone"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The view has a function to clone with already.</exception>
+    public InMemoryView<TKey, TItem> CloneWith(Func<TItem, TItem> clone)
+    {
+        ArgumentNullException.ThrowIfNull(clone);
+
+        using (EnterLock())
+        {
+            if (_clone is not null)
+            {
+                throw new InvalidOperationException("The view clones its items with a function already.");
+            }
+
+            _clone = clone;
         }
 
         return this;
@@ -476,7 +516,11 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>
             return Outcome.AlreadyApplied;
         }
 
-        var changed = change(entry.Item) ?? throw ChangeReturnedNull(applied);
+        var original = _clone is null
+            ? entry.Item
+            : _clone(entry.Item) ?? throw new PermanentException("The function that clones an item returned null.");
+
+        var changed = change(original) ?? throw ChangeReturnedNull(applied);
 
         var changedKey = _keyOf(changed);
         if (!EqualityComparer<TKey>.Default.Equals(changedKey, key))

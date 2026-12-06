@@ -110,8 +110,9 @@ public class StoreOptions
     /// (see <see cref="InitialReconnectDelay"/>). Defaults to one minute.
     /// </summary>
     /// <remarks>
-    /// The delay must not be below <see cref="InitialReconnectDelay"/>. If both are equal, a
-    /// projection waits as long on every attempt.
+    /// The delay must not be below <see cref="InitialReconnectDelay"/>, nor above 49.17:02:47.294,
+    /// the longest that .NET waits for. If both delays are equal, a projection waits as long on
+    /// every attempt.
     /// </remarks>
     public TimeSpan MaxReconnectDelay { get; set; } = TimeSpan.FromMinutes(1);
 

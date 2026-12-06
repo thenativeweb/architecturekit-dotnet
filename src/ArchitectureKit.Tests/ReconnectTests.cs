@@ -246,6 +246,24 @@ public class ReconnectTests
         Assert.Equal([1, 2, 3], reconnects.All.Select(reconnect => reconnect.Attempt));
     }
 
+    // The longest delay the store accepts is the longest that .NET waits for, and doubling it must
+    // not go beyond it, let alone overflow.
+    [Fact]
+    public async Task WaitsAsLongAsTheLongestDelayTheStoreAccepts()
+    {
+        using var cancellation = Cancellation();
+        var time = new SteppedTime();
+        var library = new Library(time) { CutOffAfter = _ => TimeSpan.Zero };
+        var reconnects = new Reconnects(cancellation, stopAfter: 2);
+        var longest = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+
+        var run = StoreFor(library.CreateClient(), time, reconnects, initial: longest, max: longest)
+            .StartProjection(Books, new Collecting(), cancellationToken: cancellation.Token);
+        await run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal([longest, longest], reconnects.All.Select(reconnect => reconnect.Delay));
+    }
+
     // The event is stored while the run waits for the third time, so that the next attempt applies
     // it, and the attempt after that starts over.
     [Fact]

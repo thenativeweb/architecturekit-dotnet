@@ -237,7 +237,7 @@ var store = new Store(client, "https://library.eventsourcingdb.io", new StoreOpt
 
 The observer receives a `Reconnect` with the name of the projection, or `null` if it has none, the subject it reads, the failure, how long it waits, and the attempt, which counts the attempts in a row, starting at one. The attempt starts over together with the delay, so it stays at one while a load balancer ends long-lived connections regularly. The observer is called on the task of the run, which waits for it, and an exception it throws ends the run. Besides, a store that has a logger logs every attempt as a warning, with the failure. The store gets the logger from the container, or as the last argument of its constructor.
 
-*Note that an initial delay of zero or less throws an `ArgumentException`, since the projections would then read again without any pause, and so does a maximum delay below the initial one.*
+*Note that an initial delay of zero or less throws an `ArgumentException`, since the projections would then read again without any pause, and so does a maximum delay below the initial one, or above 49.17:02:47.294, the longest that .NET waits for.*
 
 To find out where a run stands, read its `Status`, a `ProjectionStatus` with these properties:
 

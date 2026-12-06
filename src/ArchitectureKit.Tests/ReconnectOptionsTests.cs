@@ -52,6 +52,24 @@ public class ReconnectOptionsTests(DatabaseFixture database)
         Assert.StartsWith("The option InitialReconnectDelay needs a delay that is positive, not 00:00:00.", exception.Message, StringComparison.Ordinal);
     }
 
+    // .NET waits for at most 4294967294 milliseconds, so a longer delay would end a run once its
+    // delay has grown to it, rather than when the store is created.
+    [Fact]
+    public void RefusesAMaximumDelayAboveTheLongestThatDotNetCanWaitFor()
+    {
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new Store(database.Client, Source, new StoreOptions { MaxReconnectDelay = TimeSpan.FromDays(60) }));
+
+        Assert.Equal("options", exception.ParamName);
+        Assert.StartsWith("The option MaxReconnectDelay needs a delay of at most 49.17:02:47.2940000, not 60.00:00:00.", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AcceptsTheLongestMaximumDelayThatDotNetCanWaitFor()
+    {
+        _ = new Store(database.Client, Source, new StoreOptions { MaxReconnectDelay = TimeSpan.FromMilliseconds(uint.MaxValue - 1) });
+    }
+
     // Equal delays make a projection wait as long on every attempt.
     [Fact]
     public void AcceptsDelaysThatAreEqual()

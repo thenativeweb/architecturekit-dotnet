@@ -118,6 +118,7 @@ public class DependencyInjectionTests(DatabaseFixture database)
         { "SignatureVerificationKey", Convert.ToBase64String(new byte[32]), "The option SignatureVerificationKey needs an Ed25519 public key in the PKIX format." },
         { "InitialReconnectDelay", "00:00:00", "The option InitialReconnectDelay needs a delay that is positive, not 00:00:00." },
         { "MaxReconnectDelay", "00:00:00.5", "The option MaxReconnectDelay needs a delay that is not below the one of the option InitialReconnectDelay, 00:00:01, not 00:00:00.5000000." },
+        { "MaxReconnectDelay", "60.00:00:00", "The option MaxReconnectDelay needs a delay of at most 49.17:02:47.2940000, not 60.00:00:00." },
     };
 
     [Theory]

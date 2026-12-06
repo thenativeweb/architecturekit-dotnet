@@ -403,6 +403,81 @@ While the application stops, it stops the projections, and waits until their run
 
 A run tries again by itself whatever may pass (see [Running Projections](#running-projections)). If it fails for good nonetheless, for example because the API token is rejected, or because the projection fails to apply an event, the application logs that as critical, with the failure, and stops, as it does when a `BackgroundService` fails. That way, the read model does not answer from where the run stopped from now on, and whatever runs the application, such as Kubernetes or systemd, can start it anew. A run that ends because the application stops stops nothing.
 
+## Views
+
+A view holds a read model that queries read from. Every view hands out its items with `AllAsync` of `IView<TItem>`, and a view that finds an item by its key implements `IKeyedView<TKey, TItem>`, which adds `GetAsync`. A query takes these interfaces rather than a concrete view, so that a view in a database can stand in for one in memory later on, and filters, orders, and projects the items with the operators of LINQ:
+
+```csharp
+public static async Task<List<string>> BorrowedTitlesAsync(IView<CatalogEntry> catalog, CancellationToken cancellationToken) =>
+    await catalog.AllAsync(cancellationToken)
+        .Where(entry => entry.BorrowedBy is not null)
+        .Select(entry => entry.Title)
+        .ToListAsync(cancellationToken);
+```
+
+The kit ships one view, `InMemoryView`, which holds its items in memory, each under a key that it takes from the item with the given function. Since it keeps no checkpoint, its projection is rebuilt on every start. The projection changes it with the envelope of the event it applies:
+
+```csharp
+public sealed record CatalogEntry(string Subject, string Title, string? BorrowedBy = null);
+
+var catalog = new InMemoryView<string, CatalogEntry>(entry => entry.Subject);
+
+var catalogProjection = new TypedProjection()
+    .On<BookAcquired>(envelope => catalog.Insert(envelope, new CatalogEntry(envelope.Subject, envelope.Data.Title)))
+    .On<BookBorrowed>(envelope => catalog.Update(envelope, envelope.Subject, entry => entry with { BorrowedBy = envelope.Data.ReaderId }));
+```
+
+`Insert` adds an item, `Update` and `Delete` change and remove the item with the given key, and `Upsert` adds an item or changes the existing one, with a function that gets the existing item, or `null`. `UpdateWhere` and `DeleteWhere` change and remove every item that a function matches, and return how many. A change is a function that returns the changed item, such as one that copies a record with `with`, and the view keeps what it returns.
+
+Every item carries a revision of its own, the ID of the last event that changed it. **An event that is not newer than the item it is about is skipped**, so that applying the same event twice changes nothing. That is what the `Outcome` of a change tells: `Added` or `Applied` if it changed the view, `AlreadyApplied` if the item has seen the event already, or a newer one, and `Missing` if there is no item with the key. Neither of the last two is a failure. An event that an upcaster split into several parts carries the ID of the stored event, so for the same ID, a later part counts as newer than an earlier one. A second item with a key that is taken, a change that returns an item with another key, and an envelope whose ID is not a revision throw a `PermanentException`, and leave the view as it was.
+
+*Note that the view runs the functions it is given, such as a change, while it holds its lock. So these functions must not call the view or one of its indexes, which throws an `InvalidOperationException`. To use another item in a change, read it before.*
+
+The view hands out the items it keeps, so a change that writes into an item, for example into a list it holds, reaches every reader of the item, while they read it. A change that replaces what it changes, as `with` does, needs nothing else. For items that a change writes into, hand the view a function that clones an item with `CloneWith`, which it calls before every change of an existing item. `AllAsync` takes the items when it is called, so a query can take its time without holding up the projection. The view holds its items in memory, so it ignores the token.
+
+To find items by a value that several of them may share, such as the reader who borrowed them, add an index with `Index`. It is kept up to date with every change, also when the value of an item changes, and the value of an item may be `null`:
+
+```csharp
+var byReader = catalog.Index(entry => entry.BorrowedBy);
+
+var borrowedByJane = await byReader.LookupAsync("jane").ToListAsync();
+```
+
+The index also changes and removes every item with a value, with `Update` and `Delete`. Add indexes, and set up `CloneWith`, before the view is used.
+
+### Revisions of Items
+
+To hand the revision of an item to a caller, for example for a precondition of a command that changes it, let the view keep it in the item with `RevisionIn`. The view then sets it on every change:
+
+```csharp
+public sealed record CatalogEntry(string Subject, string Title, string? BorrowedBy = null, string? Revision = null);
+
+var catalog = new InMemoryView<string, CatalogEntry>(entry => entry.Subject)
+    .RevisionIn((entry, revision) => entry with { Revision = revision });
+```
+
+The revision of an item fits `Precondition.OnEventId` only if the item stands for exactly one subject, and the projection applies every event type of that subject to the item. Otherwise, the two drift apart as soon as an event lands in the subject that the view does not apply to the item, and every command with the revision of the item fails with a conflict, until an event changes the item again. For an event type that does not change the item, call `Update` with a change that returns the item as it is, which only moves the revision on. For an item that gathers several subjects, use `Precondition.OnStateRead` instead.
+
+### Reading Your Own Writes
+
+A command writes its events at once, but the projection applies them a moment later. To let a step that builds on what was just written wait for the view, such as one that reads what a command has changed, track the projection with `Projection.Tracking`, which records every event in the given views once the projection has applied it. Then wait with `WaitForWrittenAsync` for the events that the command wrote:
+
+```csharp
+var catalogRun = store.StartProjection(Subjects.Tree("/books"), Projection.Tracking(catalogProjection, catalog));
+
+// ...
+
+var writtenEvents = await store.ExecuteAsync(borrowBook, new BorrowBook("42", "jane"));
+
+await catalog.WaitForWrittenAsync(writtenEvents, TimeSpan.FromSeconds(5));
+```
+
+The views record an event even when the projection ignores it, since a reader may be waiting for exactly that event. A resumable projection stays resumable. A projection that is transactional as well cannot be tracked, since the revision would be recorded outside of its transactions, so such a projection, like a view in a database, records the revision within its transactions itself.
+
+If the view does not catch up in time, the token is canceled first, or the view cannot be asked, `WaitForWrittenAsync` throws a `NotCaughtUpException`. The events were written in any case, and trying the command again would write them twice. So the exception belongs to no category, and is usually answered as the success that the write is, with the revision of the events, `Revision.Of(writtenEvents)`, for which the caller can wait itself. If the view could not be asked, its exception is the inner exception, which keeps its category, so check for `NotCaughtUpException` first.
+
+A caller that holds a revision waits for it with `WaitForAsync` of `IRevisioned`, and reads how far the view has come with `GetRevisionAsync`. `InMemoryView` implements both.
+
 ## Testing
 
 To test deciders and projections without a database, and to start a database for the tests that need one, install the testing package:
@@ -477,6 +552,19 @@ public async Task ProjectsTheCatalog()
 ```
 
 The events are handed over as they are, so that the upcasters of a typed projection run as they do in production, but they are not verified, and no checkpoint is saved. For a transactional projection, `ProjectTransactionalAsync` applies the events within one transaction, as catching up does for a batch, and commits it with the ID of the last event. If the projection fails to apply an event, the test fails with an `ExpectationFailedException` that names the event by its ID.
+
+### Testing Views
+
+To check the view that a projection was driven into, read its items with `ReadItemsAsync`, or expect exactly the given items, in this order, with `ExpectItemsAsync`. With the catalog of [Views](#views):
+
+```csharp
+await catalogProjection.ProjectAsync(
+    Stored.Events("/books/42", new BookAcquired("2001 – A Space Odyssey", "Arthur C. Clarke", "978-0756906788"), new BookBorrowed("jane")));
+
+await catalog.ExpectItemsAsync(new CatalogEntry("/books/42", "2001 – A Space Odyssey", "jane"));
+```
+
+`ExpectItemsAsync` compares the items by what they hold, since a record compares a list or a dictionary it holds by reference. If the view holds other items, or the same in another order, or fails while it is read, the test fails with an `ExpectationFailedException`.
 
 ### Testing with a Database
 

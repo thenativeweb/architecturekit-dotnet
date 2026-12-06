@@ -295,6 +295,33 @@ public class ProjectionHostingTests(DatabaseFixture database)
         await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    // A projection that cannot be created fails the start of the application, which then does not
+    // stop the projections that were started before it, but disposes of its services.
+    [Fact]
+    public async Task StopsTheProjectionsThatWereStartedOnceTheApplicationIsDisposedOf()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var failure = new InvalidOperationException("The catalog is missing.");
+        var tokenOfApplying = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var builder = Builder();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => Projection.From(async (_, cancellationToken) =>
+        {
+            tokenOfApplying.TrySetResult(cancellationToken);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }));
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => throw failure);
+        var host = builder.Build();
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => host.StartAsync(TestContext.Current.CancellationToken)));
+        var token = await tokenOfApplying.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        Assert.False(token.IsCancellationRequested);
+
+        host.Dispose();
+
+        Assert.True(token.IsCancellationRequested);
+    }
+
     // A run tries again by itself whatever may pass, so a run that ends with a failure has failed
     // for good, and its read model would answer from where it stopped from now on.
     [Fact]

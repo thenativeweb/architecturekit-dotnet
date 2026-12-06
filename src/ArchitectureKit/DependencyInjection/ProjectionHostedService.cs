@@ -54,7 +54,14 @@ internal sealed class ProjectionHostedService(
         await Task.WhenAll(_watching).WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
-    public void Dispose() => _stopping.Dispose();
+    // The host does not stop a service whose start failed, so the runs that were started before
+    // a projection that could not be created would go on. Disposing stops them, since the host
+    // disposes of its services in any case, and stopping them twice changes nothing.
+    public void Dispose()
+    {
+        _stopping.Cancel();
+        _stopping.Dispose();
+    }
 
     // A run tries again by itself whatever may pass, so a run that ends with a failure has failed
     // for good, and its read model would answer from where it stopped from now on. Rather than

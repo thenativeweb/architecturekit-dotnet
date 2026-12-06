@@ -213,13 +213,15 @@ public class WaitCaughtUpTests
     }
 
     // The null-forgiving operator passes what a caller without nullable reference types can pass.
+    // The runs are checked as soon as the waiting is called, rather than once its task is awaited,
+    // as every other asynchronous method of the kit does.
     [Fact]
-    public async Task RefusesNullBeforeItWaits()
+    public void RefusesNullAtOnceBeforeItWaits()
     {
         var run = Run("catalog");
 
-        await Assert.ThrowsAsync<ArgumentNullException>(() => ProjectionRun.WaitCaughtUpAsync(null!, TestContext.Current.CancellationToken));
-        var exception = await Assert.ThrowsAsync<ArgumentException>(() => ProjectionRun.WaitCaughtUpAsync([run, null!], TestContext.Current.CancellationToken));
+        Assert.Equal("runs", Assert.Throws<ArgumentNullException>(() => WaitAtOnce(null!)).ParamName);
+        var exception = Assert.Throws<ArgumentException>(() => WaitAtOnce([run, null!]));
 
         Assert.Equal("runs", exception.ParamName);
         Assert.StartsWith("The runs hold a run that is null.", exception.Message, StringComparison.Ordinal);
@@ -235,6 +237,11 @@ public class WaitCaughtUpTests
     }
 
     private static ProjectionRun Run(string? name, string subject = "/books") => new(name, subject, TimeProvider.System);
+
+    // Starts waiting, and drops the task, so that a test sees whether a mistake fails at once
+    // rather than with the task.
+    private static void WaitAtOnce(IEnumerable<ProjectionRun> runs) =>
+        _ = ProjectionRun.WaitCaughtUpAsync(runs, TestContext.Current.CancellationToken);
 
     private static IEnumerable<ProjectionRun> Enumerate(params ProjectionRun[] runs)
     {

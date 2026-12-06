@@ -65,7 +65,7 @@ public sealed class Decision<TCommand, TState>
 
         if (Events.Count != expectedEvents.Length)
         {
-            throw new ExpectationFailedException($"Expected {Counted(expectedEvents.Length, "event")}, got {Described(Events)}.");
+            throw new ExpectationFailedException($"Expected {Counted.Of(expectedEvents.Length, "event")}, got {Described(Events)}.");
         }
 
         for (var index = 0; index < expectedEvents.Length; index++)
@@ -270,7 +270,7 @@ public sealed class Decision<TCommand, TState>
         {
             var got = declared.Length == 0 ? "none" : $"{declared.Length}: {string.Join(", ", declared.Select(Described))}";
 
-            throw new ExpectationFailedException($"Expected {Counted(expectedPreconditions.Length, "precondition")}, got {got}.");
+            throw new ExpectationFailedException($"Expected {Counted.Of(expectedPreconditions.Length, "precondition")}, got {got}.");
         }
 
         for (var index = 0; index < expectedPreconditions.Length; index++)
@@ -290,8 +290,6 @@ public sealed class Decision<TCommand, TState>
 
     internal static Decision<TCommand, TState> Refused(TCommand command, TState state, Exception exception) =>
         new(command, state, [], [], exception);
-
-    private static string Counted(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 
     private static string Described(Exception exception) => $"'{TypeNames.Of(exception.GetType())}': {exception.Message}";
 

@@ -365,29 +365,19 @@ public class MapCommandTests(DatabaseFixture database)
         Assert.Contains($"{_books}/42", entry.Exception.Message, StringComparison.Ordinal);
     }
 
-    public static TheoryData<string, int, string, int> FailuresOfTurningTheRequestIntoACommand => new()
+    public static TheoryData<string, int, string, int> FailuresOfTurningTheRequestIntoACommand
     {
-        { "without a status", 500, "An internal server error occurred.", 100 },
-        { "malformed", 400, "The ID must not be empty.", 0 },
-        { "unauthorized", 401, "The request is unauthorized.", 101 },
-        { "forbidden", 403, "Only members may borrow books.", 0 },
-        { "not found", 404, "The book 42 is unknown.", 0 },
-        { "no items", 404, "The requested resource was not found.", 101 },
-        { "not found with no items", 404, "The book 42 is unknown.", 0 },
-        { "too large", 413, "The request body is too large, since at most 10 bytes are read.", 0 },
-        { "no JSON", 415, "The request body must be JSON.", 0 },
-        { "domain", 422, "The reader is suspended.", 0 },
-        { "not a revision", 400, "The value 'abc' is not a revision, since a revision is a decimal number from 0 to 9223372036854775807.", 0 },
-        { "permanent with not a revision", 500, "An internal server error occurred.", 100 },
-        { "conflict", 409, "The data has changed since it was read.", 101 },
-        { "transient", 503, "An internal server error occurred.", 100 },
-        { "permanent", 500, "An internal server error occurred.", 100 },
-        { "unverified", 500, "An internal server error occurred.", 100 },
-        { "outcome unknown", 500, "An internal server error occurred.", 100 },
-        { "not caught up", 500, "An internal server error occurred.", 100 },
-        { "canceled", 503, "An internal server error occurred.", 100 },
-        { "timed out", 503, "An internal server error occurred.", 100 },
-    };
+        get
+        {
+            var failures = new TheoryData<string, int, string, int>();
+            foreach (var (failure, status, message, logId) in ExampleFailures.AnsweredBeforeRunning)
+            {
+                failures.Add(failure, status, message, logId);
+            }
+
+            return failures;
+        }
+    }
 
     // A failure of turning the request into a command is answered as any other failure, with the
     // status of the table, apart from an unknown outcome and a view that did not catch up, which

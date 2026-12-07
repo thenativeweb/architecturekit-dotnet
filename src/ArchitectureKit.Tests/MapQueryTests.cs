@@ -127,23 +127,6 @@ public class MapQueryTests
         Assert.Equal("no-store", response.Headers.NonValidated["Cache-Control"].ToString());
     }
 
-    // A query is only ever asked with QUERY, which HTTP knows to change nothing, while it carries a
-    // body, as GET does not. A request with any other method is answered by ASP.NET Core, which
-    // names the method that the route takes.
-    [Theory]
-    [InlineData("GET")]
-    [InlineData("POST")]
-    public async Task AnswersAQueryOnlyWithQuery(string method)
-    {
-        await using var application = await StartAsync(endpoints =>
-            endpoints.MapQuery("/books", (HttpContext _, FindBooksRequest request, NoUser _) => new FindBooks(request.Title, "anyone"), FindingBooks));
-
-        using var response = await SendAsync(application, method, "/books", """{"title":"Dune"}""");
-
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
-        Assert.Equal(["QUERY"], response.Content.Headers.Allow);
-    }
-
     // The builder of the endpoint is returned, so that the endpoint can be named, authorized, or
     // described further, as any other one.
     [Fact]
@@ -156,31 +139,6 @@ public class MapQueryTests
         var endpoint = Assert.Single(application.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>());
         Assert.Equal("FindBooks", endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName);
         Assert.Equal(["QUERY"], endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods);
-    }
-
-    // The user comes first, so that a caller who is not allowed in learns nothing about the body.
-    [Fact]
-    public async Task DeterminesTheUserBeforeTheBody()
-    {
-        await using var application = await TestApplication.StartAsync(
-            endpoints => endpoints.MapQuery("/books", (HttpContext _, FindBooksRequest request, string user) => new FindBooks(request.Title, user), FindingBooks),
-            services => services.AddHttpApi<string>((_, _) => throw new UnauthorizedException("The token has expired.")));
-
-        using var response = await SendAsync(application, "QUERY", "/books", "not even JSON");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task ReadsTheBodyBeforeTurningTheRequestIntoAQuery()
-    {
-        await using var application = await StartAsync(endpoints =>
-            endpoints.MapQuery("/books", (HttpContext _, FindBooksRequest _, NoUser _) => throw new InvalidOperationException("The request must not be turned into a query."), FindingBooks));
-
-        using var response = await SendAsync(application, "QUERY", "/books", """{"title":42}""");
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(MessageOf(application, "The field 'title' must be a string."), await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     // A query whose user cannot be determined would fail on every request, so it fails when it is

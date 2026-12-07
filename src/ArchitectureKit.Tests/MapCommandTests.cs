@@ -397,7 +397,7 @@ public class MapCommandTests(DatabaseFixture database)
     [MemberData(nameof(FailuresOfTurningTheRequestIntoACommand))]
     public async Task AnswersAFailureOfTurningTheRequestIntoACommand(string failure, int status, string message, int logId)
     {
-        var exception = FailureOf(failure);
+        var exception = ExampleFailures.Of(failure);
         Func<HttpContext, BorrowRequest, NoUser, BorrowBook> toCommand = (_, _, _) => throw exception;
         await using var application = await StartAsync(endpoints => endpoints.MapCommand("POST", "/books/{id}/borrow", toCommand, BorrowBookDecider));
 
@@ -425,7 +425,7 @@ public class MapCommandTests(DatabaseFixture database)
     [InlineData("not caught up")]
     public async Task AnswersAFailureOfDeterminingTheUserBeforeTheCommandRanAsAnInternalFailure(string failure)
     {
-        var exception = FailureOf(failure);
+        var exception = ExampleFailures.Of(failure);
         await using var application = await TestApplication.StartAsync(
             application => application.MapCommand("POST", "/books/{id}/borrow", (HttpContext httpContext, BorrowRequest request, string user) => new BorrowBook(BookOf(httpContext), user), BorrowBookDecider),
             services =>
@@ -587,30 +587,6 @@ public class MapCommandTests(DatabaseFixture database)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("due on 2026-10-24", Assert.Single(await ReadAsync($"{_books}/42")).Data.GetProperty("reader").GetString());
     }
-
-    private static Exception FailureOf(string failure) => failure switch
-    {
-        "without a status" => new InvalidOperationException("The ID must not be empty."),
-        "malformed" => new MalformedRequestException("The ID must not be empty."),
-        "unauthorized" => new UnauthorizedException("No user is given."),
-        "forbidden" => new ForbiddenException("Only members may borrow books."),
-        "not found" => new NotFoundException("The book 42 is unknown."),
-        "no items" => new NoItemsException("The query found no items."),
-        "not found with no items" => new NotFoundException("The book 42 is unknown.", new NoItemsException("The query found no items.")),
-        "too large" => new RequestTooLargeException("The request body is too large, since at most 10 bytes are read."),
-        "no JSON" => new UnsupportedMediaTypeException("The request body must be JSON."),
-        "domain" => new DomainException("The reader is suspended."),
-        "not a revision" => new NotARevisionException("abc"),
-        "permanent with not a revision" => new PermanentException("The stored revision is broken.", new NotARevisionException("abc")),
-        "conflict" => new ConflictException("The subject '/books/42' has changed."),
-        "transient" => new TransientException("redis://10.0.3.9 is down."),
-        "permanent" => new PermanentException("The schema does not fit."),
-        "unverified" => new UnverifiedException("The signature does not fit."),
-        "outcome unknown" => new OutcomeUnknownException("The ID service did not answer."),
-        "not caught up" => NotCaughtUpException.TimedOut(TimeSpan.FromMilliseconds(20)),
-        "canceled" => new OperationCanceledException("The lookup was canceled."),
-        _ => new TimeoutException("The lookup timed out."),
-    };
 
     // The answer that a message is written with, escaped as the application escapes its JSON.
     private static string MessageOf(WebApplication application, string message) =>

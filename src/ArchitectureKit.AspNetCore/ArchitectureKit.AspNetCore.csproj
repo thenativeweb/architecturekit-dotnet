@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+        <EnableNETAnalyzers>true</EnableNETAnalyzers>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <AssemblyName>ArchitectureKit.AspNetCore</AssemblyName>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <PackageId>ArchitectureKit.AspNetCore</PackageId>
+        <Authors>the native web GmbH</Authors>
+        <Company>the native web GmbH</Company>
+        <Description>HTTP APIs for the commands and queries of ArchitectureKit in ASP.NET Core, with failures answered by the status codes they stand for.</Description>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageProjectUrl>https://www.architecturekit.io</PackageProjectUrl>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <RepositoryUrl>https://github.com/thenativeweb/architecturekit-dotnet</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageTags>architecturekit;ddd;cqrs;event sourcing;event store;eventsourcingdb;esdb;aspnetcore;http</PackageTags>
+        <IncludeSymbols>false</IncludeSymbols>
+        <IncludeSource>false</IncludeSource>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="..\..\README.md" Pack="true" PackagePath="" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
+    <!--
+        The package depends on ArchitectureKit of the same version or a later one, as the testing
+        package does, since both packages are released together from the same tag.
+    -->
+    <ItemGroup>
+        <ProjectReference Include="..\ArchitectureKit\ArchitectureKit.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="ArchitectureKit.Tests" />
+    </ItemGroup>
+
+</Project>

@@ -790,10 +790,13 @@ public sealed record ListBooksRequest(bool OnlyAvailable, int Limit);
 ```
 
 ```csharp
+Func<ListBooks, CancellationToken, Task<List<CatalogEntry>>> listBooks =
+    (query, cancellationToken) => ListBooksAsync(catalog, query, cancellationToken);
+
 app.MapQuery(
     "/books",
     (HttpContext _, ListBooksRequest request, Reader _) => new ListBooks(request.OnlyAvailable, request.Limit),
-    (ListBooks query, CancellationToken cancellationToken) => ListBooksAsync(catalog, query, cancellationToken));
+    listBooks);
 ```
 
 The caller sends the input as JSON, as for a command:
@@ -822,7 +825,7 @@ app.MapGet("/books.csv", async (HttpContext httpContext) =>
         var entries = await HttpApi.AskAsync(
             httpContext,
             (HttpContext context, NoBody _, Reader _) => new ListBooks(context.Request.Query["available"] == "true", 0),
-            (ListBooks query, CancellationToken cancellationToken) => ListBooksAsync(catalog, query, cancellationToken));
+            listBooks);
 
         httpContext.Response.ContentType = "text/csv";
         // ...
@@ -846,7 +849,7 @@ To let a caller read its own writes, pass a reading of a view that implements `I
 app.MapQuery(
     "/books",
     (HttpContext _, ListBooksRequest request, Reader _) => new ListBooks(request.OnlyAvailable, request.Limit),
-    (ListBooks query, CancellationToken cancellationToken) => ListBooksAsync(catalog, query, cancellationToken),
+    listBooks,
     Reading.Revisioned(catalog));
 ```
 

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using ArchitectureKit.AspNetCore;
 using Microsoft.AspNetCore.Http;
@@ -147,6 +149,27 @@ public class EntityTagTests
         Assert.Equal(TagOf(new WithSet(new HashSet<string> { "a", "b" })), TagOf(new WithSet(new HashSet<string> { "b", "a" })));
         Assert.NotEqual(TagOf(new WithSet(new HashSet<string> { "a", "b" })), TagOf(new WithSet(new HashSet<string> { "a", "c" })));
         Assert.Equal(TagOf(new WithImmutableDictionary(ImmutableDictionary.CreateRange(forward))), TagOf(new WithImmutableDictionary(ImmutableDictionary.CreateRange(backward))));
+
+        var keys = Enumerable.Range(0, 50).Select(index => $"key-{index}").ToList();
+        var manyForward = keys.ToDictionary(key => key, key => key.Length);
+        var manyBackward = Enumerable.Reverse(keys).ToDictionary(key => key, key => key.Length);
+        Assert.Equal(TagOf(new WithDictionary(manyForward)), TagOf(new WithDictionary(manyBackward)));
+    }
+
+    // What JSON leaves out of a query still tells queries apart, since the tag is taken over the
+    // query, rather than over its JSON.
+    [Fact]
+    public void SpellsOutMembersThatJsonLeavesOut()
+    {
+        Assert.NotEqual(TagOf(new WithIgnoredMember("Dune", 1)), TagOf(new WithIgnoredMember("Dune", 2)));
+    }
+
+    // A member that refers to an object is spelled out by what the object holds, rather than by
+    // which instance it is.
+    [Fact]
+    public void SpellsOutWhatAMemberRefersTo()
+    {
+        Assert.NotEqual(TagOf(new WithTwoNodes(new Node("a"), new Node("b"))), TagOf(new WithTwoNodes(new Node("a"), new Node("c"))));
     }
 
     [Fact]
@@ -163,12 +186,23 @@ public class EntityTagTests
     [Fact]
     public void TagsNothingForAQueryThatCannotBeSpelledOut()
     {
+        var function = new Func<int>(() => 1);
         var holdsItself = new Node("a");
         holdsItself.Next = holdsItself;
+        var dictionaryThatHoldsItself = new Dictionary<string, object>();
+        dictionaryThatHoldsItself["self"] = dictionaryThatHoldsItself;
+        var listThatHoldsItself = new List<object>();
+        listThatHoldsItself.Add(listThatHoldsItself);
 
-        Assert.Null(TagOf(new WithObject(new Func<int>(() => 1))));
+        Assert.Null(TagOf(new WithObject(function)));
+        Assert.Null(TagOf(new WithObject(new WithObject(function))));
+        Assert.Null(TagOf(new WithObject(new Dictionary<string, object> { ["count"] = function })));
+        Assert.Null(TagOf(new WithObject(new Dictionary<object, int> { [function] = 1 })));
+        Assert.Null(TagOf(new WithObject(new List<object> { "a", function })));
         Assert.Null(TagOf(new WithObject(IntPtr.Zero)));
         Assert.Null(TagOf(holdsItself));
+        Assert.Null(TagOf(new WithObject(dictionaryThatHoldsItself)));
+        Assert.Null(TagOf(new WithObject(listThatHoldsItself)));
     }
 
     // The same value twice is no value that holds itself.
@@ -272,6 +306,8 @@ public class EntityTagTests
     private sealed record WithObject(object? Value);
 
     private sealed record WithTwoStrings(string First, string Second);
+
+    private sealed record WithIgnoredMember(string Title, [property: JsonIgnore] int Page);
 
     private sealed record WithList(List<string>? Items);
 

@@ -58,7 +58,7 @@ public abstract class Reading
     {
         ArgumentNullException.ThrowIfNull(view);
 
-        return new RevisionedReading(view, Checked(wait));
+        return new RevisionedReading(view, Waits.Checked(wait));
     }
 
     /// <summary>
@@ -81,18 +81,7 @@ public abstract class Reading
     {
         ArgumentNullException.ThrowIfNull(view);
 
-        return new FinishedReading(view, Checked(wait), isRevisioned: false, varies: null);
-    }
-
-    // No wait at all is allowed, and answers with the view as it is. A longer wait than .NET keeps
-    // is refused when the reading is created, rather than on every request.
-    private static TimeSpan Checked(TimeSpan? wait)
-    {
-        var checkedWait = wait ?? HttpApi.DefaultWait;
-        ArgumentOutOfRangeException.ThrowIfLessThan(checkedWait, TimeSpan.Zero, nameof(wait));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(checkedWait, Waiting.Longest, nameof(wait));
-
-        return checkedWait;
+        return new FinishedReading(view, Waits.Checked(wait), isRevisioned: false, varies: null);
     }
 
     // A reading that takes no further options.

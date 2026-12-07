@@ -240,6 +240,47 @@ public static class HttpApi
     }
 
     /// <summary>
+    /// Waits for the revision that the caller names in <c>Wait-For-Revision</c> (see
+    /// <see cref="WaitForRevisionHeader"/>), for at most the given time, in a handler of the
+    /// application that reads its own writes, as the queries of the HTTP API do.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It returns once the view has reached the revision, and at once if the caller names none.
+    /// Running out of time is no failure, since the caller is answered with the view as it is. Only
+    /// a revision that is not one is refused, with a <see cref="MalformedRequestException"/> that
+    /// holds a <see cref="NotARevisionException"/>, since that is a mistake of the request rather
+    /// than a slow projection. Any other failure of the view is thrown as it is.
+    /// </para>
+    /// <para>
+    /// The time is measured with the <see cref="TimeProvider"/> of the application, if it registers
+    /// one, and with <see cref="TimeProvider.System"/> otherwise.
+    /// </para>
+    /// </remarks>
+    /// <param name="httpContext">The request to wait for.</param>
+    /// <param name="view">The view that the request reads.</param>
+    /// <param name="wait">
+    /// The longest time to wait, or <see langword="null"/> for <see cref="DefaultWait"/>.
+    /// </param>
+    /// <returns>A task that completes once the view has reached the revision, or the time has run out.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/> or <paramref name="view"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="wait"/> is negative, or longer than .NET waits for, which is 2^32-2
+    /// milliseconds.
+    /// </exception>
+    /// <exception cref="MalformedRequestException">The caller names a value that is not a revision.</exception>
+    /// <exception cref="OperationCanceledException">The request ended before the view reached the revision.</exception>
+    public static Task AwaitAsync(HttpContext httpContext, IRevisioned view, TimeSpan? wait = null)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(view);
+
+        return Queries.AwaitAsync(httpContext, view, Waits.Checked(wait));
+    }
+
+    /// <summary>
     /// Answers with a result, such as the one of a query, as JSON, with the status 200.
     /// </summary>
     /// <remarks>

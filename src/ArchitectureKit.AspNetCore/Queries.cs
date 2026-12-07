@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArchitectureKit.AspNetCore;
 
@@ -45,6 +46,52 @@ internal static class Queries
             BeforeRunning.Mark(exception);
 
             throw;
+        }
+    }
+
+    public static async Task AwaitAsync(HttpContext httpContext, IRevisioned view, TimeSpan wait)
+    {
+        // As in every other language of the kit, the first header counts, if the caller sends more
+        // than one.
+        var revisions = httpContext.Request.Headers[HttpApi.WaitForRevisionHeader];
+        var revision = revisions.Count > 0 ? revisions[0] : null;
+        if (string.IsNullOrEmpty(revision))
+        {
+            return;
+        }
+
+        // A revision that is not one is a mistake of the request, which would otherwise wait for
+        // the full time, and then answer as if nothing were wrong. It is refused as a malformed
+        // request, which holds the reason, as in every other language of the kit.
+        try
+        {
+            Revision.Parse(revision);
+        }
+        catch (NotARevisionException exception)
+        {
+            throw new MalformedRequestException(exception.Message, exception);
+        }
+
+        var timeProvider = httpContext.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System;
+        using var timeout = new CancellationTokenSource(wait, timeProvider);
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(httpContext.RequestAborted, timeout.Token);
+
+        try
+        {
+            await view.WaitForAsync(revision, waiting.Token).ConfigureAwait(false);
+        }
+
+        // The end of the request is the cause, whatever the view made of it, such as a view in a
+        // database that reports it in words of its own, and nobody waits for the answer anymore.
+        catch (Exception) when (httpContext.RequestAborted.IsCancellationRequested)
+        {
+            httpContext.RequestAborted.ThrowIfCancellationRequested();
+        }
+
+        // Running out of time is no failure, since the caller is answered with the view as it is,
+        // whatever the view made of it.
+        catch (Exception) when (timeout.IsCancellationRequested)
+        {
         }
     }
 

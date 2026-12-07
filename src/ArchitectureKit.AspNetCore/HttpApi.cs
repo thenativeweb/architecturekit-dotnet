@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArchitectureKit.AspNetCore;
 
@@ -84,5 +85,55 @@ public static class HttpApi
         ArgumentNullException.ThrowIfNull(exception);
 
         return Failures.AnswerAsync(httpContext, exception);
+    }
+
+    /// <summary>
+    /// Determines who is asking, with the function that
+    /// <see cref="HttpApiServiceCollectionExtensions.AddHttpApi{TUser}"/> registered for the type
+    /// <typeparamref name="TUser"/>, the same way the commands and queries of the HTTP API do.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Use it in a handler of your own, such as a stream, a download, or a page, so that it treats
+    /// callers exactly like the routes the kit wires up.
+    /// </para>
+    /// <para>
+    /// An exception of the function comes back as it is, so that it keeps its status. An
+    /// <see cref="OutcomeUnknownException"/> or a <see cref="NotCaughtUpException"/> comes back
+    /// marked in its <see cref="Exception.Data"/>, so that <see cref="RespondErrorAsync"/> answers
+    /// it as an internal server error, rather than as a request that may have succeeded, or that
+    /// has, since neither a command nor a query has run yet.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TUser">The type of the user.</typeparam>
+    /// <param name="httpContext">The request to determine the user of.</param>
+    /// <returns>The user.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="httpContext"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
+    /// </exception>
+    public static Task<TUser> UserOfAsync<TUser>(HttpContext httpContext)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+
+        var userFunction = httpContext.RequestServices.GetService<UserFunction<TUser>>()
+            ?? throw new InvalidOperationException(
+                $"The HTTP API has no function that determines a user of type '{TypeNames.Of(typeof(TUser))}'; register one with AddHttpApi, or with AddPublicHttpApi for an application without users.");
+
+        return UserOfAsync(httpContext, userFunction);
+    }
+
+    private static async Task<TUser> UserOfAsync<TUser>(HttpContext httpContext, UserFunction<TUser> userFunction)
+    {
+        try
+        {
+            return await userFunction.UserFromAsync(httpContext).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            BeforeRunning.Mark(exception);
+
+            throw;
+        }
     }
 }

@@ -674,12 +674,14 @@ The body is decoded with the JSON options of the application, which `ConfigureHt
 
 - A field that the type does not have is refused, unless the type takes unknown fields on purpose, with `[JsonExtensionData]`.
 - A field that occurs twice is refused, also in another case, if the options match names regardless of case.
-- A field takes `null` only if its type does, by the annotations of nullable reference types. A body of `null` is refused, unless its type takes any JSON, such as `JsonElement` or `object`.
+- A field takes `null` only if its type does, by the annotations of nullable reference types, and so does an item of a list, or a value of a dictionary, as the type of its field says, such as `List<string>` or `List<string?>`. A body of `null` is refused, unless its type takes any JSON, such as `JsonElement` or `object`.
 - An argument of a constructor without a default value, and a `required` member, have to be there, while anything else that is missing keeps its default value.
 - A number has to be written as a number, not as a string.
 - Comments, a comma after the last item, and anything but whitespace after the value are refused, and so is an empty body.
 
 A body that does not fit is a `MalformedRequestException`, which is answered with `400 Bad Request`, and whose message says what does not fit, such as `The field 'quantity' must be a number.`, `The field 'delivery.address' is missing.`, or `The field 'publisher' is unknown.`. A field is named by the names in its path, joined by dots, with the index of an item as a name of its own, such as `items.0.bookId`. The `JsonException` of a converter of the application keeps its text, while any other exception of a converter, such as a `FormatException`, is a programming error, which is answered with `500 Internal Server Error`.
+
+*Note that the annotations of the items of a field are read by reflection, which an application that is trimmed, such as one for Native AOT, turns off by default. Then, and for the type of the body itself, which has no annotations, an item takes `null`, as it does in System.Text.Json.*
 
 For a command or a query that takes no body, since everything it needs comes from the path, a header, or the user, such as `POST /books/{id}/return`, read the body as `NoBody`:
 

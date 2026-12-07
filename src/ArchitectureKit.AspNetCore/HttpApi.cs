@@ -164,6 +164,34 @@ public static class HttpApi
     }
 
     /// <summary>
+    /// Answers with a result, such as the one of a query, as JSON, with the status 200.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The result is encoded with the JSON options of the application, which
+    /// <c>ConfigureHttpJsonOptions</c> sets, as ASP.NET Core encodes a result that a handler
+    /// returns: by its declared type, unless it has a type derived from that one, which is encoded
+    /// with all of its fields, while a polymorphic declared type decides itself.
+    /// </para>
+    /// <para>
+    /// The result is encoded in full before anything is written. A result that cannot be encoded,
+    /// such as one that holds a number that JSON does not know, is a mistake of the application,
+    /// which is answered with 500 and logged.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="result">The result.</param>
+    /// <returns>A task that completes once the answer is written.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="httpContext"/> is <see langword="null"/>.</exception>
+    public static Task RespondResultAsync<TResult>(HttpContext httpContext, TResult result)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+
+        return Queries.RespondResultAsync(httpContext, result);
+    }
+
+    /// <summary>
     /// Answers a command that succeeded with the revision of its write, as
     /// <c>{"revision":"..."}</c>, with the status 200.
     /// </summary>

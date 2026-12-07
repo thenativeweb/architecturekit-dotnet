@@ -3,9 +3,6 @@ using System.Buffers;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Json;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace ArchitectureKit.AspNetCore;
 
@@ -36,9 +33,19 @@ internal static class KitAnswer
             }
         });
 
+    // Answers with JSON that is encoded already, such as the result of a query.
+    public static Task WriteJsonAsync(HttpContext httpContext, ReadOnlyMemory<byte> json)
+    {
+        var body = new ArrayBufferWriter<byte>(json.Length + 1);
+        body.Write(json.Span);
+        body.Write("\n"u8);
+
+        return WriteAsync(httpContext, StatusCodes.Status200OK, body.WrittenMemory);
+    }
+
     private static Task WriteObjectAsync(HttpContext httpContext, int status, Action<Utf8JsonWriter> writeMembers)
     {
-        var serializerOptions = httpContext.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
+        var serializerOptions = ApplicationJson.OptionsOf(httpContext);
         var body = new ArrayBufferWriter<byte>();
 
         using (var writer = new Utf8JsonWriter(body, new JsonWriterOptions { Encoder = serializerOptions.Encoder }))

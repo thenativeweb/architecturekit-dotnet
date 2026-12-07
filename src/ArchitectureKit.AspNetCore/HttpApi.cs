@@ -23,6 +23,28 @@ public static class HttpApi
     public const int MaxRequestBody = 1_048_576;
 
     /// <summary>
+    /// The name of the header in which a caller names the revision that a query waits for before it
+    /// is answered, such as the one that a command answered with, so that the caller reads its own
+    /// write.
+    /// </summary>
+    /// <remarks>
+    /// A missing or empty header waits for nothing.
+    /// </remarks>
+    public const string WaitForRevisionHeader = "Wait-For-Revision";
+
+    /// <summary>
+    /// The name of the header in which a revisioned answer names the revision of the view that it
+    /// shows (see <see cref="Reading.Revisioned"/>).
+    /// </summary>
+    public const string RevisionHeader = "Revision";
+
+    /// <summary>
+    /// Gets the longest time that a query waits for the revision that the caller names, unless its
+    /// reading says otherwise, which is 5 seconds.
+    /// </summary>
+    public static TimeSpan DefaultWait { get; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
     /// Gets the status code that the kit answers an exception with.
     /// </summary>
     /// <remarks>

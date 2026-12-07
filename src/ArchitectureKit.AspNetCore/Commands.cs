@@ -11,6 +11,34 @@ namespace ArchitectureKit.AspNetCore;
 // and the function that turns the request into a command only gets a body that fits.
 internal static class Commands
 {
+    public static RequestDelegate Route<TRequest, TUser, TCommand, TState>(
+        Func<HttpContext, TRequest, TUser, CancellationToken, Task<TCommand>> toCommand,
+        Decider<TCommand, TState> decider)
+        where TCommand : ICommand =>
+        async httpContext =>
+        {
+            Handled<TCommand> handled;
+            try
+            {
+                handled = await HandleAsync(httpContext, toCommand, decider).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                await Failures.AnswerAsync(httpContext, exception).ConfigureAwait(false);
+
+                return;
+            }
+
+            await KitAnswer.WriteRevisionAsync(httpContext, Revision.Of(handled.Events)).ConfigureAwait(false);
+        };
+
+    // A function that turns a request into a command synchronously, as one that does so
+    // asynchronously, so that both take the same way. It throws when it is called, rather than
+    // returning a faulted task, which makes no difference to the await that calls it.
+    public static Func<HttpContext, TRequest, TUser, CancellationToken, Task<TCommand>> Asynchronous<TRequest, TUser, TCommand>(
+        Func<HttpContext, TRequest, TUser, TCommand> toCommand) =>
+        (httpContext, request, user, _) => Task.FromResult(toCommand(httpContext, request, user));
+
     public static async Task<Handled<TCommand>> HandleAsync<TRequest, TUser, TCommand, TState>(
         HttpContext httpContext,
         Func<HttpContext, TRequest, TUser, CancellationToken, Task<TCommand>> toCommand,

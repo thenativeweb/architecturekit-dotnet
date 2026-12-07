@@ -106,10 +106,7 @@ public static class HttpApi
         ArgumentNullException.ThrowIfNull(toCommand);
         ArgumentNullException.ThrowIfNull(decider);
 
-        return Commands.HandleAsync<TRequest, TUser, TCommand, TState>(
-            httpContext,
-            (context, request, user, _) => Task.FromResult(toCommand(context, request, user)),
-            decider);
+        return Commands.HandleAsync(httpContext, Commands.Asynchronous(toCommand), decider);
     }
 
     /// <summary>

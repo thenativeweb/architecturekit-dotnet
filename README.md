@@ -532,6 +532,79 @@ Both stop reading as soon as they know the answer, and throw an exception of the
 
 To test a query, call its function with a view that a projection was driven into (see [Testing Views](#testing-views)).
 
+## HTTP
+
+To answer the commands and queries of an application over HTTP with ASP.NET Core, install the package for it:
+
+```shell
+dotnet add package ArchitectureKit.AspNetCore
+```
+
+### Mapping Errors to Status Codes
+
+Every exception has a matching HTTP status code, which the kit derives from the kind of the exception. To get the status code that matches an exception, call `HttpApi.StatusFor`:
+
+```csharp
+using ArchitectureKit.AspNetCore;
+
+var status = HttpApi.StatusFor(exception);
+```
+
+It searches the exception and every exception it holds, as its inner exception or as one of the inner exceptions of an `AggregateException`, and checks the kinds in this order:
+
+| Exception | Status code |
+|---|---|
+| none | `200 OK` |
+| `UnauthorizedException` | `401 Unauthorized` |
+| `ForbiddenException` | `403 Forbidden` |
+| `RequestTooLargeException` | `413 Request Entity Too Large` |
+| `UnsupportedMediaTypeException` | `415 Unsupported Media Type` |
+| `MalformedRequestException` | `400 Bad Request` |
+| `NotFoundException`, `NoItemsException` | `404 Not Found` |
+| `DomainException` | `422 Unprocessable Entity` |
+| `OutcomeUnknownException` | `500 Internal Server Error` |
+| `NotCaughtUpException` | `500 Internal Server Error` |
+| `ConflictException` | `409 Conflict` |
+| `TransientException` | `503 Service Unavailable` |
+| `TimeoutException` | `503 Service Unavailable` |
+| `OperationCanceledException` | `499 Client Closed Request` |
+| `PermanentException` | `500 Internal Server Error` |
+| `NotARevisionException`, `EmptyRangeException` | `400 Bad Request` |
+| any other exception | `500 Internal Server Error` |
+
+To answer an exception in a handler, call `HttpApi.RespondErrorAsync`, which writes its status code and a message in the format of the kit, `{"message":"..."}`, and logs what the message leaves out:
+
+```csharp
+app.MapPost("/books/{id}/borrow", async (HttpContext httpContext, string id, Store store) =>
+{
+    try
+    {
+        await store.ExecuteAsync(borrowBook, new BorrowBook(id, "jane"), httpContext.RequestAborted);
+        httpContext.Response.StatusCode = StatusCodes.Status204NoContent;
+    }
+    catch (Exception exception)
+    {
+        await HttpApi.RespondErrorAsync(httpContext, exception);
+    }
+});
+```
+
+A failure that the caller can fix, such as a `MalformedRequestException` or a `DomainException`, is answered with the text of the exception that decided the status code, and is not logged. A refusal with `401` or `409` tells the caller what to do, sign in or read again, but its exception may name internals, such as the key a token failed to verify with, or the subject a precondition guarded, so it is answered with a fixed text, `The request is unauthorized.` or `The data has changed since it was read.`, and logged at level `Information`. The same holds for a `NoItemsException`, whose text does not say what was not found, so it is answered with `The requested resource was not found.`, unless the application says itself what was not found, with a `NotFoundException`. Every status code of `500` and above is answered with `An internal server error occurred.`, and logged at level `Error`, together with the exception and its stack. The kit logs with the category `ArchitectureKit.AspNetCore.HttpApi`, and names the method and the route of the request.
+
+*Note that an `OperationCanceledException` means that the caller went away before it got an answer only if `HttpContext.RequestAborted` ended, other than by a timeout of the request. HTTP has no status code for that, so `499` is the one that nginx introduced, and which logs and metrics commonly know. Since nothing failed, it is not logged. Its message is `The request was canceled.`, because the exception may name internals, such as the subject that was read. Any other cancellation, such as one by a timeout of the request or of the application, is a failure of the server, so `RespondErrorAsync` answers it with `503 Service Unavailable`, as it does a `TimeoutException`. `StatusFor` knows no request, so it answers every cancellation with `499`. A `TimeoutException` comes first, since `HttpClient` reports its timeout as a cancellation that holds one.*
+
+*Note that an `OutcomeUnknownException` means that a write may or may not have stored its events. So it comes before a `ConflictException`, a `TransientException`, and the end of the request, and an exception that holds one of them as well is answered with `500 Internal Server Error` all the same: trying again, which `409` and `503` invite, may store the events twice, and `499` is not logged. Its message is `The request may have succeeded, but its outcome is unknown.`, so that the caller does not simply try again, while the exception, which may name internals, such as the subject, is logged at level `Error`.*
+
+*Note that a `NotCaughtUpException` means that a write has succeeded, but that a view did not catch up with it (see [Reading Your Own Writes](#reading-your-own-writes)). Trying again would store the events twice, so it comes right after an `OutcomeUnknownException`, and is answered with `500 Internal Server Error` the same way, also if it holds a `ConflictException`, a `TransientException`, a `PermanentException`, or the end of the request as well, as it does when one of them kept the view from catching up. Its message is `The request succeeded, but its result is not visible yet.`, while the exception is logged at level `Error`. A handler that waits after a command usually answers it with success, though, since the write has succeeded.*
+
+*Note that a `NotARevisionException` means that a value that was handed over is not a revision, such as a bound of `ReadAsync`, the event ID of `Precondition.OnEventId`, a value for `Revision.Compare` or `Revision.Parse`, or the revision a view is to wait for, which usually comes from the request. So it is answered with `400 Bad Request` and its text as the message, like any other mistake in the request. An ID that the server stored or made itself and that is broken is a failure of the server, though, so a `PermanentException` is answered with `500 Internal Server Error`, even if it holds a `NotARevisionException` as well. Both come last, so that an exception that holds another kind as well keeps its status code.*
+
+*Note that an `EmptyRangeException` means that the bounds of `ReadAsync` leave no room for any event, which usually come from the request as well. So it is answered the same way, with `400 Bad Request` and its text as the message, such as `The range is empty, since no event can lie before '0'.`, unless it comes with a `PermanentException` (see [Reading Events](#reading-events)).*
+
+*Note that the message is written with the encoder of the JSON options of the application, which `ConfigureHttpJsonOptions` sets, so that it is escaped as every other answer of the application is. ASP.NET Core escapes no characters that are safe in JSON by default.*
+
+*Note that the status code says nothing about what to tell the caller. If you answer in a format of your own, leave out the text of the exception for `401`, `409`, `499`, and `500` and above, as `RespondErrorAsync` does, since it may name internals, say that nothing was found for a `NoItemsException`, tell the caller for an `OutcomeUnknownException` that the request may have succeeded, and for a `NotCaughtUpException` that it has succeeded, but that its result is not visible yet.*
+
 ## Testing
 
 To test deciders and projections without a database, and to start a database for the tests that need one, install the testing package:

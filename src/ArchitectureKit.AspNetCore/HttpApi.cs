@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 
 namespace ArchitectureKit.AspNetCore;
@@ -48,5 +49,40 @@ public static class HttpApi
         // Without a request, whether the caller went away cannot be told, so a cancellation counts
         // as one by its type alone.
         return StatusTable.Decide(exception, hasCallerGoneAway: true).Status;
+    }
+
+    /// <summary>
+    /// Answers an exception in the format of the kit, as <c>{"message":"..."}</c>, with the status
+    /// that <see cref="StatusFor"/> gives, and logs what the message leaves out.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A failure that the caller can fix, such as a <see cref="MalformedRequestException"/> or a
+    /// <see cref="DomainException"/>, is answered with the text of the exception that decided the
+    /// status, and is not logged. A refusal with 401 or 409, or a 404 for a
+    /// <see cref="NoItemsException"/>, is answered with a fixed text, since its details may name
+    /// internals, and logged as information. Every status of 500 and above is answered with a
+    /// fixed text, and logged as an error: an unknown outcome and a view that did not catch up
+    /// with texts of their own, which tell the caller not to simply try again.
+    /// </para>
+    /// <para>
+    /// An <see cref="OperationCanceledException"/> is answered with 499, and not logged, only if
+    /// the caller went away, that is, if <see cref="HttpContext.RequestAborted"/> ended, and not
+    /// by a timeout of the request. Any other cancellation is a failure of the server, and is
+    /// answered with 503.
+    /// </para>
+    /// </remarks>
+    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="exception">The exception to answer.</param>
+    /// <returns>A task that completes once the answer is written.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/> or <paramref name="exception"/> is <see langword="null"/>.
+    /// </exception>
+    public static Task RespondErrorAsync(HttpContext httpContext, Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return Failures.AnswerAsync(httpContext, exception);
     }
 }

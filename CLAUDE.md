@@ -15,7 +15,8 @@ Everything is under `src/`:
 
 - `ArchitectureKit/` – the core package.
 - `ArchitectureKit.Testing/` – the testing package: given-when-then for deciders, stored events and envelopes, projections driven without a database, and an EventSourcingDB in a container. It sees the internals of the core package, so that it checks and encodes events exactly as the store does.
-- `ArchitectureKit.Tests/` – the tests of both packages, which share one EventSourcingDB started through Testcontainers, apart from the tests of `TestDatabase`, which start databases of their own. The tests of a transactional projection against a real database share one PostgreSQL, also started through Testcontainers.
+- `ArchitectureKit.AspNetCore/` – the HTTP package: commands and queries answered over HTTP with ASP.NET Core, and failures answered with the status codes they stand for, in the format of the kit.
+- `ArchitectureKit.Tests/` – the tests of all packages, which share one EventSourcingDB started through Testcontainers, apart from the tests of `TestDatabase`, which start databases of their own. The tests of a transactional projection against a real database share one PostgreSQL, also started through Testcontainers. The tests of the HTTP package call its building blocks with a request built without a server (see `Exchange`), or send requests through the `TestServer` of ASP.NET Core.
 
 ## Conventions
 

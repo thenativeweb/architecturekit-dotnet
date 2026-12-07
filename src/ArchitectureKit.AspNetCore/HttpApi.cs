@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using EventSourcingDb.Types;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -59,6 +61,29 @@ public static class HttpApi
         // Without a request, whether the caller went away cannot be told, so a cancellation counts
         // as one by its type alone.
         return StatusTable.Decide(exception, hasCallerGoneAway: true).Status;
+    }
+
+    /// <summary>
+    /// Answers a command that succeeded with the revision of its write, as
+    /// <c>{"revision":"..."}</c>, with the status 200.
+    /// </summary>
+    /// <remarks>
+    /// The revision is the highest ID among the events that the command wrote, which a reader
+    /// passes in <c>Wait-For-Revision</c> to see the write in a view. A command that wrote nothing
+    /// is answered with an empty revision.
+    /// </remarks>
+    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="written">The events that the command wrote.</param>
+    /// <returns>A task that completes once the answer is written.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/> or <paramref name="written"/> is <see langword="null"/>.
+    /// </exception>
+    public static Task RespondAsync(HttpContext httpContext, IEnumerable<Event> written)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(written);
+
+        return KitAnswer.WriteRevisionAsync(httpContext, Revision.Of(written));
     }
 
     /// <summary>

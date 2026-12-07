@@ -17,7 +17,14 @@ internal static class KitAnswer
     // which keeps them apart from the naming policy and the type resolvers of the application. Only
     // the encoder is the one of the application, so that a message is escaped as every other
     // answer of the application is.
-    public static Task WriteMessageAsync(HttpContext httpContext, int status, string message)
+    public static Task WriteMessageAsync(HttpContext httpContext, int status, string message) =>
+        WriteObjectAsync(httpContext, status, "message", message);
+
+    // A write without events has no revision, which the answer says with an empty one.
+    public static Task WriteRevisionAsync(HttpContext httpContext, string? revision) =>
+        WriteObjectAsync(httpContext, StatusCodes.Status200OK, "revision", revision ?? "");
+
+    private static Task WriteObjectAsync(HttpContext httpContext, int status, string key, string value)
     {
         var serializerOptions = httpContext.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
         var body = new ArrayBufferWriter<byte>();
@@ -25,7 +32,7 @@ internal static class KitAnswer
         using (var writer = new Utf8JsonWriter(body, new JsonWriterOptions { Encoder = serializerOptions.Encoder }))
         {
             writer.WriteStartObject();
-            writer.WriteString("message", message);
+            writer.WriteString(key, value);
             writer.WriteEndObject();
         }
 

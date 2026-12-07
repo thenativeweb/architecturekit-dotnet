@@ -1,13 +1,39 @@
 using System;
 using ArchitectureKit.AspNetCore;
+using Xunit;
 
 namespace ArchitectureKit.Tests;
 
 // One failure of every kind that the status table knows, and one that it does not, by name, as the
-// tests of handling a command throw them from turning a request into a command. A new exception per
-// call, so that a test can tell it apart from every other one.
+// tests of commands and queries throw them from turning a request into a command or a query. A new
+// exception per call, so that a test can tell it apart from every other one.
 public static class ExampleFailures
 {
+    // Every failure of Of, with the status that the status table gives it.
+    public static TheoryData<string, int> WithTheirStatus => new()
+    {
+        { "without a status", 500 },
+        { "malformed", 400 },
+        { "unauthorized", 401 },
+        { "forbidden", 403 },
+        { "not found", 404 },
+        { "no items", 404 },
+        { "not found with no items", 404 },
+        { "too large", 413 },
+        { "no JSON", 415 },
+        { "domain", 422 },
+        { "not a revision", 400 },
+        { "permanent with not a revision", 500 },
+        { "conflict", 409 },
+        { "transient", 503 },
+        { "permanent", 500 },
+        { "unverified", 500 },
+        { "outcome unknown", 500 },
+        { "not caught up", 500 },
+        { "canceled", 499 },
+        { "timed out", 503 },
+    };
+
     public static Exception Of(string failure) => failure switch
     {
         "without a status" => new InvalidOperationException("The ID must not be empty."),

@@ -164,6 +164,82 @@ public static class HttpApi
     }
 
     /// <summary>
+    /// Answers a query in a handler of the application: determines the user, reads the body, turns
+    /// both into a query, and answers it, the same way the queries of the HTTP API do.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The user is determined as by <see cref="UserOfAsync{TUser}(HttpContext)"/>, and the body is
+    /// read into <typeparamref name="TRequest"/> as by <see cref="BodyOfAsync{TBody}(HttpContext)"/>,
+    /// in this order, so that a caller who is not allowed in learns nothing about the body, and
+    /// <paramref name="toQuery"/> only gets a body that fits. Unlike a query of the HTTP API, the
+    /// request may have any method, such as <c>GET</c> for a download that a browser starts.
+    /// </para>
+    /// <para>
+    /// A failure is thrown as it is, to be answered with <see cref="RespondErrorAsync"/>, and the
+    /// result with <see cref="RespondResultAsync{TResult}"/>. An unknown outcome, or a view that
+    /// did not catch up, from <paramref name="toQuery"/> or the function for the user comes before
+    /// the query, so it is answered as any other internal failure.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TRequest">The type to read the body into.</typeparam>
+    /// <typeparam name="TUser">The type of the user.</typeparam>
+    /// <typeparam name="TQuery">The type of the query.</typeparam>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="toQuery">Turns the request, its body, and its user into a query.</param>
+    /// <param name="answer">Answers the query, with the token of <see cref="HttpContext.RequestAborted"/>.</param>
+    /// <returns>The result of the query.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/>, <paramref name="toQuery"/>, or <paramref name="answer"/> is
+    /// <see langword="null"/>.
+    /// </exception>
+    public static Task<TResult> AskAsync<TRequest, TUser, TQuery, TResult>(
+        HttpContext httpContext,
+        Func<HttpContext, TRequest, TUser, TQuery> toQuery,
+        Func<TQuery, CancellationToken, Task<TResult>> answer)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(toQuery);
+        ArgumentNullException.ThrowIfNull(answer);
+
+        return Queries.AskAsync(httpContext, Queries.Asynchronous(toQuery), answer);
+    }
+
+    /// <summary>
+    /// Answers a query in a handler of the application, as
+    /// <see cref="AskAsync{TRequest, TUser, TQuery, TResult}(HttpContext, Func{HttpContext, TRequest, TUser, TQuery}, Func{TQuery, CancellationToken, Task{TResult}})"/>
+    /// does, with a function that turns the request into a query asynchronously, such as one that
+    /// asks a service for an ID.
+    /// </summary>
+    /// <typeparam name="TRequest">The type to read the body into.</typeparam>
+    /// <typeparam name="TUser">The type of the user.</typeparam>
+    /// <typeparam name="TQuery">The type of the query.</typeparam>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="toQuery">
+    /// Turns the request, its body, and its user into a query, with the token of
+    /// <see cref="HttpContext.RequestAborted"/>.
+    /// </param>
+    /// <param name="answer">Answers the query, with the token of <see cref="HttpContext.RequestAborted"/>.</param>
+    /// <returns>The result of the query.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/>, <paramref name="toQuery"/>, or <paramref name="answer"/> is
+    /// <see langword="null"/>.
+    /// </exception>
+    public static Task<TResult> AskAsync<TRequest, TUser, TQuery, TResult>(
+        HttpContext httpContext,
+        Func<HttpContext, TRequest, TUser, CancellationToken, Task<TQuery>> toQuery,
+        Func<TQuery, CancellationToken, Task<TResult>> answer)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(toQuery);
+        ArgumentNullException.ThrowIfNull(answer);
+
+        return Queries.AskAsync(httpContext, toQuery, answer);
+    }
+
+    /// <summary>
     /// Answers with a result, such as the one of a query, as JSON, with the status 200.
     /// </summary>
     /// <remarks>

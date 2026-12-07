@@ -240,6 +240,54 @@ public static class HttpApi
     }
 
     /// <summary>
+    /// Answers a query that a handler of the application has built, such as with
+    /// <see cref="AskAsync{TRequest, TUser, TQuery, TResult}(HttpContext, Func{HttpContext, TRequest, TUser, TQuery}, Func{TQuery, CancellationToken, Task{TResult}})"/>,
+    /// the same way the queries of the HTTP API do once they have built theirs.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Without a reading, it answers the query, and answers with its result, as
+    /// <see cref="RespondResultAsync{TResult}"/> does. With a reading, it first waits for the
+    /// revision that the caller names in <c>Wait-For-Revision</c>, as
+    /// <see cref="AwaitAsync"/> does. A revisioned reading (see <see cref="Reading.Revisioned"/>)
+    /// then reads the revision of the view, and answers with <c>304 Not Modified</c> if the caller
+    /// names the tag of the answer in <c>If-None-Match</c>, and with the result, its revision in the
+    /// header <c>Revision</c>, and its tag in the header <c>ETag</c> otherwise.
+    /// </para>
+    /// <para>
+    /// The tag is built from the revision, the path and the query string of the request, the query
+    /// with every one of its fields, and what the reading varies with. A view that has seen nothing
+    /// has no revision, and a query that holds a function, a pointer, or itself cannot be written
+    /// down, so its answer goes without a tag.
+    /// </para>
+    /// <para>
+    /// Answering is the last step of a handler, so a failure is answered as well, as
+    /// <see cref="RespondErrorAsync"/> does, rather than thrown.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TQuery">The type of the query.</typeparam>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="query">The query.</param>
+    /// <param name="answer">Answers the query, with the token of <see cref="HttpContext.RequestAborted"/>.</param>
+    /// <param name="reading">How the query reads its view, or <see langword="null"/> for a query that does not wait.</param>
+    /// <returns>A task that completes once the answer is written.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/> or <paramref name="answer"/> is <see langword="null"/>.
+    /// </exception>
+    public static Task AnswerAsync<TQuery, TResult>(
+        HttpContext httpContext,
+        TQuery query,
+        Func<TQuery, CancellationToken, Task<TResult>> answer,
+        Reading? reading = null)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(answer);
+
+        return Queries.AnswerAsync(httpContext, query, answer, reading);
+    }
+
+    /// <summary>
     /// Waits for the revision that the caller names in <c>Wait-For-Revision</c> (see
     /// <see cref="WaitForRevisionHeader"/>), for at most the given time, in a handler of the
     /// application that reads its own writes, as the queries of the HTTP API do.

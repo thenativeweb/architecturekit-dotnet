@@ -95,7 +95,59 @@ internal static class Queries
         }
     }
 
-    public static async Task RespondResultAsync<TResult>(HttpContext httpContext, TResult result)
+    // Answers a query that is built already: waits for the revision that the caller names, reads
+    // the revision of the view, and answers with 304 if the caller holds the answer already, or with
+    // the result, as the reading says. Answering is the last step of a handler, so a failure is
+    // answered as well, rather than thrown.
+    public static async Task AnswerAsync<TQuery, TResult>(
+        HttpContext httpContext,
+        TQuery query,
+        Func<TQuery, CancellationToken, Task<TResult>> answer,
+        Reading? reading)
+    {
+        string? revision = null;
+        string? tag = null;
+        TResult result;
+        try
+        {
+            if (reading is not null)
+            {
+                await AwaitAsync(httpContext, reading.View, reading.Wait).ConfigureAwait(false);
+
+                // An awaiting reading tags nothing, so it answers as a query without a reading does,
+                // without reading the revision.
+                if (reading.IsRevisioned)
+                {
+                    // The revision is read once, after waiting, and before the answer, so if the
+                    // projection moves on in between, the answer may be newer than its tag. The tag
+                    // can only understate it then, which is harmless: a caller that sends it again
+                    // gets a full answer once more, never 304 for a state that it has not seen.
+                    revision = await reading.View.GetRevisionAsync(httpContext.RequestAborted).ConfigureAwait(false);
+                    tag = EntityTags.Of(httpContext, revision, query, reading.Varies);
+
+                    if (revision is not null && tag is not null && EntityTags.AreHeldBy(httpContext, tag))
+                    {
+                        KitAnswer.WriteUnchanged(httpContext, revision, tag);
+
+                        return;
+                    }
+                }
+            }
+
+            result = await answer(query, httpContext.RequestAborted).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            await Failures.AnswerAsync(httpContext, exception).ConfigureAwait(false);
+
+            return;
+        }
+
+        await RespondResultAsync(httpContext, result, revision, tag).ConfigureAwait(false);
+    }
+
+    // Answers with a result, and with the revision that it shows and its tag, if there are any.
+    public static async Task RespondResultAsync<TResult>(HttpContext httpContext, TResult result, string? revision = null, string? tag = null)
     {
         // The result is encoded in full before anything is written, so that a result that cannot
         // be encoded still gets an answer of its own. It is a mistake of the application, whatever
@@ -112,6 +164,8 @@ internal static class Queries
             return;
         }
 
-        await KitAnswer.WriteJsonAsync(httpContext, encoded).ConfigureAwait(false);
+        // The revision comes only with the result, so that a result that cannot be encoded is
+        // answered without the revision of an answer that never came.
+        await KitAnswer.WriteJsonAsync(httpContext, encoded, revision, tag).ConfigureAwait(false);
     }
 }

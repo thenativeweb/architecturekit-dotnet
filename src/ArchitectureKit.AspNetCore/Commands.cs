@@ -1,0 +1,62 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArchitectureKit.AspNetCore;
+
+// Handles a command: determines the user, reads the body, turns both into a command, and executes
+// it. The user comes first, so that a caller who is not allowed in learns nothing about the body,
+// and the function that turns the request into a command only gets a body that fits.
+internal static class Commands
+{
+    public static async Task<Handled<TCommand>> HandleAsync<TRequest, TUser, TCommand, TState>(
+        HttpContext httpContext,
+        Func<HttpContext, TRequest, TUser, CancellationToken, Task<TCommand>> toCommand,
+        Decider<TCommand, TState> decider)
+        where TCommand : ICommand
+    {
+        var user = await HttpApi.UserOfAsync<TUser>(httpContext).ConfigureAwait(false);
+        var request = await Bodies.OfAsync<TRequest>(httpContext).ConfigureAwait(false);
+        var command = await ToCommandAsync(httpContext, request, user, toCommand).ConfigureAwait(false);
+
+        // The command is handed out with a failure as well, since a handler may want to answer with
+        // something that it holds, such as an ID that it made up.
+        try
+        {
+            // An application whose commands all run elsewhere, or a test of its queries, needs no
+            // store, so a missing one fails the command, and not the start of the application.
+            var store = httpContext.RequestServices.GetService<Store>()
+                ?? throw new InvalidOperationException("The HTTP API has no store to execute the command with; register one with AddArchitectureKit.");
+
+            var events = await store.ExecuteAsync(decider, command, httpContext.RequestAborted).ConfigureAwait(false);
+
+            return new Handled<TCommand>(command, events);
+        }
+        catch (Exception exception)
+        {
+            Handled.Attach(exception, command);
+
+            throw;
+        }
+    }
+
+    private static async Task<TCommand> ToCommandAsync<TRequest, TUser, TCommand>(
+        HttpContext httpContext,
+        TRequest request,
+        TUser user,
+        Func<HttpContext, TRequest, TUser, CancellationToken, Task<TCommand>> toCommand)
+    {
+        try
+        {
+            return await toCommand(httpContext, request, user, httpContext.RequestAborted).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            BeforeRunning.Mark(exception);
+
+            throw;
+        }
+    }
+}

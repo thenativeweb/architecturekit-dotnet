@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using EventSourcingDb.Types;
 using Microsoft.AspNetCore.Http;
@@ -61,6 +62,87 @@ public static class HttpApi
         // Without a request, whether the caller went away cannot be told, so a cancellation counts
         // as one by its type alone.
         return StatusTable.Decide(exception, hasCallerGoneAway: true).Status;
+    }
+
+    /// <summary>
+    /// Handles a command in a handler of the application: determines the user, reads the body,
+    /// turns both into a command, and executes it with the store, the same way the commands of
+    /// the HTTP API do.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The user is determined as by <see cref="UserOfAsync{TUser}(HttpContext)"/>, and the body is
+    /// read into <typeparamref name="TRequest"/> as by <see cref="BodyOfAsync{TBody}(HttpContext)"/>,
+    /// in this order, so that a caller who is not allowed in learns nothing about the body, and
+    /// <paramref name="toCommand"/> only gets a body that fits.
+    /// </para>
+    /// <para>
+    /// A failure is thrown, to be answered with <see cref="RespondErrorAsync"/>. A failure after
+    /// the request was turned into a command carries the command, which
+    /// <see cref="Handled.TryGetCommand{TCommand}"/> gets from it. An unknown outcome, or a view
+    /// that did not catch up, from <paramref name="toCommand"/> or the function for the user is no
+    /// outcome of the command, so it is answered as any other internal failure.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TRequest">The type to read the body into.</typeparam>
+    /// <typeparam name="TUser">The type of the user.</typeparam>
+    /// <typeparam name="TCommand">The type of the command.</typeparam>
+    /// <typeparam name="TState">The type of the state that the command is decided on.</typeparam>
+    /// <param name="httpContext">The request to handle.</param>
+    /// <param name="toCommand">Turns the request, its body, and its user into a command.</param>
+    /// <param name="decider">Decides on the command.</param>
+    /// <returns>The command, together with the events that it wrote.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/>, <paramref name="toCommand"/>, or <paramref name="decider"/>
+    /// is <see langword="null"/>.
+    /// </exception>
+    public static Task<Handled<TCommand>> HandleAsync<TRequest, TUser, TCommand, TState>(
+        HttpContext httpContext,
+        Func<HttpContext, TRequest, TUser, TCommand> toCommand,
+        Decider<TCommand, TState> decider)
+        where TCommand : ICommand
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(toCommand);
+        ArgumentNullException.ThrowIfNull(decider);
+
+        return Commands.HandleAsync<TRequest, TUser, TCommand, TState>(
+            httpContext,
+            (context, request, user, _) => Task.FromResult(toCommand(context, request, user)),
+            decider);
+    }
+
+    /// <summary>
+    /// Handles a command in a handler of the application, as
+    /// <see cref="HandleAsync{TRequest, TUser, TCommand, TState}(HttpContext, Func{HttpContext, TRequest, TUser, TCommand}, Decider{TCommand, TState})"/>
+    /// does, with a function that turns the request into a command asynchronously, such as one
+    /// that asks a service for an ID.
+    /// </summary>
+    /// <typeparam name="TRequest">The type to read the body into.</typeparam>
+    /// <typeparam name="TUser">The type of the user.</typeparam>
+    /// <typeparam name="TCommand">The type of the command.</typeparam>
+    /// <typeparam name="TState">The type of the state that the command is decided on.</typeparam>
+    /// <param name="httpContext">The request to handle.</param>
+    /// <param name="toCommand">
+    /// Turns the request, its body, and its user into a command, and gets the token of the request.
+    /// </param>
+    /// <param name="decider">Decides on the command.</param>
+    /// <returns>The command, together with the events that it wrote.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/>, <paramref name="toCommand"/>, or <paramref name="decider"/>
+    /// is <see langword="null"/>.
+    /// </exception>
+    public static Task<Handled<TCommand>> HandleAsync<TRequest, TUser, TCommand, TState>(
+        HttpContext httpContext,
+        Func<HttpContext, TRequest, TUser, CancellationToken, Task<TCommand>> toCommand,
+        Decider<TCommand, TState> decider)
+        where TCommand : ICommand
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(toCommand);
+        ArgumentNullException.ThrowIfNull(decider);
+
+        return Commands.HandleAsync(httpContext, toCommand, decider);
     }
 
     /// <summary>

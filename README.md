@@ -781,6 +781,157 @@ if (Handled.TryGetCommand<BorrowBook>(exception, out var command))
 }
 ```
 
+### Answering Queries
+
+A query is asked with the method `QUERY`, which HTTP defines in RFC 10008. Like `GET`, it is safe, so it changes nothing, but like `POST`, it carries a body, so a query takes its input from the body, as a command does. To answer a query over HTTP, map it with `MapQuery`, with the route pattern of the query, a function that turns the request, its body, and its user into the query, and a function that answers the query:
+
+```csharp
+public sealed record ListBooksRequest(bool OnlyAvailable, int Limit);
+```
+
+```csharp
+app.MapQuery(
+    "/books",
+    (HttpContext _, ListBooksRequest request, Reader _) => new ListBooks(request.OnlyAvailable, request.Limit),
+    (ListBooks query, CancellationToken cancellationToken) => ListBooksAsync(catalog, query, cancellationToken));
+```
+
+The caller sends the input as JSON, as for a command:
+
+```shell
+curl -X QUERY http://localhost:5000/books \
+  -H "Content-Type: application/json" \
+  -d '{"onlyAvailable":true,"limit":10}'
+```
+
+For every request, the endpoint determines the user, and reads the body into the type of the second parameter, in this order, as for a command (see [Handling Commands](#handling-commands)). Then it turns both into the query, answers the query with the function, which gets the token of `HttpContext.RequestAborted`, and answers with `200 OK` and the result as JSON, with `Cache-Control: no-store`, so that no cache keeps it (see [Reading Your Own Writes over HTTP](#reading-your-own-writes-over-http)). A query without input, such as one that takes everything it needs from the path, reads its body as `NoBody`, and as for a command, a request without a body that a browser sends from another origin is answered with `403 Forbidden` (see [Reading Bodies](#reading-bodies)).
+
+The result is encoded with the JSON options of the application, which `ConfigureHttpJsonOptions` sets, as ASP.NET Core encodes the result of a handler: by the type that the function declares, unless the result has a type derived from it, which is encoded with all of its fields, while a type with `[JsonPolymorphic]` decides itself how to encode the types derived from it. So a list or a dictionary that is `null` is answered as `null`, and an empty one as `[]` or `{}`, at every depth. A result that cannot be encoded, for example because it holds `double.NaN`, or because a converter writes nothing or throws, is a programming error, which is answered with `500 Internal Server Error`, and logged, whatever the converter threw. The result is encoded in full before anything is written, so that such a failure still gets an answer of its own.
+
+A failure is answered as by `HttpApi.RespondErrorAsync`. As for a command, an exception of the function that turns the request into the query keeps its status code, so it throws a `MalformedRequestException` for parameters that do not fit, or a `ForbiddenException` for a caller who may not ask, while any other exception is a programming error, which is answered with `500 Internal Server Error`. The function may be asynchronous as well, such as one that asks a service, and then gets the token of `HttpContext.RequestAborted`. If the function that answers the query throws a `NoItemsException`, as `SingleItemAsync` does if no item matches, the request is answered with `404 Not Found` and `The requested resource was not found.`, unless the function says itself what was not found, with a `NotFoundException` (see [Mapping Errors to Status Codes](#mapping-errors-to-status-codes)).
+
+`MapQuery` maps only the method `QUERY`, so ASP.NET Core answers a request with any other method itself, with `405 Method Not Allowed` and `Allow: QUERY`. It returns the builder of the endpoint, as `MapCommand` does, and throws an `InvalidOperationException` if no function determines a user of its type. Queries need no store, so an application that only answers queries may leave out `AddArchitectureKit`.
+
+To answer a query in a handler of your own, such as one that answers in a format of its own, call `HttpApi.AskAsync`, which does what `MapQuery` does before it answers, and returns the result. Such a handler may use another method than `QUERY`, for example `GET` for a CSV export that a browser downloads from a link. A `GET` request carries no body, so its function reads the body as `NoBody`, and takes the input from the URL instead. Answer the result with `HttpApi.RespondResultAsync`, as `MapQuery` does, or in a format of your own, and a failure with `HttpApi.RespondErrorAsync`:
+
+```csharp
+app.MapGet("/books.csv", async (HttpContext httpContext) =>
+{
+    try
+    {
+        var entries = await HttpApi.AskAsync(
+            httpContext,
+            (HttpContext context, NoBody _, Reader _) => new ListBooks(context.Request.Query["available"] == "true", 0),
+            (ListBooks query, CancellationToken cancellationToken) => ListBooksAsync(catalog, query, cancellationToken));
+
+        httpContext.Response.ContentType = "text/csv";
+        // ...
+    }
+    catch (Exception exception)
+    {
+        await HttpApi.RespondErrorAsync(httpContext, exception);
+    }
+});
+```
+
+`AskAsync` hands on a failure as it is. To answer a query that a handler has built itself, as `MapQuery` does, call `HttpApi.AnswerAsync` with the query, the function that answers it, and a reading, if any (see [Reading Your Own Writes over HTTP](#reading-your-own-writes-over-http)), which answers a failure itself.
+
+*Note that a `GET` request without a body passes from any origin, unlike a `QUERY` request without one, since `GET` must not change anything (see [Reading Bodies](#reading-bodies)).*
+
+### Reading Your Own Writes over HTTP
+
+To let a caller read its own writes, pass a reading of a view that implements `IRevisioned` to `MapQuery`, such as one whose projection is tracked (see [Reading Your Own Writes](#reading-your-own-writes)):
+
+```csharp
+app.MapQuery(
+    "/books",
+    (HttpContext _, ListBooksRequest request, Reader _) => new ListBooks(request.OnlyAvailable, request.Limit),
+    (ListBooks query, CancellationToken cancellationToken) => ListBooksAsync(catalog, query, cancellationToken),
+    Reading.Revisioned(catalog));
+```
+
+After sending a command, the caller takes the revision from the answer and sends it in the `Wait-For-Revision` header of the query:
+
+```shell
+curl -X QUERY http://localhost:5000/books \
+  -H "Content-Type: application/json" \
+  -H "Wait-For-Revision: 42" \
+  -d '{"onlyAvailable":true,"limit":10}'
+```
+
+The endpoint waits until the view has reached this revision, but at most for `HttpApi.DefaultWait`, which is five seconds, unless `Revisioned` gets a wait of its own. Then it answers with what the view holds, even if the time has run out. Without the header, or with an empty one, it does not wait at all. A value that is not a revision is answered with `400 Bad Request`, and a message such as `The value 'soon' is not a revision, since a revision is a decimal number from 0 to 9223372036854775807.`. If the view fails while it waits, or cannot read its revision afterwards, the failure is answered as any other one. The time is measured with the `TimeProvider` of the application, if it registers one.
+
+Once the view has seen at least one event, the answer names its revision in the `Revision` header, and carries an `ETag` and `Cache-Control: private, no-cache`. `no-cache` makes a cache ask again before it hands out the answer, and `private` keeps shared caches, such as proxies, from keeping it at all. If the caller sends the `ETag` back in `If-None-Match`, asks the same, and the view has not changed since, the query is not answered, and the request is answered with `304 Not Modified`, which carries the same headers, and no body. `If-None-Match` is read as HTTP has it: it may hold a list of tags, separated by commas, on one line or on several, or `*`, which stands for any tag, and a tag also counts if it is marked as weak, as `W/"..."`, which a proxy does when it compresses the answer. Browsers never cache answers to `QUERY`, so they never send `If-None-Match` for one. The `ETag` only helps a client that keeps it and sends it itself, such as one of your own.
+
+Every other answer of the kit carries no revision, and says `Cache-Control: no-store`, so that no cache keeps it. That holds for the answer to a command, for every failure, and for the answer to a query without a revisioned reading, or whose view has not seen any event yet. Without a word on caching, HTTP would let a cache keep such an answer for a while it picks itself, and hand it out again.
+
+The `ETag` holds the path and the parameters of the request, and the query with every field, also one that JSON leaves out. So two callers get the same `ETag` only if they ask the same: a query that holds the user, or anything else that tells callers apart, gets an `ETag` of its own for each of them. That matters as soon as callers share a client that keeps the tags, one after the other, since it asks with the `ETag` it kept for the one before. The query is built before the endpoint waits or compares the `ETag`, so a caller who may not ask is refused first. This holds as long as the answer depends on nothing but the query and the view, which is why the function that answers the query sees neither the request nor the user. Three things get past it:
+
+- The clock, or anything else outside the events. Put such a value into the query, or name it with `Varying`, as shown below.
+- Another view. The revision is that of the view of the reading, so an answer that also reads from another view does not notice when that one changes.
+- The request. A value that a middleware stores in the request, such as in `HttpContext.Items`, never shows up in the `ETag`. Put it into the query instead.
+
+A query that holds a delegate or a pointer, or a value that holds itself, cannot be written into an `ETag`, so its answer goes without one, but with its revision.
+
+If an answer depends on more than the view, for example on the current date, the simplest way is to put that value into the query, since the query is part of the `ETag`:
+
+```csharp
+public sealed record ListOverdueBooks(DateOnly Today);
+```
+
+```csharp
+app.MapQuery(
+    "/books/overdue",
+    (HttpContext _, NoBody _, Reader _) => new ListOverdueBooks(DateOnly.FromDateTime(DateTime.UtcNow)),
+    (ListOverdueBooks query, CancellationToken cancellationToken) => ListOverdueBooksAsync(catalog, query, cancellationToken),
+    Reading.Revisioned(catalog));
+```
+
+Here, `ListOverdueBooksAsync` answers with the books that were due before `Today`. If the answer takes such a value from elsewhere instead, for example because it reads the clock itself, name it with `Varying`, with a function that receives the request and returns a value that changes whenever the answer would, which becomes part of the `ETag` as well:
+
+```csharp
+Reading.Revisioned(catalog).Varying(_ => DateOnly.FromDateTime(DateTime.UtcNow).ToString("O", CultureInfo.InvariantCulture))
+```
+
+*Note that such a value, whether it is part of the query or comes from `Varying`, holds the time only as precisely as the answer depends on it, such as the day or the hour, never as an instant. An instant differs on every request, and so does every `ETag`, so the answer would never be `304 Not Modified`.*
+
+Some answers depend on more than the query and `Varying` can capture, for example on the instant, on the configuration, or on another view. A tag would then tell a caller that nothing has changed when it has. To let the caller read its own writes all the same, pass `Reading.Awaiting` instead. It waits exactly as `Revisioned` does, but tags nothing: the answer carries neither a `Revision` header nor an `ETag`, says `Cache-Control: no-store`, as every answer without a revision does, and is never `304 Not Modified`:
+
+```csharp
+app.MapQuery(
+    "/books/{id}/loan-preview",
+    (HttpContext httpContext, NoBody _, Reader _) => new PreviewLoan(httpContext.Request.RouteValues["id"]?.ToString() ?? ""),
+    (PreviewLoan query, CancellationToken cancellationToken) => PreviewLoanAsync(catalog, loanPeriod, query, cancellationToken),
+    Reading.Awaiting(catalog));
+```
+
+Here, `PreviewLoanAsync` tells whether the book is available, which the caller wants to see right after returning it, and until when it would be borrowed, which depends on the current time and on the loan period, which comes from the configuration.
+
+So use `Revisioned` while the answer depends on nothing but the query and the view, plus what `Varying` adds, since the `ETag` then saves sending an answer that has not changed. Use `Awaiting` for an answer that depends on more, and no reading for a query whose caller never needs to read its own writes.
+
+*Note that a wait below zero, or longer than .NET waits for, which is 2^32-2 milliseconds, throws an `ArgumentOutOfRangeException`. If a caller sends several values of `Wait-For-Revision`, only the first one counts. `HttpApi.WaitForRevisionHeader` and `HttpApi.RevisionHeader` hold the names of the two headers.*
+
+To wait in a handler of your own, such as one that answers in another format than JSON, call `HttpApi.AwaitAsync` with the request, the view, and the wait, if any. It returns once the view has reached the revision that the request names, at once if it names none, and once the time has run out, which is no failure, so that the handler answers with what the view holds. It throws a `MalformedRequestException` that holds a `NotARevisionException` for a value that is not a revision, and an `OperationCanceledException` once the request has ended. Determine the user first, so that nobody can make the server wait without being allowed to ask:
+
+```csharp
+app.MapGet("/books.csv", async (HttpContext httpContext) =>
+{
+    try
+    {
+        await HttpApi.UserOfAsync<Reader>(httpContext);
+        await HttpApi.AwaitAsync(httpContext, catalog);
+
+        // ...
+    }
+    catch (Exception exception)
+    {
+        await HttpApi.RespondErrorAsync(httpContext, exception);
+    }
+});
+```
+
+*Note that such a handler answers with neither an `ETag` nor `304 Not Modified`. Those come with a revisioned reading, which ties the `ETag` to the query, so that callers never share one by accident. To answer a query that a handler builds itself with both, call `HttpApi.AnswerAsync` with a revisioned reading.*
+
 ## Testing
 
 To test deciders and projections without a database, and to start a database for the tests that need one, install the testing package:

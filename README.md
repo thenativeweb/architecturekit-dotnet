@@ -534,7 +534,7 @@ To test a query, call its function with a view that a projection was driven into
 
 ## HTTP
 
-To answer the commands and queries of an application over HTTP with ASP.NET Core, install the package for it:
+To answer the commands and queries of an application over HTTP with ASP.NET Core, and whether it is healthy, install the package for it:
 
 ```shell
 dotnet add package ArchitectureKit.AspNetCore
@@ -934,6 +934,65 @@ app.MapGet("/books.csv", async (HttpContext httpContext) =>
 ```
 
 *Note that such a handler answers with neither an `ETag` nor `304 Not Modified`. Those come with a revisioned reading, which ties the `ETag` to the query, so that callers never share one by accident. To answer a query that a handler builds itself with both, call `HttpApi.AnswerAsync` with a revisioned reading.*
+
+### Checking Health over HTTP
+
+An orchestrator such as Kubernetes regularly asks an application whether it can serve requests, and whether it is alive. To answer both by the state of the projections that are registered with the container, map `MapReadiness` and `MapLiveness` to paths of your choice. They list each projection by the name it was given with `ProjectionOptions.Name`:
+
+```csharp
+builder.Services.AddProjection<CatalogProjection>(Subjects.Tree("/books"), new ProjectionOptions { Name = "catalog" });
+
+var app = builder.Build();
+
+app.MapReadiness("/health/ready");
+app.MapLiveness("/health/alive");
+```
+
+The endpoints look at the runs with every request, since the application starts them only once it starts, but before its server takes the first request. They answer any method, and ask for no user, so they need neither `AddHttpApi` nor `AddPublicHttpApi`.
+
+*Note that a projection without a name, or two projections of the same name, make `MapReadiness` and `MapLiveness` throw an `InvalidOperationException`, since the answer tells the projections apart by their names.*
+
+To judge by runs that you started yourself, such as with `StartProjection`, hand them over. The endpoints keep a list of their own, so changing the given one later does not change what they watch:
+
+```csharp
+app.MapReadiness("/health/ready", [catalogRun]);
+app.MapLiveness("/health/alive", [catalogRun]);
+```
+
+*Note that a missing run, a run without a name, or two runs of the same name throw an `ArgumentException`.*
+
+Both answer with `200 OK` or `503 Service Unavailable`, depending on where the projections stand:
+
+| Projection | `MapReadiness` | `MapLiveness` |
+| --- | --- | --- |
+| catches up for the first time | `503` | `200` |
+| cannot reach the database at the start | `503` | `200` |
+| is live | `200` | `200` |
+| reconnects after it has caught up | `200` | `200` |
+| has stopped | `503` | `503` |
+
+The application is ready once every projection has caught up, since a half-built view answers wrongly. A projection that reconnects later on, for example because the database restarts, keeps it ready: its view is behind, but consistent, and every instance shares the database, so taking them all out would answer nothing instead of something that is behind. A projection that has stopped makes the application neither ready nor alive, since its view never changes again. The orchestrator then restarts the application, which builds the view anew, with a configuration that may have been fixed in the meantime. There is no time limit for reconnecting, since a restart does not bring the database back. Without any projection, the application is ready and alive.
+
+The body of `MapReadiness` tells whether the application is ready, and where each projection stands, ordered by their names:
+
+```json
+{
+  "isReady": true,
+  "projections": {
+    "catalog": {
+      "phase": "live",
+      "since": "2026-12-07T10:00:00.1234567Z",
+      "hasCaughtUp": true,
+      "attempts": 0,
+      "revision": "42"
+    }
+  }
+}
+```
+
+Each projection is described by its `Status`: the `phase` is `catching-up`, `live`, `reconnecting`, or `stopped`, `since` tells in UTC when that phase began, and the `revision` is empty while the projection has committed nothing. The body of `MapLiveness` has the same shape, but tells whether the application is alive, with `isAlive` instead of `isReady`. Both answers say `Cache-Control: no-store`, so that no cache keeps them.
+
+*Note that the body does not tell why a projection reconnects or has stopped, since health checks are usually reachable without signing in, and the reason may name internal addresses. The store logs every reconnect with its reason, and a projection that is registered with the container and fails for good is logged, and stops the application (see [Hosting Projections](#hosting-projections)). For a run that you started yourself, log it, for example by awaiting its `Completion`, which fails with the failure that the run ended with.*
 
 ## Testing
 

@@ -22,4 +22,12 @@ internal static partial class HttpApiLog
         Level = LogLevel.Information,
         Message = "The request {Method} '{Route}' was refused with the status {Status}.")]
     public static partial void Refused(ILogger logger, Exception refusal, string method, string route, int status);
+
+    // The command has succeeded, so its answer has the status 200, which the message needs not
+    // name, while the fields it could not add are a failure of the server.
+    [LoggerMessage(
+        EventId = 102,
+        Level = LogLevel.Error,
+        Message = "The request {Method} '{Route}' succeeded, but was answered with its revision alone, since the fields to add could not be determined.")]
+    public static partial void AnsweredIncompletely(ILogger logger, Exception failure, string method, string route);
 }

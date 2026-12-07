@@ -34,6 +34,20 @@ internal static class Failures
         return KitAnswer.WriteMessageAsync(httpContext, status, message);
     }
 
+    // Answers a mistake of the application with 500, whatever the exceptions that it holds would
+    // decide, since their statuses belong to what the application did, and not to the request.
+    public static Task AnswerInternalAsync(HttpContext httpContext, Exception exception)
+    {
+        LogFailure(httpContext, exception, StatusCodes.Status500InternalServerError);
+
+        return KitAnswer.WriteMessageAsync(httpContext, StatusCodes.Status500InternalServerError, InternalText);
+    }
+
+    public static void LogIncompleteAnswer(HttpContext httpContext, Exception exception)
+    {
+        HttpApiLog.AnsweredIncompletely(LoggerOf(httpContext), exception, httpContext.Request.Method, RouteOf(httpContext));
+    }
+
     // Behind the timeouts of ASP.NET Core, the token of the request ends with the caller and with
     // the timeout, so only the token of the timeout tells them apart.
     private static bool HasCallerGoneAway(HttpContext httpContext)

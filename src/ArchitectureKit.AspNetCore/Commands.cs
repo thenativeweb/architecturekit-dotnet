@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
@@ -13,7 +14,8 @@ internal static class Commands
 {
     public static RequestDelegate Route<TRequest, TUser, TCommand, TState>(
         Func<HttpContext, TRequest, TUser, CancellationToken, Task<TCommand>> toCommand,
-        Decider<TCommand, TState> decider)
+        Decider<TCommand, TState> decider,
+        Func<Handled<TCommand>, CancellationToken, Task<object?>>? adding)
         where TCommand : ICommand =>
         async httpContext =>
         {
@@ -29,7 +31,42 @@ internal static class Commands
                 return;
             }
 
-            await KitAnswer.WriteRevisionAsync(httpContext, Revision.Of(handled.Events)).ConfigureAwait(false);
+            object? fields = null;
+            if (adding is not null)
+            {
+                try
+                {
+                    fields = await adding(handled, httpContext.RequestAborted).ConfigureAwait(false);
+                }
+                catch (Exception exception) when (StatusTable.HasStatusOfItsOwn(exception))
+                {
+                    // The command has succeeded, which the caller has to learn, so that it does
+                    // not simply try again, together with the revision to read its own write with.
+                    // A value that came with the failure cannot be told from one that did not, so
+                    // the answer has no fields at all.
+                    Failures.LogIncompleteAnswer(httpContext, exception);
+                }
+                catch (Exception exception)
+                {
+                    await Failures.AnswerAsync(httpContext, exception).ConfigureAwait(false);
+
+                    return;
+                }
+            }
+
+            JsonElement? encodedFields;
+            try
+            {
+                encodedFields = AnswerFields.Encode(httpContext, fields);
+            }
+            catch (InvalidOperationException exception)
+            {
+                await Failures.AnswerInternalAsync(httpContext, exception).ConfigureAwait(false);
+
+                return;
+            }
+
+            await KitAnswer.WriteRevisionAsync(httpContext, Revision.Of(handled.Events), encodedFields).ConfigureAwait(false);
         };
 
     // A function that turns a request into a command synchronously, as one that does so
@@ -38,6 +75,11 @@ internal static class Commands
     public static Func<HttpContext, TRequest, TUser, CancellationToken, Task<TCommand>> Asynchronous<TRequest, TUser, TCommand>(
         Func<HttpContext, TRequest, TUser, TCommand> toCommand) =>
         (httpContext, request, user, _) => Task.FromResult(toCommand(httpContext, request, user));
+
+    // The same for a function that adds fields to the answer, which may be left out.
+    public static Func<Handled<TCommand>, CancellationToken, Task<object?>>? Asynchronous<TCommand>(
+        Func<Handled<TCommand>, object?>? adding) =>
+        adding is null ? null : (handled, _) => Task.FromResult(adding(handled));
 
     public static async Task<Handled<TCommand>> HandleAsync<TRequest, TUser, TCommand, TState>(
         HttpContext httpContext,

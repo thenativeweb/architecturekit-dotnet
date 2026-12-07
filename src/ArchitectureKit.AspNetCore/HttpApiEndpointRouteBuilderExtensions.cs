@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,8 +10,8 @@ using Microsoft.AspNetCore.Routing;
 namespace ArchitectureKit.AspNetCore;
 
 /// <summary>
-/// Maps the commands and queries of an HTTP API on top of ArchitectureKit to endpoints of ASP.NET
-/// Core.
+/// Maps the commands, queries, and health checks of an HTTP API on top of ArchitectureKit to
+/// endpoints of ASP.NET Core.
 /// </summary>
 public static class HttpApiEndpointRouteBuilderExtensions
 {
@@ -312,6 +313,151 @@ public static class HttpApiEndpointRouteBuilderExtensions
         _ = UserFunction<TUser>.Of(endpoints.ServiceProvider);
 
         return endpoints.MapMethods(pattern, [HttpMethods.Query], Queries.Route(toQuery, answer, reading));
+    }
+
+    /// <summary>
+    /// Maps an endpoint that answers whether the application can serve requests, judged by the
+    /// projections that are registered with the container, so that an orchestrator such as
+    /// Kubernetes only sends requests once the views are built.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It answers <c>200 OK</c> once every projection has caught up, and
+    /// <c>503 Service Unavailable</c> while one of them has not caught up for the first time yet,
+    /// also if it reconnects because the database cannot be reached at the start, or once one of
+    /// them has stopped. A projection that reconnects after it has caught up keeps the application
+    /// ready: its view is behind, but consistent, and every instance shares the database it waits
+    /// for, so taking them all out would answer nothing instead of something that is behind.
+    /// Without any projection, the application is ready.
+    /// </para>
+    /// <para>
+    /// The answer is JSON that must not be cached, and that tells where each projection stands, by
+    /// its name, but not why it reconnects or has stopped, since the reason may name internal
+    /// addresses:
+    /// <c>{"isReady":true,"projections":{"catalog":{"phase":"live","since":"2026-12-07T10:00:00Z","hasCaughtUp":true,"attempts":0,"revision":"42"}}}</c>.
+    /// The endpoint answers any method, and asks for no user.
+    /// </para>
+    /// <para>
+    /// The projections are those registered with <c>AddProjection</c>,
+    /// <c>AddResumableProjection</c>, and <c>AddTransactionalProjection</c>, whose runs the
+    /// application starts before its server takes the first request (see
+    /// <see cref="DependencyInjection.ProjectionRuns"/>). It lists them by the names they were given with
+    /// <see cref="ProjectionOptions.Name"/>.
+    /// </para>
+    /// </remarks>
+    /// <param name="endpoints">The endpoints to add the endpoint to.</param>
+    /// <param name="pattern">The route pattern of the endpoint, such as <c>/health/ready</c>.</param>
+    /// <returns>A builder to configure the endpoint further.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="endpoints"/> or <paramref name="pattern"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// A projection that is registered with the container has no name, or two of them have the
+    /// same name.
+    /// </exception>
+    public static IEndpointConventionBuilder MapReadiness(this IEndpointRouteBuilder endpoints, [StringSyntax("Route")] string pattern)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+        ArgumentNullException.ThrowIfNull(pattern);
+
+        return endpoints.Map(pattern, Health.Registered(endpoints.ServiceProvider, Health.Readiness));
+    }
+
+    /// <summary>
+    /// Maps an endpoint that answers whether the application can serve requests, as
+    /// <see cref="MapReadiness(IEndpointRouteBuilder, string)"/> does, but judged by the given
+    /// runs, such as those started with <see cref="Store.StartProjection"/>.
+    /// </summary>
+    /// <remarks>
+    /// The endpoint keeps a list of its own, so that changing the given one later does not change
+    /// what it watches.
+    /// </remarks>
+    /// <param name="endpoints">The endpoints to add the endpoint to.</param>
+    /// <param name="pattern">The route pattern of the endpoint, such as <c>/health/ready</c>.</param>
+    /// <param name="runs">The runs to judge by.</param>
+    /// <returns>A builder to configure the endpoint further.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="endpoints"/>, <paramref name="pattern"/>, or <paramref name="runs"/> is
+    /// <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="runs"/> hold <see langword="null"/>, a run without a name, or two runs of
+    /// the same name.
+    /// </exception>
+    public static IEndpointConventionBuilder MapReadiness(this IEndpointRouteBuilder endpoints, [StringSyntax("Route")] string pattern, IEnumerable<ProjectionRun> runs)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+        ArgumentNullException.ThrowIfNull(pattern);
+        ArgumentNullException.ThrowIfNull(runs);
+
+        return endpoints.Map(pattern, Health.Given(runs, Health.Readiness));
+    }
+
+    /// <summary>
+    /// Maps an endpoint that answers whether the application is alive, judged by the projections
+    /// that are registered with the container, so that an orchestrator such as Kubernetes restarts
+    /// it once a projection has stopped.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It answers <c>200 OK</c> as long as every projection runs, even while it catches up or
+    /// reconnects, since a restart would only start that over, and
+    /// <c>503 Service Unavailable</c> once one of them has stopped: its view never changes again,
+    /// and a restart builds it anew, with a configuration that may have been fixed in the
+    /// meantime. Without any projection, the application is alive.
+    /// </para>
+    /// <para>
+    /// The answer, the projections, and their names are those of
+    /// <see cref="MapReadiness(IEndpointRouteBuilder, string)"/>, with the key <c>isAlive</c>
+    /// instead of <c>isReady</c>.
+    /// </para>
+    /// </remarks>
+    /// <param name="endpoints">The endpoints to add the endpoint to.</param>
+    /// <param name="pattern">The route pattern of the endpoint, such as <c>/health/alive</c>.</param>
+    /// <returns>A builder to configure the endpoint further.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="endpoints"/> or <paramref name="pattern"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// A projection that is registered with the container has no name, or two of them have the
+    /// same name.
+    /// </exception>
+    public static IEndpointConventionBuilder MapLiveness(this IEndpointRouteBuilder endpoints, [StringSyntax("Route")] string pattern)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+        ArgumentNullException.ThrowIfNull(pattern);
+
+        return endpoints.Map(pattern, Health.Registered(endpoints.ServiceProvider, Health.Liveness));
+    }
+
+    /// <summary>
+    /// Maps an endpoint that answers whether the application is alive, as
+    /// <see cref="MapLiveness(IEndpointRouteBuilder, string)"/> does, but judged by the given runs,
+    /// such as those started with <see cref="Store.StartProjection"/>.
+    /// </summary>
+    /// <remarks>
+    /// The endpoint keeps a list of its own, so that changing the given one later does not change
+    /// what it watches.
+    /// </remarks>
+    /// <param name="endpoints">The endpoints to add the endpoint to.</param>
+    /// <param name="pattern">The route pattern of the endpoint, such as <c>/health/alive</c>.</param>
+    /// <param name="runs">The runs to judge by.</param>
+    /// <returns>A builder to configure the endpoint further.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="endpoints"/>, <paramref name="pattern"/>, or <paramref name="runs"/> is
+    /// <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="runs"/> hold <see langword="null"/>, a run without a name, or two runs of
+    /// the same name.
+    /// </exception>
+    public static IEndpointConventionBuilder MapLiveness(this IEndpointRouteBuilder endpoints, [StringSyntax("Route")] string pattern, IEnumerable<ProjectionRun> runs)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+        ArgumentNullException.ThrowIfNull(pattern);
+        ArgumentNullException.ThrowIfNull(runs);
+
+        return endpoints.Map(pattern, Health.Given(runs, Health.Liveness));
     }
 
     // Every argument is checked for null before anything else, since the other checks may depend

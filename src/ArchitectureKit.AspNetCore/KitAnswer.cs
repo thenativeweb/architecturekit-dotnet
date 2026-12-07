@@ -52,7 +52,9 @@ internal static class KitAnswer
         WriteRevision(httpContext, revision, tag);
     }
 
-    private static Task WriteObjectAsync(HttpContext httpContext, int status, Action<Utf8JsonWriter> writeMembers)
+    // Answers with an object of the kit, whose members the given function writes, such as the
+    // answer of health.
+    public static Task WriteObjectAsync(HttpContext httpContext, int status, Action<Utf8JsonWriter> writeMembers)
     {
         var serializerOptions = ApplicationJson.OptionsOf(httpContext);
         var body = new ArrayBufferWriter<byte>();

@@ -675,7 +675,7 @@ The body is decoded with the JSON options of the application, which `ConfigureHt
 - A field that the type does not have is refused, unless the type takes unknown fields on purpose, with `[JsonExtensionData]`.
 - A field that occurs twice is refused, also in another case, if the options match names regardless of case.
 - A field takes `null` only if its type does, by the annotations of nullable reference types, and so does an item of a list, or a value of a dictionary, as the type of its field says, such as `List<string>` or `List<string?>`. A body of `null` is refused, unless its type takes any JSON, such as `JsonElement` or `object`.
-- An argument of a constructor without a default value, a `required` member, and the discriminator of an abstract type with `[JsonPolymorphic]` have to be there, while anything else that is missing keeps its default value.
+- An argument of a constructor without a default value, a `required` member, and the discriminator of an abstract type with `[JsonPolymorphic]` have to be there, while anything else that is missing keeps its default value. The discriminator may come anywhere in its object, since the members of an object have no order in JSON.
 - A number has to be written as a number, not as a string.
 - Comments, a comma after the last item, and anything but whitespace after the value are refused, and so is an empty body.
 

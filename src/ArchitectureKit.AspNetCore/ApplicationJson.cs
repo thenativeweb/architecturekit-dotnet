@@ -28,6 +28,16 @@ internal static class ApplicationJson
             type = value.GetType();
         }
 
-        return JsonSerializer.SerializeToUtf8Bytes(value, serializerOptions.GetTypeInfo(type));
+        var encoded = JsonSerializer.SerializeToUtf8Bytes(value, serializerOptions.GetTypeInfo(type));
+
+        // A converter of the application that writes nothing passes the serializer, which checks
+        // what a converter writes only inside of a value, but nothing is no JSON, so it is refused
+        // as any other value that cannot be encoded.
+        if (encoded.Length == 0)
+        {
+            throw new JsonException($"The value of the type {type} encodes to no JSON, since its converter writes nothing.");
+        }
+
+        return encoded;
     }
 }

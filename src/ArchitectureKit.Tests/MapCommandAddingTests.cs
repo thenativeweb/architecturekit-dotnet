@@ -184,6 +184,7 @@ public class MapCommandAddingTests(DatabaseFixture database)
     [InlineData("not a number", "The fields of the answer to a command could not be encoded.", true)]
     [InlineData("a value whose encoding fails with a status", "The fields of the answer to a command could not be encoded.", true)]
     [InlineData("a value whose encoding fails", "The fields of the answer to a command could not be encoded.", true)]
+    [InlineData("a value that encodes to no JSON", "The fields of the answer to a command could not be encoded.", true)]
     public async Task AnswersFieldsThatCannotBeUsedWith500(string fields, string reason, bool hasInnerException)
     {
         await using var application = await AddingAsync(_ => fields switch
@@ -194,6 +195,7 @@ public class MapCommandAddingTests(DatabaseFixture database)
             "a callback" => new { callback = (Action)(() => { }) },
             "not a number" => new { score = double.NaN },
             "a value whose encoding fails with a status" => new FailsToEncode(new NotFoundException("The cover is unknown.")),
+            "a value that encodes to no JSON" => new EncodesToNoJson(),
             _ => new FailsToEncode(new InvalidOperationException("The cover cannot be encoded.")),
         });
 
@@ -349,6 +351,18 @@ public class MapCommandAddingTests(DatabaseFixture database)
         public override EncodesToNull Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => throw new NotSupportedException();
 
         public override void Write(Utf8JsonWriter writer, EncodesToNull value, JsonSerializerOptions options) => writer.WriteNullValue();
+    }
+
+    [JsonConverter(typeof(EncodesToNoJsonConverter))]
+    public sealed class EncodesToNoJson;
+
+    public sealed class EncodesToNoJsonConverter : JsonConverter<EncodesToNoJson>
+    {
+        public override EncodesToNoJson Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => throw new NotSupportedException();
+
+        public override void Write(Utf8JsonWriter writer, EncodesToNoJson value, JsonSerializerOptions options)
+        {
+        }
     }
 
     [JsonConverter(typeof(FailsToEncodeConverter))]

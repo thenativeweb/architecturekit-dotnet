@@ -15,6 +15,11 @@ public sealed class TrimmedApplicationTests
 {
     private const string NullabilitySwitch = "System.Reflection.NullabilityInfoContext.IsSupported";
 
+    // System.Text.Json shares its metadata between options with the same settings, and the kit reads
+    // the annotations of a member once, so the type is one that no other test decodes, whose
+    // annotations are read while the switch is turned off.
+    public sealed record Wishlist(List<string> Titles);
+
     // An application that is trimmed, as one for Native AOT is, turns off reading the annotations of
     // nullable reference types by reflection, which then fails, so the kit cannot tell whether an
     // item takes null, and takes it, as System.Text.Json does.
@@ -27,9 +32,9 @@ public sealed class TrimmedApplicationTests
         {
             var exchange = new Exchange().WithBody("application/json", """{"titles":[null]}""");
 
-            var readingList = await HttpApi.BodyOfAsync<StrictDecodingTests.ReadingList>(exchange.HttpContext);
+            var wishlist = await HttpApi.BodyOfAsync<Wishlist>(exchange.HttpContext);
 
-            Assert.Null(Assert.Single(Assert.IsType<List<string>>(readingList.Titles)));
+            Assert.Null(Assert.Single(wishlist.Titles));
         }
         finally
         {

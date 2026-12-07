@@ -204,7 +204,7 @@ public static class ServiceCollectionExtensions
     {
         ProjectionOptions.ThrowIfInvalid(options);
 
-        services.AddSingleton(new ProjectionRegistration(start));
+        services.AddSingleton(new ProjectionRegistration(options?.Name, start));
         services.TryAddSingleton(_ => new ProjectionRuns());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, ProjectionHostedService>());
 

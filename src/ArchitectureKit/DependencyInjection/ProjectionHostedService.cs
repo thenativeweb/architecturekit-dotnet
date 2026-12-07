@@ -9,8 +9,10 @@ using Microsoft.Extensions.Logging;
 namespace ArchitectureKit.DependencyInjection;
 
 // How a projection that is registered with the container is started, with the store, and with
-// the token that stops it.
-internal sealed record ProjectionRegistration(Func<IServiceProvider, Store, CancellationToken, ProjectionRun> Start);
+// the token that stops it. It carries the name of the projection, which is known once it is
+// registered, so that health can check the names while the endpoints are mapped, long before the
+// application starts the runs that carry them.
+internal sealed record ProjectionRegistration(string? Name, Func<IServiceProvider, Store, CancellationToken, ProjectionRun> Start);
 
 // Starts the projections that are registered with the container once the application starts, and
 // stops them once it stops. It is one service for all projections, so that it hands out all their

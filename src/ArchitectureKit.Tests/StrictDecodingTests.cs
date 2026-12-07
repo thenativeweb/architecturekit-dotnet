@@ -1,0 +1,898 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading.Tasks;
+using ArchitectureKit.AspNetCore;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+using static ArchitectureKit.Tests.BodyOfTests;
+
+namespace ArchitectureKit.Tests;
+
+public class StrictDecodingTests
+{
+    private const string ExampleTime = "'2026-10-05T12:00:00Z'";
+
+    public sealed record StockLevel
+    {
+        public long Count { get; init; }
+
+        public sbyte Shelf { get; init; }
+
+        public ulong Copies { get; init; }
+
+        public byte Floor { get; init; }
+
+        public float Weight { get; init; }
+
+        public double Price { get; init; }
+
+        public decimal Amount { get; init; }
+
+        public Half Ratio { get; init; }
+
+        public List<double>? Prices { get; init; }
+
+        public TimeSpan LoanTime { get; init; }
+
+        public List<PreviewItem>? Items { get; init; }
+    }
+
+    public sealed record Inventory
+    {
+        public Dictionary<long, long>? Stock { get; init; }
+
+        public Dictionary<byte, string>? Floors { get; init; }
+
+        public Dictionary<double, string>? Weights { get; init; }
+
+        public List<Dictionary<long, long>>? Shelves { get; init; }
+
+        public Dictionary<DateTimeOffset, long>? Returns { get; init; }
+
+        public Dictionary<bool, string>? ByAvailability { get; init; }
+
+        public Dictionary<Guid, string>? ById { get; init; }
+    }
+
+    public sealed record Loan
+    {
+        public DateTimeOffset DueOn { get; init; }
+
+        public DateTimeOffset? ReturnedAt { get; init; }
+
+        public List<DateTimeOffset>? Reminders { get; init; }
+
+        public long Count { get; init; }
+    }
+
+    public sealed record Cover
+    {
+        public byte[]? Image { get; init; }
+    }
+
+    public sealed record Dotted
+    {
+        [JsonPropertyName("shelf.row")]
+        public int ShelfRow { get; init; }
+    }
+
+    public sealed record Collision
+    {
+        public ShelfPosition? Shelf { get; init; }
+
+        [JsonPropertyName("shelf.row")]
+        public bool IsLent { get; init; }
+    }
+
+    public sealed record ShelfPosition
+    {
+        public int Row { get; init; }
+    }
+
+    public enum Genre
+    {
+        Fiction,
+        Poetry,
+    }
+
+    public sealed record Classification
+    {
+        [JsonConverter(typeof(JsonStringEnumConverter))]
+        public Genre Kind { get; init; }
+
+        public Genre Number { get; init; }
+
+        public Guid Id { get; init; }
+
+        public DateOnly PublishedOn { get; init; }
+    }
+
+    public sealed record Book(string Title, int Pages, string Language = "en")
+    {
+        public required string Isbn { get; init; }
+
+        public string? Subtitle { get; init; }
+    }
+
+    public sealed record Shipment(DeliveryAddress Delivery);
+
+    public sealed record DeliveryAddress(string Address);
+
+    public sealed record CatalogEntry
+    {
+        public Isbn Isbn { get; init; }
+
+        public Annotations? Annotations { get; init; }
+
+        public Price? Price { get; init; }
+
+        public long Count { get; init; }
+
+        public Labelled? Label { get; init; }
+
+        public Dictionary<Isbn, long>? ByIsbn { get; init; }
+    }
+
+    // Decodes itself, and refuses anything but 13 digits, also null.
+    [JsonConverter(typeof(IsbnConverter))]
+    public readonly record struct Isbn(string Digits);
+
+    public sealed class IsbnConverter : JsonConverter<Isbn>
+    {
+        public override bool HandleNull => true;
+
+        public override Isbn Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var digits = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
+            if (digits is null || digits.Length != 13)
+            {
+                throw new JsonException("An ISBN has 13 digits.");
+            }
+
+            return new Isbn(digits);
+        }
+
+        public override Isbn ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => Read(ref reader, typeToConvert, options);
+
+        public override void Write(Utf8JsonWriter writer, Isbn value, JsonSerializerOptions options) => writer.WriteStringValue(value.Digits);
+
+        public override void WriteAsPropertyName(Utf8JsonWriter writer, Isbn value, JsonSerializerOptions options) => writer.WritePropertyName(value.Digits);
+    }
+
+    // Decodes itself from JSON text in a string, and fails with an exception of System.Text.Json
+    // if it is none, whose path points into the string rather than into the body.
+    [JsonConverter(typeof(AnnotationsConverter))]
+    public sealed record Annotations(Dictionary<string, string> Values);
+
+    public sealed class AnnotationsConverter : JsonConverter<Annotations>
+    {
+        public override Annotations Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            new(JsonSerializer.Deserialize<Dictionary<string, string>>(reader.GetString() ?? "", options) ?? []);
+
+        public override void Write(Utf8JsonWriter writer, Annotations value, JsonSerializerOptions options) => throw new NotSupportedException();
+    }
+
+    // Decodes itself with System.Text.Json, as a type does that checks its members once they are
+    // decoded, and fails with its exception, whose path points into the JSON text of the price.
+    [JsonConverter(typeof(PriceConverter))]
+    public sealed record Price(int Amount, string Currency);
+
+    public sealed record PlainPrice
+    {
+        public int Amount { get; init; }
+
+        public string Currency { get; init; } = "";
+    }
+
+    public sealed class PriceConverter : JsonConverter<Price>
+    {
+        public override Price Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            var plain = JsonSerializer.Deserialize<PlainPrice>(ref reader, options) ?? new PlainPrice();
+
+            return new Price(plain.Amount, plain.Currency);
+        }
+
+        public override void Write(Utf8JsonWriter writer, Price value, JsonSerializerOptions options) => throw new NotSupportedException();
+    }
+
+    // Refuses anything with an exception whose text names what is wrong, around another one.
+    [JsonConverter(typeof(LabelledConverter))]
+    public sealed record Labelled(string Text);
+
+    public sealed class LabelledConverter : JsonConverter<Labelled>
+    {
+        public override Labelled Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new JsonException("A label has letters only.", new FormatException("Not a label."));
+
+        public override void Write(Utf8JsonWriter writer, Labelled value, JsonSerializerOptions options) => throw new NotSupportedException();
+    }
+
+    // Fails with an exception that is no JsonException, which is a programming error.
+    [JsonConverter(typeof(BrokenConverter))]
+    public sealed record Broken(string Text);
+
+    public sealed class BrokenConverter : JsonConverter<Broken>
+    {
+        public override Broken Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new FormatException("The converter is broken.");
+
+        public override void Write(Utf8JsonWriter writer, Broken value, JsonSerializerOptions options) => throw new NotSupportedException();
+    }
+
+    public sealed record Measurement
+    {
+        public IDisposable? Source { get; init; }
+    }
+
+    [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+    [JsonDerivedType(typeof(Paperback), "paperback")]
+    public abstract record Edition;
+
+    public sealed record Paperback : Edition
+    {
+        public int Pages { get; init; }
+    }
+
+    public sealed class Extensible
+    {
+        public int Count { get; init; }
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? Rest { get; set; }
+    }
+
+    private static Exchange Posting(string body) => new Exchange().WithBody("application/json", body);
+
+    private static Task<TBody> DecodeAsync<TBody>(string body) => HttpApi.BodyOfAsync<TBody>(Posting(body).HttpContext);
+
+    private static Task<MalformedRequestException> MalformedAsync<TBody>(string body) =>
+        Assert.ThrowsAsync<MalformedRequestException>(() => DecodeAsync<TBody>(body));
+
+    private static async Task AssertMalformedAsync<TBody>(string body, string message)
+    {
+        var exception = await MalformedAsync<TBody>(body);
+
+        Assert.Equal(message, exception.Message);
+    }
+
+    // The words of the decoder name the types of .NET and positions in the body, such as "The JSON
+    // value could not be converted to System.Int32. Path: $.quantity | LineNumber: 0", which the
+    // caller does not know.
+    [Theory]
+    [InlineData("", "The body is empty.")]
+    [InlineData(" \t\r\n", "The body is empty.")]
+    [InlineData("not json", "The body is not valid JSON.")]
+    [InlineData("""{"customerId":"42" """, "The body is not valid JSON.")]
+    [InlineData("""{"customerId":}""", "The body is not valid JSON.")]
+    [InlineData("""{"customerId":"42",}""", "The body is not valid JSON.")]
+    [InlineData("{'customerId':'42'}", "The body is not valid JSON.")]
+    [InlineData("\f{}", "The body is not valid JSON.")]
+    [InlineData("""{"customerId":"42" /* a comment */}""", "The body is not valid JSON.")]
+    [InlineData("""{"customerId":"42","quantiy":3}""", "The field 'quantiy' is unknown.")]
+    [InlineData("""{"delivery":{"adress":"Main Street 1"}}""", "The field 'adress' is unknown.")]
+    [InlineData("""{"items":[{"bookId":"1","isbn":"2"}]}""", "The field 'isbn' is unknown.")]
+    [InlineData("""{"quan\"tity":3}""", "The field 'quan\"tity' is unknown.")]
+    [InlineData("""{"quan'tity":3}""", "The field 'quan\\'tity' is unknown.")]
+    [InlineData("""{"quantity":"three"}""", "The field 'quantity' must be a number.")]
+    [InlineData("""{"quantity":"3"}""", "The field 'quantity' must be a number.")]
+    [InlineData("""{"customerId":42}""", "The field 'customerId' must be a string.")]
+    [InlineData("""{"isGift":"yes"}""", "The field 'isGift' must be a boolean.")]
+    [InlineData("""{"items":{}}""", "The field 'items' must be an array.")]
+    [InlineData("""{"delivery":[]}""", "The field 'delivery' must be an object.")]
+    [InlineData("""{"delivery":{"address":1}}""", "The field 'delivery.address' must be a string.")]
+    [InlineData("""{"items":[{"bookId":"1"},{"bookId":2}]}""", "The field 'items.1.bookId' must be a string.")]
+    [InlineData("[]", "The body must be an object.")]
+    [InlineData("""{"quantity":1e400}""", "The field 'quantity' is out of range.")]
+    [InlineData("""{"quantity":1.5}""", "The field 'quantity' must be an integer.")]
+    [InlineData("""{"quantiy":3,"quantity":"three"}""", "The field 'quantiy' is unknown.")]
+    [InlineData("""{"quantity":"three","quantiy":3}""", "The field 'quantity' must be a number.")]
+
+    // The whole body has to be JSON before anything is decoded, so a mistake in the JSON comes
+    // first, wherever it is, and so does a name that occurs twice.
+    [InlineData("""{"quantity":"three" """, "The body is not valid JSON.")]
+    [InlineData("""{"quantiy":3,"customerId":"42","customerId":"43"}""", "The field 'customerId' occurs twice.")]
+    [InlineData("""{"quantity":"three","quantity":"four"}""", "The field 'quantity' occurs twice.")]
+    [InlineData("""{"quantity":"three","QUANTITY":"four"}""", "The field 'QUANTITY' occurs twice.")]
+    public async Task RejectsJsonThatDoesNotFitAndSaysWhyInWordsOfItsOwn(string body, string message)
+    {
+        await AssertMalformedAsync<PreviewRequest>(body, message);
+    }
+
+    [Fact]
+    public async Task SaysWhichKindTheBodyAsAWholeHasToBeOrWhyItDoesNotFit()
+    {
+        var cases = new (Func<Task<MalformedRequestException>> Decode, string Message)[]
+        {
+            (() => MalformedAsync<PreviewRequest>("[]"), "The body must be an object."),
+            (() => MalformedAsync<PreviewRequest>("1"), "The body must be an object."),
+            (() => MalformedAsync<PreviewRequest>("\"42\""), "The body must be an object."),
+            (() => MalformedAsync<PreviewRequest>("true"), "The body must be an object."),
+            (() => MalformedAsync<Dictionary<string, int>>("[]"), "The body must be an object."),
+            (() => MalformedAsync<List<PreviewItem>>("{}"), "The body must be an array."),
+            (() => MalformedAsync<PreviewItem[]>("{}"), "The body must be an array."),
+            (() => MalformedAsync<string>("42"), "The body must be a string."),
+            (() => MalformedAsync<int>("true"), "The body must be a number."),
+            (() => MalformedAsync<bool>("1"), "The body must be a boolean."),
+            (() => MalformedAsync<int>("1e400"), "The body is out of range."),
+            (() => MalformedAsync<double>("1e400"), "The body is out of range."),
+            (() => MalformedAsync<int>("1.5"), "The body must be an integer."),
+            (() => MalformedAsync<byte[]>("\"!!\""), "The body must be base64."),
+            (() => MalformedAsync<DateTimeOffset>("\"tomorrow\""), $"The body must be a time such as {ExampleTime}."),
+            (() => MalformedAsync<Dictionary<int, int>>("""{"x":1}"""), "The keys of the body must be numbers."),
+            (() => MalformedAsync<Guid>("\"no guid\""), "The body cannot be decoded."),
+
+            // System.Text.Json takes null for no value at all, so a body of null would come out as
+            // nothing.
+            (() => MalformedAsync<PreviewRequest>("null"), "The body must be an object."),
+            (() => MalformedAsync<PreviewRequest>(" \t\r\nnull \t\r\n"), "The body must be an object."),
+            (() => MalformedAsync<Dictionary<string, int>>("null"), "The body must be an object."),
+            (() => MalformedAsync<List<PreviewItem>>("null"), "The body must be an array."),
+            (() => MalformedAsync<string>("null"), "The body must be a string."),
+            (() => MalformedAsync<int>("null"), "The body must be a number."),
+            (() => MalformedAsync<int?>("null"), "The body must be a number."),
+            (() => MalformedAsync<byte[]>("null"), "The body must be a string."),
+            (() => MalformedAsync<DateTimeOffset>("null"), "The body must be a string."),
+
+            // A type that decodes itself decides itself what null means.
+            (() => MalformedAsync<Isbn>("null"), "An ISBN has 13 digits."),
+        };
+
+        foreach (var (decode, message) in cases)
+        {
+            var exception = await decode();
+
+            Assert.Equal(message, exception.Message);
+        }
+    }
+
+    [Fact]
+    public async Task RefusesABodyOfNullWith400()
+    {
+        var exception = await MalformedAsync<PreviewRequest>("null");
+
+        Assert.Equal(400, HttpApi.StatusFor(exception));
+    }
+
+    // A type whose kind is not clear takes null as any other value, such as object, which takes it
+    // for null.
+    [Fact]
+    public async Task StillTakesNullAsTheBodyForAnObject()
+    {
+        Assert.Null(await DecodeAsync<object?>("null"));
+        Assert.Equal(JsonValueKind.Null, (await DecodeAsync<JsonElement>("null")).ValueKind);
+    }
+
+    // A field takes null if its type does, by the annotations of nullable reference types, and
+    // refuses it otherwise.
+    [Fact]
+    public async Task TakesNullForAFieldOnlyIfItsTypeTakesNull()
+    {
+        var preview = await DecodeAsync<PreviewRequest>("""{"delivery":null,"items":null}""");
+
+        Assert.Equal(new PreviewRequest(), preview);
+
+        await AssertMalformedAsync<PreviewRequest>("""{"customerId":null}""", "The field 'customerId' must be a string.");
+        await AssertMalformedAsync<PreviewRequest>("""{"quantity":null}""", "The field 'quantity' must be a number.");
+        await AssertMalformedAsync<PreviewRequest>("""{"isGift":null}""", "The field 'isGift' must be a boolean.");
+    }
+
+    [Theory]
+    [InlineData("null null", "The body holds data after the JSON value.")]
+    [InlineData("null {}", "The body holds data after the JSON value.")]
+    [InlineData("nul", "The body is not valid JSON.")]
+    [InlineData("nulll", "The body holds data after the JSON value.")]
+    [InlineData("xnull", "The body is not valid JSON.")]
+    [InlineData("\"null\"", "The body must be an object.")]
+    [InlineData("[null]", "The body must be an object.")]
+    public async Task TellsNullFromABodyThatOnlyStartsOrEndsLikeIt(string body, string message)
+    {
+        await AssertMalformedAsync<PreviewRequest>(body, message);
+    }
+
+    // A number is out of range if it is too large or too small for its type, and an integer has to
+    // be written as one, without a fraction or an exponent, which System.Text.Json refuses for an
+    // integer even if the number is one.
+    [Theory]
+    [InlineData("""{"count":1e400}""", "The field 'count' is out of range.")]
+    [InlineData("""{"count":-1e400}""", "The field 'count' is out of range.")]
+    [InlineData("""{"count":99999999999999999999}""", "The field 'count' is out of range.")]
+
+    // Written as an integer, a number is out of range, even if a double rounds it to the smallest
+    // integer that fits.
+    [InlineData("""{"count":-9223372036854775809}""", "The field 'count' is out of range.")]
+    [InlineData("""{"count":9223372036854775808}""", "The field 'count' is out of range.")]
+    [InlineData("""{"count":9.223372036854775808e18}""", "The field 'count' is out of range.")]
+    [InlineData("""{"count":-9.223372036854775808e18}""", "The field 'count' must be an integer.")]
+    [InlineData("""{"count":1.5}""", "The field 'count' must be an integer.")]
+    [InlineData("""{"count":-0.5}""", "The field 'count' must be an integer.")]
+    [InlineData("""{"count":1.0}""", "The field 'count' must be an integer.")]
+    [InlineData("""{"count":1e2}""", "The field 'count' must be an integer.")]
+    [InlineData("""{"count":1E2}""", "The field 'count' must be an integer.")]
+    [InlineData("""{"shelf":128}""", "The field 'shelf' is out of range.")]
+    [InlineData("""{"shelf":1.28e2}""", "The field 'shelf' is out of range.")]
+    [InlineData("""{"shelf":-1.28e2}""", "The field 'shelf' must be an integer.")]
+    [InlineData("""{"shelf":-1.29e2}""", "The field 'shelf' is out of range.")]
+    [InlineData("""{"copies":-1}""", "The field 'copies' is out of range.")]
+    [InlineData("""{"copies":-1.5}""", "The field 'copies' is out of range.")]
+    [InlineData("""{"copies":0.0}""", "The field 'copies' must be an integer.")]
+    [InlineData("""{"copies":1.5}""", "The field 'copies' must be an integer.")]
+    [InlineData("""{"floor":256}""", "The field 'floor' is out of range.")]
+    [InlineData("""{"floor":2.56e2}""", "The field 'floor' is out of range.")]
+    [InlineData("""{"floor":2.55e2}""", "The field 'floor' must be an integer.")]
+
+    // System.Text.Json would take these for infinity, without a word.
+    [InlineData("""{"weight":1e40}""", "The field 'weight' is out of range.")]
+    [InlineData("""{"price":1e400}""", "The field 'price' is out of range.")]
+    [InlineData("""{"price":-1e400}""", "The field 'price' is out of range.")]
+    [InlineData("""{"amount":1e400}""", "The field 'amount' is out of range.")]
+    [InlineData("""{"ratio":1e5}""", "The field 'ratio' is out of range.")]
+    [InlineData("""{"prices":[1,1e400]}""", "The field 'prices.1' is out of range.")]
+
+    // Such a number is out of range where it is, so an earlier failure comes first.
+    [InlineData("""{"count":"x","price":1e400}""", "The field 'count' must be a number.")]
+    [InlineData("""{"price":1e400,"count":"x"}""", "The field 'price' is out of range.")]
+
+    // A TimeSpan is a string in JSON, and a number where a string belongs is of the wrong kind,
+    // however large.
+    [InlineData("""{"loanTime":1.5}""", "The field 'loanTime' must be a string.")]
+    [InlineData("""{"items":[{"bookId":1e400}]}""", "The field 'items.0.bookId' must be a string.")]
+    public async Task SaysWhichNumberDoesNotFitItsType(string body, string message)
+    {
+        await AssertMalformedAsync<StockLevel>(body, message);
+    }
+
+    [Theory]
+    [InlineData("""{"stock":{"x":1}}""", "The keys of the field 'stock' must be numbers.")]
+    [InlineData("""{"stock":{ "x" : 1}}""", "The keys of the field 'stock' must be numbers.")]
+    [InlineData("""{"stock":{"1":1,"1.5":2}}""", "The keys of the field 'stock' must be numbers.")]
+    [InlineData("""{"floors":{"300":"a"}}""", "The keys of the field 'floors' must be numbers.")]
+    [InlineData("""{"weights":{"1e400":"a"}}""", "The keys of the field 'weights' must be numbers.")]
+    [InlineData("""{"shelves":[{},{"x":1}]}""", "The keys of the field 'shelves.1' must be numbers.")]
+    [InlineData("""{"returns":{"yesterday":1}}""", $"The keys of the field 'returns' must be times such as {ExampleTime}.")]
+    [InlineData("""{"byAvailability":{"maybe":"a"}}""", "The keys of the field 'byAvailability' must be booleans.")]
+    [InlineData("""{"byId":{"x":"a"}}""", "The field 'byId.x' cannot be decoded.")]
+
+    // A value of a map is no key, even where it is a string.
+    [InlineData("""{"stock":{"1":"x"}}""", "The field 'stock.1' must be a number.")]
+    [InlineData("""{"stock":{"1":1e400}}""", "The field 'stock.1' is out of range.")]
+    public async Task SaysWhichKeysOfADictionaryDoNotFitTheirType(string body, string message)
+    {
+        await AssertMalformedAsync<Inventory>(body, message);
+    }
+
+    // JSON is UTF-8, and a string holds characters only, even in a value that takes any JSON.
+    [Fact]
+    public async Task RefusesTextThatIsNoUtf8AsInvalidJson()
+    {
+        byte[][] bodies =
+        [
+            [.. "{\"stock\":{\""u8, 0xff, .. "\":1}}"u8],
+            [.. "{\"customerId\":\""u8, 0xff, .. "\"}"u8],
+            Encoding.UTF8.GetBytes("{\"customerId\":\"" + "\\" + "uD800\"}"),
+        ];
+
+        foreach (var body in bodies)
+        {
+            var exchange = new Exchange().WithBody("application/json", new System.IO.MemoryStream(body));
+
+            var exception = await Assert.ThrowsAsync<MalformedRequestException>(() => HttpApi.BodyOfAsync<JsonElement>(exchange.HttpContext));
+
+            Assert.Equal("The body is not valid JSON.", exception.Message);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"dueOn":"tomorrow"}""", $"The field 'dueOn' must be a time such as {ExampleTime}.")]
+    [InlineData("""{"returnedAt":"yesterday"}""", $"The field 'returnedAt' must be a time such as {ExampleTime}.")]
+    [InlineData("""{"reminders":["2026-10-05T12:00:00Z","soon"]}""", $"The field 'reminders.1' must be a time such as {ExampleTime}.")]
+    [InlineData("""{"dueOn":1}""", "The field 'dueOn' must be a string.")]
+    public async Task SaysWhichValueIsNoTime(string body, string message)
+    {
+        await AssertMalformedAsync<Loan>(body, message);
+    }
+
+    // System.Text.Json takes a time in its profile of ISO 8601, which allows a date without a time
+    // of day, unlike RFC 3339, which Go requires.
+    [Fact]
+    public async Task TakesATimeAsSystemTextJsonDoes()
+    {
+        var loan = await DecodeAsync<Loan>("""{"dueOn":"2026-10-05"}""");
+
+        Assert.Equal(new DateTime(2026, 10, 5), loan.DueOn.Date);
+    }
+
+    [Fact]
+    public async Task KeepsTheExceptionOfParsingATimeInspectable()
+    {
+        var exception = await MalformedAsync<Loan>("""{"dueOn":"tomorrow"}""");
+
+        var decoding = Assert.IsType<JsonException>(exception.InnerException);
+        Assert.Equal("$.dueOn", decoding.Path);
+        Assert.IsType<FormatException>(decoding.InnerException);
+    }
+
+    [Theory]
+    [InlineData("""{"image":42}""", "The field 'image' must be a string.")]
+    [InlineData("""{"image":"!!"}""", "The field 'image' must be base64.")]
+    [InlineData("""{"image":"QQ"}""", "The field 'image' must be base64.")]
+    public async Task SaysThatAnArrayOfBytesTakesAStringInBase64(string body, string message)
+    {
+        await AssertMalformedAsync<Cover>(body, message);
+    }
+
+    // An enum takes the names that its converter writes, and else the numbers of its values, as
+    // System.Text.Json writes an enum without a converter.
+    [Theory]
+    [InlineData("""{"kind":"thriller"}""", "The field 'kind' must be one of 'Fiction', 'Poetry'.")]
+    [InlineData("""{"kind":true}""", "The field 'kind' must be a string.")]
+    [InlineData("""{"number":"fiction"}""", "The field 'number' must be a number.")]
+    [InlineData("""{"number":1e400}""", "The field 'number' is out of range.")]
+    [InlineData("""{"number":1.5}""", "The field 'number' must be an integer.")]
+    [InlineData("""{"id":"no guid"}""", "The field 'id' cannot be decoded.")]
+    [InlineData("""{"id":42}""", "The field 'id' must be a string.")]
+    [InlineData("""{"publishedOn":"yesterday"}""", "The field 'publishedOn' cannot be decoded.")]
+    public async Task SaysWhatAValueOfAnotherTypeTakes(string body, string message)
+    {
+        await AssertMalformedAsync<Classification>(body, message);
+    }
+
+    [Fact]
+    public async Task NamesTheValuesOfAnEnumAsTheConverterOfTheApplicationWritesThem()
+    {
+        var exchange = new Exchange(configureServices: services => services.Configure<JsonOptions>(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase))))
+            .WithBody("application/json", """{"number":"thriller"}""");
+
+        var exception = await Assert.ThrowsAsync<MalformedRequestException>(() => HttpApi.BodyOfAsync<Classification>(exchange.HttpContext));
+
+        Assert.Equal("The field 'number' must be one of 'fiction', 'poetry'.", exception.Message);
+    }
+
+    // A constructor without a default value for an argument, and a required member, need their
+    // value, while anything else keeps the value it has without one.
+    [Theory]
+    [InlineData("""{"pages":1,"isbn":"9783161484100"}""", "The field 'title' is missing.")]
+    [InlineData("""{"title":"Momo","isbn":"9783161484100"}""", "The field 'pages' is missing.")]
+    [InlineData("""{"title":"Momo","pages":1}""", "The field 'isbn' is missing.")]
+    [InlineData("""{"title":"Momo","pages":1,"isbn":"9783161484100","publisher":"Thienemann"}""", "The field 'publisher' is unknown.")]
+    [InlineData("""{"title":"Momo","TITLE":"Momo","pages":1,"isbn":"9783161484100"}""", "The field 'TITLE' occurs twice.")]
+    public async Task SaysWhichFieldIsMissing(string body, string message)
+    {
+        await AssertMalformedAsync<Book>(body, message);
+    }
+
+    [Fact]
+    public async Task NamesAMissingFieldByItsPath()
+    {
+        await AssertMalformedAsync<Shipment>("""{"delivery":{}}""", "The field 'delivery.address' is missing.");
+    }
+
+    [Fact]
+    public async Task TakesTheDefaultValuesOfWhatIsMissing()
+    {
+        var book = await DecodeAsync<Book>("""{"title":"Momo","pages":304,"isbn":"9783161484100"}""");
+
+        Assert.Equal(new Book("Momo", 304, "en") { Isbn = "9783161484100" }, book);
+    }
+
+    // The exception of a type that decodes itself is the type's own, so it is the one to say what
+    // is wrong, as it is.
+    [Fact]
+    public async Task KeepsTheTextOfTheExceptionOfATypeThatDecodesItself()
+    {
+        var exception = await MalformedAsync<CatalogEntry>("""{"isbn":"42"}""");
+
+        Assert.Equal("An ISBN has 13 digits.", exception.Message);
+        Assert.Equal("An ISBN has 13 digits.", Assert.IsType<JsonException>(exception.InnerException).Message);
+
+        var keyException = await MalformedAsync<CatalogEntry>("""{"byIsbn":{"42":1}}""");
+        Assert.Equal("An ISBN has 13 digits.", keyException.Message);
+    }
+
+    // So does an exception of System.Text.Json that the type fails with, whose path points into the
+    // JSON text of the type, not into the body, where it may even name another field.
+    [Theory]
+    [InlineData("""{"annotations":"x"}""")]
+    [InlineData("""{"annotations":"{\"a\":1}"}""")]
+    [InlineData("""{"price":{"amount":"x"}}""")]
+    [InlineData("""{"count":1,"price":{"count":1}}""")]
+    public async Task KeepsTheExceptionOfATypeThatDecodesItselfWithSystemTextJson(string body)
+    {
+        var exception = await MalformedAsync<CatalogEntry>(body);
+
+        Assert.Equal(Assert.IsType<JsonException>(exception.InnerException).Message, exception.Message);
+    }
+
+    [Fact]
+    public async Task KeepsTheTextOfTheExceptionOfATypeThatDecodesItselfInAList()
+    {
+        var exception = await MalformedAsync<List<CatalogEntry>>("""[{"count":1},{"isbn":"42"}]""");
+
+        Assert.Equal("An ISBN has 13 digits.", exception.Message);
+    }
+
+    [Fact]
+    public async Task KeepsATextThatATypeThatDecodesItselfCanTellWhateverItsExceptionHolds()
+    {
+        var exception = await MalformedAsync<CatalogEntry>("""{"label":"x"}""");
+
+        Assert.Equal("A label has letters only.", exception.Message);
+        Assert.IsType<FormatException>(exception.InnerException?.InnerException);
+    }
+
+    // Only a JsonException says that the body does not fit. Any other exception of a type that
+    // decodes itself, or a type that System.Text.Json cannot decode, is a programming error, which
+    // is answered with 500.
+    [Fact]
+    public async Task PassesOnAnyOtherExceptionAsAProgrammingError()
+    {
+        var broken = await Assert.ThrowsAsync<FormatException>(() => DecodeAsync<Dictionary<string, Broken>>("""{"a":"x"}"""));
+        Assert.Equal(500, HttpApi.StatusFor(broken));
+
+        var unsupported = await Assert.ThrowsAsync<NotSupportedException>(() => DecodeAsync<Measurement>("""{"source":{}}"""));
+        Assert.Equal(500, HttpApi.StatusFor(unsupported));
+    }
+
+    [Fact]
+    public async Task SaysThatAValueCannotBeDecodedWhereItHasNoWordsOfItsOwn()
+    {
+        await AssertMalformedAsync<Edition>("""{"kind":"hardcover","pages":1}""", "The body cannot be decoded.");
+        await AssertMalformedAsync<Edition>("""{"kind":"paperback","pages":"x"}""", "The field 'pages' cannot be decoded.");
+    }
+
+    [Fact]
+    public async Task NamesAValueByTheNamesInItsPathEvenIfTheyHoldADotOrAreEmpty()
+    {
+        await AssertMalformedAsync<Dotted>("""{"shelf.row":true}""", "The field 'shelf.row' must be a number.");
+        await AssertMalformedAsync<Collision>("""{"shelf.row":1}""", "The field 'shelf.row' must be a boolean.");
+        await AssertMalformedAsync<Dictionary<string, long>>("""{"a/b":"x"}""", "The field 'a/b' must be a number.");
+        await AssertMalformedAsync<Dictionary<string, long>>("""{"a~b":"x"}""", "The field 'a~b' must be a number.");
+        await AssertMalformedAsync<Dictionary<string, long>>("""{"a['b']":"x"}""", "The field 'a[\\'b\\']' must be a number.");
+        await AssertMalformedAsync<Dictionary<string, long>>("""{"":"x"}""", "The field '' must be a number.");
+        await AssertMalformedAsync<Dictionary<string, Dictionary<long, long>>>("""{"":{"x":1}}""", "The keys of the field '' must be numbers.");
+        await AssertMalformedAsync<Dictionary<string, DateTimeOffset>>("""{"":"x"}""", $"The field '' must be a time such as {ExampleTime}.");
+        await AssertMalformedAsync<Dictionary<string, Dictionary<DateTimeOffset, long>>>("""{"":{"x":1}}""", $"The keys of the field '' must be times such as {ExampleTime}.");
+    }
+
+    // Another parser might read on, and use the second value instead of the first.
+    [Theory]
+    [InlineData("""{"customerId":"42"} {"customerId":"43"}""")]
+    [InlineData("""{"customerId":"42"}{"customerId":"43"}""")]
+    [InlineData("""{"customerId":"42"} garbage""")]
+    [InlineData("""{"customerId":"42"}]""")]
+    [InlineData("""{"customerId":"42"} {""")]
+    [InlineData("""{"quantity":"three"} garbage""")]
+    [InlineData("""{"quantiy":3} garbage""")]
+    [InlineData("""{"customerId":"42","CUSTOMERID":"43"} garbage""")]
+    public async Task RejectsAnythingButWhitespaceAfterTheValue(string body)
+    {
+        await AssertMalformedAsync<PreviewRequest>(body, "The body holds data after the JSON value.");
+    }
+
+    [Fact]
+    public async Task AcceptsWhitespaceAfterTheValue()
+    {
+        var preview = await DecodeAsync<PreviewRequest>("""{"customerId":"42"}""" + " \t\r\n");
+
+        Assert.Equal(new PreviewRequest { CustomerId = "42" }, preview);
+    }
+
+    // Parsers disagree on which value counts, so a filter in front of the application might check
+    // another value than the one it uses.
+    [Theory]
+    [InlineData("""{"customerId":"42","customerId":"43"}""", "customerId")]
+    [InlineData("""{"delivery":{"address":"a","address":"b"}}""", "address")]
+    [InlineData("""{"items":[{"bookId":"1"},{"bookId":"2","bookId":"3"}]}""", "bookId")]
+    [InlineData("""{"customerId":"42","customer""" + "\\" + """u0049d":"43"}""", "customerId")]
+    [InlineData("""{"customerId":"42","CUSTOMERID":"43"}""", "CUSTOMERID")]
+    [InlineData("""{"customerId":"42","CUSTOMERID":"43"}""" + " \n", "CUSTOMERID")]
+
+    // A name that occurs twice comes before anything that only decoding finds, wherever it is.
+    [InlineData("""{"quantity":"three","QUANTITY":"four"}""", "QUANTITY")]
+    [InlineData("""{"quantity":1e400,"Quantity":1}""", "Quantity")]
+    [InlineData("""{"quantiy":3,"quantity":1,"QUANTITY":2}""", "QUANTITY")]
+    [InlineData("""{"items":[{"bookId":1,"BOOKID":"2"}]}""", "BOOKID")]
+    [InlineData("""{"quantity":"three","QUANTIT""" + "\\" + """u0059":4}""", "QUANTITY")]
+    public async Task RejectsANameThatOccursTwice(string body, string name)
+    {
+        await AssertMalformedAsync<PreviewRequest>(body, $"The field '{name}' occurs twice.");
+    }
+
+    [Theory]
+    [InlineData("""{"isbn":"42","ISBN":"9783161484100"}""", "ISBN")]
+    [InlineData("""{"annotations":"{\"a\":\"1\",\"a\":\"2\"}","count":1,"COUNT":2}""", "COUNT")]
+    public async Task RejectsANameThatOccursTwiceBeforeTheExceptionOfATypeThatDecodesItself(string body, string name)
+    {
+        await AssertMalformedAsync<CatalogEntry>(body, $"The field '{name}' occurs twice.");
+    }
+
+    [Fact]
+    public async Task RejectsANameThatOccursTwiceBeforeATimeThatDoesNotParse()
+    {
+        await AssertMalformedAsync<Loan>("""{"dueOn":"x","count":1,"COUNT":2}""", "The field 'COUNT' occurs twice.");
+    }
+
+    // The keys of a dictionary are different names, even if they differ in case only, and so are
+    // the names of an object whose members the kit cannot tell, while the same name is the same
+    // name everywhere.
+    [Fact]
+    public async Task TakesNamesThatDifferInCaseOnlyWhereTheyDoNotFallOnTheSameMember()
+    {
+        var byName = await DecodeAsync<Dictionary<string, int>>("""{"x":1,"X":2}""");
+        Assert.Equal(2, byName.Count);
+
+        var element = await DecodeAsync<JsonElement>("""{"x":1,"X":2}""");
+        Assert.Equal(2, element.EnumerateObject().Count());
+
+        await AssertMalformedAsync<Dictionary<string, int>>("""{"x":1,"x":2}""", "The field 'x' occurs twice.");
+        await AssertMalformedAsync<JsonElement>("""{"a":{"x":1,"x":2}}""", "The field 'x' occurs twice.");
+    }
+
+    [Fact]
+    public async Task StillMatchesNamesRegardlessOfCase()
+    {
+        var preview = await DecodeAsync<PreviewRequest>("""{"CUSTOMERID":"42","Quantity":3,"delivery":{"ADDRESS":"Main Street 1"}}""");
+
+        Assert.Equal("42", preview.CustomerId);
+        Assert.Equal(3, preview.Quantity);
+        Assert.Equal(new DeliveryOption { Address = "Main Street 1" }, preview.Delivery);
+    }
+
+    // The names match by the rules of the application, which may match them by their case.
+    [Fact]
+    public async Task MatchesNamesByTheRulesOfTheApplication()
+    {
+        var exchange = new Exchange(configureServices: services => services.Configure<JsonOptions>(options => options.SerializerOptions.PropertyNameCaseInsensitive = false))
+            .WithBody("application/json", """{"customerId":"42","CUSTOMERID":"43"}""");
+
+        var exception = await Assert.ThrowsAsync<MalformedRequestException>(() => HttpApi.BodyOfAsync<PreviewRequest>(exchange.HttpContext));
+
+        Assert.Equal("The field 'CUSTOMERID' is unknown.", exception.Message);
+    }
+
+    // The application may read numbers from strings, as the defaults of ASP.NET Core do, but the
+    // kit does not, as Go does not.
+    [Fact]
+    public async Task ReadsNumbersOnlyAsNumbersWhateverTheApplicationSays()
+    {
+        var exchange = new Exchange(configureServices: services => services.Configure<JsonOptions>(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.AllowReadingFromString))
+            .WithBody("application/json", """{"quantity":"3"}""");
+
+        var exception = await Assert.ThrowsAsync<MalformedRequestException>(() => HttpApi.BodyOfAsync<PreviewRequest>(exchange.HttpContext));
+
+        Assert.Equal("The field 'quantity' must be a number.", exception.Message);
+    }
+
+    // An application that takes unknown members on purpose, with JsonExtensionData, gets them.
+    [Fact]
+    public async Task HandsUnknownMembersToTheExtensionDataOfAType()
+    {
+        var extensible = await DecodeAsync<Extensible>("""{"count":1,"note":"hello"}""");
+
+        Assert.Equal(1, extensible.Count);
+        Assert.Equal("hello", extensible.Rest?["note"].GetString());
+    }
+
+    // Nesting deeper than the JSON options of the application allow is no JSON that the kit reads.
+    [Fact]
+    public async Task RefusesABodyNestedDeeperThanAllowed()
+    {
+        var body = new StringBuilder();
+        body.Append(string.Concat(Enumerable.Repeat("[", 65)));
+        body.Append(string.Concat(Enumerable.Repeat("]", 65)));
+
+        await AssertMalformedAsync<JsonElement>(body.ToString(), "The body is not valid JSON.");
+    }
+
+    [Theory]
+    [InlineData("""{"quantity":"three"}""", "$.quantity")]
+    [InlineData("""{"quantiy":3}""", "$.quantiy")]
+    [InlineData("""{"quantity":1e400}""", "$.quantity")]
+    [InlineData("""{"quantity":1.5}""", "$.quantity")]
+    [InlineData("[]", "$")]
+    public async Task KeepsTheExceptionOfDecodingInspectable(string body, string path)
+    {
+        var exception = await MalformedAsync<PreviewRequest>(body);
+
+        Assert.Equal(path, Assert.IsType<JsonException>(exception.InnerException).Path);
+    }
+
+    [Fact]
+    public async Task KeepsTheExceptionOfReadingInvalidJsonInspectable()
+    {
+        var exception = await MalformedAsync<PreviewRequest>("not json");
+
+        Assert.IsAssignableFrom<JsonException>(exception.InnerException);
+    }
+
+    [Theory]
+    [InlineData("application/json", """{"customerId":"42"}""", 200, null)]
+    [InlineData("text/plain", """{"customerId":"42"}""", 415, "The media type 'text/plain' is not application/json.")]
+    [InlineData("application/json", """{"name":"42"}""", 400, "The field 'name' is unknown.")]
+    [InlineData("application/json", """{"quantity":"three"}""", 400, "The field 'quantity' must be a number.")]
+    [InlineData("application/json", """{"customerId":"42"} {"customerId":"43"}""", 400, "The body holds data after the JSON value.")]
+    [InlineData("application/json", """{"customerId":"42","customerId":"43"}""", 400, "The field 'customerId' occurs twice.")]
+    [InlineData("application/json", "not json", 400, "The body is not valid JSON.")]
+    [InlineData("application/json", "", 400, "The body is empty.")]
+    [InlineData("application/json", """{"quantity":1e400}""", 400, "The field 'quantity' is out of range.")]
+    public async Task AnswersWithTheStatusesOfACommand(string contentType, string body, int status, string? message)
+    {
+        var exchange = new Exchange().WithBody(contentType, body);
+
+        try
+        {
+            await HttpApi.BodyOfAsync<PreviewRequest>(exchange.HttpContext);
+            exchange.HttpContext.Response.StatusCode = 200;
+        }
+        catch (Exception exception)
+        {
+            await HttpApi.RespondErrorAsync(exchange.HttpContext, exception);
+        }
+
+        Assert.Equal(status, exchange.Status);
+        if (message is not null)
+        {
+            Assert.Equal(message, exchange.Message);
+        }
+    }
+
+    [Fact]
+    public async Task AnswersABodyTooLargeWithTheStatusOfACommand()
+    {
+        var exchange = new Exchange().WithBody("application/json", new string(' ', HttpApi.MaxRequestBody + 1));
+
+        var exception = await Assert.ThrowsAsync<RequestTooLargeException>(() => HttpApi.BodyOfAsync<PreviewRequest>(exchange.HttpContext));
+        await HttpApi.RespondErrorAsync(exchange.HttpContext, exception);
+
+        Assert.Equal(413, exchange.Status);
+        Assert.Equal("The request body is too large, since at most 1048576 bytes are read.", exchange.Message);
+    }
+
+    // An application that generates its metadata at compile time, for Native AOT, gets the same
+    // words.
+    [Fact]
+    public async Task SaysTheSameWithMetadataThatIsGeneratedAtCompileTime()
+    {
+        foreach (var (body, message) in new[]
+        {
+            ("""{"quantiy":3}""", "The field 'quantiy' is unknown."),
+            ("""{"quantity":"three"}""", "The field 'quantity' must be a number."),
+            ("""{"quantity":1e400}""", "The field 'quantity' is out of range."),
+            ("""{"customerId":"42","CUSTOMERID":"43"}""", "The field 'CUSTOMERID' occurs twice."),
+        })
+        {
+            var exchange = new Exchange(configureServices: services => services.Configure<JsonOptions>(options => options.SerializerOptions.TypeInfoResolver = GeneratedJsonContext.Default))
+                .WithBody("application/json", body);
+
+            var exception = await Assert.ThrowsAsync<MalformedRequestException>(() => HttpApi.BodyOfAsync<PreviewRequest>(exchange.HttpContext));
+
+            Assert.Equal(message, exception.Message);
+        }
+    }
+
+    [Fact]
+    public async Task FormatsNumbersInvariantly()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+
+        try
+        {
+            await AssertMalformedAsync<StockLevel>("""{"count":1.5}""", "The field 'count' must be an integer.");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+}
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(PreviewRequest))]
+internal sealed partial class GeneratedJsonContext : JsonSerializerContext;

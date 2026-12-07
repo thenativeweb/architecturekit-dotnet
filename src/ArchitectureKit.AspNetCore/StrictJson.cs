@@ -2,11 +2,18 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace ArchitectureKit.AspNetCore;
 
 // Decodes a body strictly, by the JSON options of the application, with the strictness of Go
-// enforced on top of them.
+// enforced on top of them, and says what is wrong with a body that does not fit in words of the
+// kit's own. It refuses the failures in the order in which Go does:
+//
+// 1. Anything that is wrong with the JSON text, wherever it is (see JsonSyntax).
+// 2. Two names that differ in case only and fall on the same member (see JsonShape).
+// 3. A body of null for a type that does not take it.
+// 4. Anything that decoding finds, in the order of the body (see DecodingFailure).
 internal static class StrictJson
 {
     // The strict options of every set of options of an application, made once, since options that
@@ -16,22 +23,64 @@ internal static class StrictJson
     public static TBody Decode<TBody>(byte[] body, JsonSerializerOptions applicationOptions)
     {
         var options = StrictOptions.GetValue(applicationOptions, MakeStrict);
+        var typeInfo = (JsonTypeInfo<TBody>)options.GetTypeInfo(typeof(TBody));
+        var root = ValueMetadata.Of(options, typeof(TBody));
 
+        // The JSON text is read by the same rules as decoding reads it.
+        var readerOptions = new JsonReaderOptions
+        {
+            MaxDepth = options.MaxDepth,
+            CommentHandling = JsonCommentHandling.Disallow,
+            AllowTrailingCommas = false,
+        };
+
+        JsonSyntax.Check(body, readerOptions);
+        var outOfRange = JsonShape.Check(body, root, readerOptions);
+        RefuseNull(body, root);
+
+        TBody? value;
         try
         {
-            // A body of null is refused for every type that does not take it, so null comes back
-            // only for a type that does, such as object, whose caller expects it. The compiler
-            // cannot tell that from a type parameter without constraints, hence the operator.
-            return JsonSerializer.Deserialize<TBody>(body, options)!;
+            value = JsonSerializer.Deserialize(body, typeInfo);
         }
         catch (JsonException exception)
         {
-            throw new MalformedRequestException("The body cannot be decoded.", exception);
+            if (outOfRange is not null && outOfRange.Offset < (DecodingFailure.OffsetOf(body, exception) ?? long.MaxValue))
+            {
+                throw outOfRange.ToException();
+            }
+
+            throw DecodingFailure.Describe(exception, body, root, readerOptions);
         }
+
+        if (outOfRange is not null)
+        {
+            throw outOfRange.ToException();
+        }
+
+        // A body of null is refused for every type that does not take it, so null comes back only
+        // for a type that does, such as object, whose caller expects it. The compiler cannot tell
+        // that from a type parameter without constraints, hence the operator.
+        return value!;
     }
 
     // JSON allows nothing else as whitespace, not even a form feed.
     public static bool IsWhitespace(ReadOnlySpan<byte> text) => text.TrimStart(" \t\r\n"u8).IsEmpty;
+
+    // Refuses a body of null for a type whose kind the kit can tell, and says which kind the body
+    // has to be. System.Text.Json takes null for no value at all, so the body would come out as
+    // null, or as the default value of a value type, while any other value of the wrong kind is
+    // refused. A type whose kind the kit can not tell, such as object, or one that decodes itself,
+    // gets null as any other value, and decides itself what it means.
+    private static void RefuseNull(byte[] body, ValueMetadata? root)
+    {
+        if (!body.AsSpan().Trim(" \t\r\n"u8).SequenceEqual("null"u8) || root?.Kind is not { } kind)
+        {
+            return;
+        }
+
+        throw new MalformedRequestException($"The body must be {kind}.");
+    }
 
     // The names of the members match by the rules of the application, which match them regardless
     // of case by default, as Go does, while everything that would let a body slip through without

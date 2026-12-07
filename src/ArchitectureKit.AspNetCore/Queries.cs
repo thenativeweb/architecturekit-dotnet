@@ -18,6 +18,27 @@ internal static class Queries
         Func<HttpContext, TRequest, TUser, TQuery> toQuery) =>
         (httpContext, request, user, _) => Task.FromResult(toQuery(httpContext, request, user));
 
+    public static RequestDelegate Route<TRequest, TUser, TQuery, TResult>(
+        Func<HttpContext, TRequest, TUser, CancellationToken, Task<TQuery>> toQuery,
+        Func<TQuery, CancellationToken, Task<TResult>> answer,
+        Reading? reading) =>
+        async httpContext =>
+        {
+            TQuery query;
+            try
+            {
+                query = await ToQueryAsync(httpContext, toQuery).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                await Failures.AnswerAsync(httpContext, exception).ConfigureAwait(false);
+
+                return;
+            }
+
+            await AnswerAsync(httpContext, query, answer, reading).ConfigureAwait(false);
+        };
+
     public static async Task<TResult> AskAsync<TRequest, TUser, TQuery, TResult>(
         HttpContext httpContext,
         Func<HttpContext, TRequest, TUser, CancellationToken, Task<TQuery>> toQuery,

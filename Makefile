@@ -1,5 +1,6 @@
 LIBRARY := src/ArchitectureKit/ArchitectureKit.csproj
 TESTING := src/ArchitectureKit.Testing/ArchitectureKit.Testing.csproj
+ASPNETCORE := src/ArchitectureKit.AspNetCore/ArchitectureKit.AspNetCore.csproj
 TESTS := src/ArchitectureKit.Tests/ArchitectureKit.Tests.csproj
 
 qa: restore analyze test
@@ -7,11 +8,13 @@ qa: restore analyze test
 restore:
 	@dotnet restore $(LIBRARY)
 	@dotnet restore $(TESTING)
+	@dotnet restore $(ASPNETCORE)
 	@dotnet restore $(TESTS)
 
 analyze:
 	@dotnet format $(LIBRARY) --no-restore --verify-no-changes
 	@dotnet format $(TESTING) --no-restore --verify-no-changes
+	@dotnet format $(ASPNETCORE) --no-restore --verify-no-changes
 	@dotnet format $(TESTS) --no-restore --verify-no-changes
 
 test:
@@ -20,11 +23,13 @@ test:
 format: restore
 	@dotnet format $(LIBRARY) --no-restore
 	@dotnet format $(TESTING) --no-restore
+	@dotnet format $(ASPNETCORE) --no-restore
 	@dotnet format $(TESTS) --no-restore
 
 clean:
 	@dotnet clean $(LIBRARY)
 	@dotnet clean $(TESTING)
+	@dotnet clean $(ASPNETCORE)
 	@dotnet clean $(TESTS)
 
 build: clean
@@ -34,6 +39,7 @@ build: clean
 
 	@dotnet pack $(LIBRARY) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/
 	@dotnet pack $(TESTING) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/
+	@dotnet pack $(ASPNETCORE) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/
 
 .PHONY: analyze \
 		build \

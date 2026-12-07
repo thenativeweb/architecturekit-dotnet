@@ -24,6 +24,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\ArchitectureKit\ArchitectureKit.csproj" />
+        <ProjectReference Include="..\ArchitectureKit.AspNetCore\ArchitectureKit.AspNetCore.csproj" />
         <ProjectReference Include="..\ArchitectureKit.Testing\ArchitectureKit.Testing.csproj" />
     </ItemGroup>
 

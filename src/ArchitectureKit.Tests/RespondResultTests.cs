@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading.Tasks;
+using ArchitectureKit.AspNetCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace ArchitectureKit.Tests;
+
+public class RespondResultTests
+{
+    [Fact]
+    public async Task AnswersWithTheResult()
+    {
+        var exchange = new Exchange("QUERY", "/books");
+
+        await HttpApi.RespondResultAsync(exchange.HttpContext, new BookItem("42", "Dune", ["Herbert"]));
+
+        Assert.Equal(200, exchange.Status);
+        Assert.Equal("application/json", exchange.ContentType);
+        Assert.Equal("no-store", exchange.CacheControl);
+        Assert.Equal("{\"id\":\"42\",\"title\":\"Dune\",\"authors\":[\"Herbert\"]}\n", exchange.Body);
+        Assert.Empty(exchange.Logs);
+    }
+
+    // The result is encoded as every other answer of the application is, with the options that
+    // ConfigureHttpJsonOptions sets.
+    [Fact]
+    public async Task EncodesTheResultWithTheOptionsOfTheApplication()
+    {
+        var exchange = new Exchange("QUERY", "/books", services =>
+            services.ConfigureHttpJsonOptions(options => options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.KebabCaseLower));
+
+        await HttpApi.RespondResultAsync(exchange.HttpContext, new { BookId = "42", PageCount = 412 });
+
+        Assert.Equal("{\"book-id\":\"42\",\"page-count\":412}\n", exchange.Body);
+    }
+
+    // A list that is not there is not an empty one, which the answer keeps apart.
+    [Fact]
+    public async Task KeepsNullApartFromEmpty()
+    {
+        var exchange = new Exchange("QUERY", "/books");
+
+        await HttpApi.RespondResultAsync(exchange.HttpContext, new { Missing = (List<string>?)null, Empty = new List<string>() });
+
+        Assert.Equal("{\"missing\":null,\"empty\":[]}\n", exchange.Body);
+    }
+
+    [Fact]
+    public async Task AnswersWithNull()
+    {
+        var exchange = new Exchange("QUERY", "/books");
+
+        await HttpApi.RespondResultAsync<BookItem?>(exchange.HttpContext, null);
+
+        Assert.Equal(200, exchange.Status);
+        Assert.Equal("null\n", exchange.Body);
+    }
+
+    // As in ASP.NET Core, a result of a type derived from the declared one is encoded with all of
+    // its fields, unless the declared type is polymorphic, which then decides.
+    [Fact]
+    public async Task EncodesTheResultByTheTypeItHas()
+    {
+        var exchange = new Exchange("QUERY", "/books");
+
+        await HttpApi.RespondResultAsync<object>(exchange.HttpContext, new BookItem("42", "Dune", []));
+
+        Assert.Equal("{\"id\":\"42\",\"title\":\"Dune\",\"authors\":[]}\n", exchange.Body);
+    }
+
+    // Behind a declared type of object, a resolver of the source generator encodes the result by
+    // the type it has, which the resolver has to know.
+    [Fact]
+    public async Task EncodesAResultThatTheResolverOfTheApplicationKnows()
+    {
+        var exchange = new Exchange("QUERY", "/books", services =>
+            services.ConfigureHttpJsonOptions(options => options.SerializerOptions.TypeInfoResolver = ResultJsonContext.Default));
+
+        await HttpApi.RespondResultAsync<object>(exchange.HttpContext, new KnownBookItem("42", "Dune"));
+
+        Assert.Equal(200, exchange.Status);
+        Assert.Equal("{\"id\":\"42\",\"title\":\"Dune\"}\n", exchange.Body);
+    }
+
+    [Fact]
+    public async Task AnswersWithAnInternalFailureForAResultThatTheResolverOfTheApplicationDoesNotKnow()
+    {
+        var exchange = new Exchange("QUERY", "/books", services =>
+            services.ConfigureHttpJsonOptions(options => options.SerializerOptions.TypeInfoResolver = ResultJsonContext.Default));
+
+        await HttpApi.RespondResultAsync(exchange.HttpContext, new BookItem("42", "Dune", []));
+
+        Assert.Equal(500, exchange.Status);
+        Assert.IsType<NotSupportedException>(Assert.Single(exchange.Logs).Exception?.InnerException);
+    }
+
+    // The result is encoded before anything is written, so that a result that cannot be encoded,
+    // which is a mistake of the application, is answered with 500 rather than half an answer.
+    [Fact]
+    public async Task AnswersWithAnInternalFailureForAResultThatCannotBeEncoded()
+    {
+        var exchange = new Exchange("QUERY", "/books");
+
+        await HttpApi.RespondResultAsync(exchange.HttpContext, new { Rating = double.NaN });
+
+        Assert.Equal(500, exchange.Status);
+        Assert.Equal("no-store", exchange.CacheControl);
+        Assert.Equal("An internal server error occurred.", exchange.Message);
+
+        var log = Assert.Single(exchange.Logs);
+        Assert.Equal(100, log.Id.Id);
+        Assert.IsType<InvalidOperationException>(log.Exception);
+        Assert.IsType<ArgumentException>(log.Exception.InnerException);
+    }
+
+    // An exception with a status of its own that the encoding throws, such as one of a converter of
+    // the application, is a mistake of the application all the same, and not about the request.
+    [Fact]
+    public async Task AnswersWithAnInternalFailureWhateverTheEncodingThrows()
+    {
+        var exchange = new Exchange("QUERY", "/books", services =>
+            services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new FailingConverter())));
+
+        await HttpApi.RespondResultAsync(exchange.HttpContext, new BookItem("42", "Dune", []));
+
+        Assert.Equal(500, exchange.Status);
+        Assert.Equal("An internal server error occurred.", exchange.Message);
+        Assert.IsType<NotFoundException>(Assert.Single(exchange.Logs).Exception?.InnerException);
+    }
+
+    // The null-forgiving operator passes what a caller without nullable reference types can pass.
+    [Fact]
+    public async Task RefusesNull()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(() => HttpApi.RespondResultAsync(null!, new BookItem("42", "Dune", [])));
+    }
+
+    private sealed record BookItem(string Id, string Title, IReadOnlyList<string> Authors);
+
+    private sealed class FailingConverter : JsonConverter<BookItem>
+    {
+        public override BookItem Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new NotSupportedException();
+
+        public override void Write(Utf8JsonWriter writer, BookItem value, JsonSerializerOptions options) =>
+            throw new NotFoundException("The book was not found.");
+    }
+}
+
+public sealed record KnownBookItem(string Id, string Title);
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(KnownBookItem))]
+internal sealed partial class ResultJsonContext : JsonSerializerContext;

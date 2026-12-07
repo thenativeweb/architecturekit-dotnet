@@ -2,9 +2,6 @@ using System;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Json;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace ArchitectureKit.AspNetCore;
 
@@ -25,15 +22,13 @@ internal static class AnswerFields
             return null;
         }
 
-        var serializerOptions = httpContext.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
-
         // The fields are encoded by their type at runtime, as ASP.NET Core encodes an object that a
         // handler returns, since their declared type is object. They are encoded in full before
         // anything is written, so that fields that cannot be used still get an answer of their own.
         byte[] encoded;
         try
         {
-            encoded = JsonSerializer.SerializeToUtf8Bytes(value, serializerOptions.GetTypeInfo(value.GetType()));
+            encoded = ApplicationJson.Encode(httpContext, value);
         }
         catch (Exception exception)
         {

@@ -187,34 +187,10 @@ public class HandleTests(DatabaseFixture database)
         Assert.Equal(new BorrowBook(subject, "jane"), command);
     }
 
-    public static TheoryData<string, int> FailuresOfTurningTheRequestIntoACommand => new()
-    {
-        { "without a status", 500 },
-        { "malformed", 400 },
-        { "unauthorized", 401 },
-        { "forbidden", 403 },
-        { "not found", 404 },
-        { "no items", 404 },
-        { "not found with no items", 404 },
-        { "too large", 413 },
-        { "no JSON", 415 },
-        { "domain", 422 },
-        { "not a revision", 400 },
-        { "permanent with not a revision", 500 },
-        { "conflict", 409 },
-        { "transient", 503 },
-        { "permanent", 500 },
-        { "unverified", 500 },
-        { "outcome unknown", 500 },
-        { "not caught up", 500 },
-        { "canceled", 499 },
-        { "timed out", 503 },
-    };
-
     // The failure comes back as it is, rather than wrapped, so that a catch of the application
     // matches it, and its status is the one of its kind.
     [Theory]
-    [MemberData(nameof(FailuresOfTurningTheRequestIntoACommand))]
+    [MemberData(nameof(ExampleFailures.WithTheirStatus), MemberType = typeof(ExampleFailures))]
     public async Task FailsWithTheFailureOfTurningTheRequestIntoACommandAsItIs(string failure, int status)
     {
         var exchange = Borrowing("""{"reader":"jane"}""");

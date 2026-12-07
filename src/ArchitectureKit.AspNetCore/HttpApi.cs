@@ -23,6 +23,28 @@ public static class HttpApi
     public const int MaxRequestBody = 1_048_576;
 
     /// <summary>
+    /// The name of the header in which a caller names the revision that a query waits for before it
+    /// is answered, such as the one that a command answered with, so that the caller reads its own
+    /// write.
+    /// </summary>
+    /// <remarks>
+    /// A missing or empty header waits for nothing.
+    /// </remarks>
+    public const string WaitForRevisionHeader = "Wait-For-Revision";
+
+    /// <summary>
+    /// The name of the header in which a revisioned answer names the revision of the view that it
+    /// shows (see <see cref="Reading.Revisioned"/>).
+    /// </summary>
+    public const string RevisionHeader = "Revision";
+
+    /// <summary>
+    /// Gets the longest time that a query waits for the revision that the caller names, unless its
+    /// reading says otherwise, which is 5 seconds.
+    /// </summary>
+    public static TimeSpan DefaultWait { get; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
     /// Gets the status code that the kit answers an exception with.
     /// </summary>
     /// <remarks>
@@ -139,6 +161,199 @@ public static class HttpApi
         ArgumentNullException.ThrowIfNull(decider);
 
         return Commands.HandleAsync(httpContext, toCommand, decider);
+    }
+
+    /// <summary>
+    /// Answers a query in a handler of the application: determines the user, reads the body, turns
+    /// both into a query, and answers it, the same way the queries of the HTTP API do.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The user is determined as by <see cref="UserOfAsync{TUser}(HttpContext)"/>, and the body is
+    /// read into <typeparamref name="TRequest"/> as by <see cref="BodyOfAsync{TBody}(HttpContext)"/>,
+    /// in this order, so that a caller who is not allowed in learns nothing about the body, and
+    /// <paramref name="toQuery"/> only gets a body that fits. Unlike a query of the HTTP API, the
+    /// request may have any method, such as <c>GET</c> for a download that a browser starts.
+    /// </para>
+    /// <para>
+    /// A failure is thrown as it is, to be answered with <see cref="RespondErrorAsync"/>, and the
+    /// result with <see cref="RespondResultAsync{TResult}"/>. An unknown outcome, or a view that
+    /// did not catch up, from <paramref name="toQuery"/> or the function for the user comes before
+    /// the query, so it is answered as any other internal failure.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TRequest">The type to read the body into.</typeparam>
+    /// <typeparam name="TUser">The type of the user.</typeparam>
+    /// <typeparam name="TQuery">The type of the query.</typeparam>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="toQuery">Turns the request, its body, and its user into a query.</param>
+    /// <param name="answer">Answers the query, with the token of <see cref="HttpContext.RequestAborted"/>.</param>
+    /// <returns>The result of the query.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/>, <paramref name="toQuery"/>, or <paramref name="answer"/> is
+    /// <see langword="null"/>.
+    /// </exception>
+    public static Task<TResult> AskAsync<TRequest, TUser, TQuery, TResult>(
+        HttpContext httpContext,
+        Func<HttpContext, TRequest, TUser, TQuery> toQuery,
+        Func<TQuery, CancellationToken, Task<TResult>> answer)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(toQuery);
+        ArgumentNullException.ThrowIfNull(answer);
+
+        return Queries.AskAsync(httpContext, Queries.Asynchronous(toQuery), answer);
+    }
+
+    /// <summary>
+    /// Answers a query in a handler of the application, as
+    /// <see cref="AskAsync{TRequest, TUser, TQuery, TResult}(HttpContext, Func{HttpContext, TRequest, TUser, TQuery}, Func{TQuery, CancellationToken, Task{TResult}})"/>
+    /// does, with a function that turns the request into a query asynchronously, such as one that
+    /// asks a service for an ID.
+    /// </summary>
+    /// <typeparam name="TRequest">The type to read the body into.</typeparam>
+    /// <typeparam name="TUser">The type of the user.</typeparam>
+    /// <typeparam name="TQuery">The type of the query.</typeparam>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="toQuery">
+    /// Turns the request, its body, and its user into a query, with the token of
+    /// <see cref="HttpContext.RequestAborted"/>.
+    /// </param>
+    /// <param name="answer">Answers the query, with the token of <see cref="HttpContext.RequestAborted"/>.</param>
+    /// <returns>The result of the query.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/>, <paramref name="toQuery"/>, or <paramref name="answer"/> is
+    /// <see langword="null"/>.
+    /// </exception>
+    public static Task<TResult> AskAsync<TRequest, TUser, TQuery, TResult>(
+        HttpContext httpContext,
+        Func<HttpContext, TRequest, TUser, CancellationToken, Task<TQuery>> toQuery,
+        Func<TQuery, CancellationToken, Task<TResult>> answer)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(toQuery);
+        ArgumentNullException.ThrowIfNull(answer);
+
+        return Queries.AskAsync(httpContext, toQuery, answer);
+    }
+
+    /// <summary>
+    /// Answers a query that a handler of the application has built, such as with
+    /// <see cref="AskAsync{TRequest, TUser, TQuery, TResult}(HttpContext, Func{HttpContext, TRequest, TUser, TQuery}, Func{TQuery, CancellationToken, Task{TResult}})"/>,
+    /// the same way the queries of the HTTP API do once they have built theirs.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Without a reading, it answers the query, and answers with its result, as
+    /// <see cref="RespondResultAsync{TResult}"/> does. With a reading, it first waits for the
+    /// revision that the caller names in <c>Wait-For-Revision</c>, as
+    /// <see cref="AwaitAsync"/> does. A revisioned reading (see <see cref="Reading.Revisioned"/>)
+    /// then reads the revision of the view, and answers with <c>304 Not Modified</c> if the caller
+    /// names the tag of the answer in <c>If-None-Match</c>, and with the result, its revision in the
+    /// header <c>Revision</c>, and its tag in the header <c>ETag</c> otherwise.
+    /// </para>
+    /// <para>
+    /// The tag is built from the revision, the path and the query string of the request, the query
+    /// with every one of its fields, and what the reading varies with. A view that has seen nothing
+    /// has no revision, and a query that holds a function, a pointer, or itself cannot be written
+    /// down, so its answer goes without a tag.
+    /// </para>
+    /// <para>
+    /// Answering is the last step of a handler, so a failure is answered as well, as
+    /// <see cref="RespondErrorAsync"/> does, rather than thrown.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TQuery">The type of the query.</typeparam>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="query">The query.</param>
+    /// <param name="answer">Answers the query, with the token of <see cref="HttpContext.RequestAborted"/>.</param>
+    /// <param name="reading">How the query reads its view, or <see langword="null"/> for a query that does not wait.</param>
+    /// <returns>A task that completes once the answer is written.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/> or <paramref name="answer"/> is <see langword="null"/>.
+    /// </exception>
+    public static Task AnswerAsync<TQuery, TResult>(
+        HttpContext httpContext,
+        TQuery query,
+        Func<TQuery, CancellationToken, Task<TResult>> answer,
+        Reading? reading = null)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(answer);
+
+        return Queries.AnswerAsync(httpContext, query, answer, reading);
+    }
+
+    /// <summary>
+    /// Waits for the revision that the caller names in <c>Wait-For-Revision</c> (see
+    /// <see cref="WaitForRevisionHeader"/>), for at most the given time, in a handler of the
+    /// application that reads its own writes, as the queries of the HTTP API do.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It returns once the view has reached the revision, and at once if the caller names none.
+    /// Running out of time is no failure, since the caller is answered with the view as it is. Only
+    /// a revision that is not one is refused, with a <see cref="MalformedRequestException"/> that
+    /// holds a <see cref="NotARevisionException"/>, since that is a mistake of the request rather
+    /// than a slow projection. Any other failure of the view is thrown as it is.
+    /// </para>
+    /// <para>
+    /// The time is measured with the <see cref="TimeProvider"/> of the application, if it registers
+    /// one, and with <see cref="TimeProvider.System"/> otherwise.
+    /// </para>
+    /// </remarks>
+    /// <param name="httpContext">The request to wait for.</param>
+    /// <param name="view">The view that the request reads.</param>
+    /// <param name="wait">
+    /// The longest time to wait, or <see langword="null"/> for <see cref="DefaultWait"/>.
+    /// </param>
+    /// <returns>A task that completes once the view has reached the revision, or the time has run out.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="httpContext"/> or <paramref name="view"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="wait"/> is negative, or longer than .NET waits for, which is 2^32-2
+    /// milliseconds.
+    /// </exception>
+    /// <exception cref="MalformedRequestException">The caller names a value that is not a revision.</exception>
+    /// <exception cref="OperationCanceledException">The request ended before the view reached the revision.</exception>
+    public static Task AwaitAsync(HttpContext httpContext, IRevisioned view, TimeSpan? wait = null)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        ArgumentNullException.ThrowIfNull(view);
+
+        return Queries.AwaitAsync(httpContext, view, Waits.Checked(wait));
+    }
+
+    /// <summary>
+    /// Answers with a result, such as the one of a query, as JSON, with the status 200.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The result is encoded with the JSON options of the application, which
+    /// <c>ConfigureHttpJsonOptions</c> sets, as ASP.NET Core encodes a result that a handler
+    /// returns: by its declared type, unless it has a type derived from that one, which is encoded
+    /// with all of its fields, while a polymorphic declared type decides itself.
+    /// </para>
+    /// <para>
+    /// The result is encoded in full before anything is written. A result that cannot be encoded,
+    /// such as one that holds a number that JSON does not know, is a mistake of the application,
+    /// which is answered with 500 and logged.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="result">The result.</param>
+    /// <returns>A task that completes once the answer is written.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="httpContext"/> is <see langword="null"/>.</exception>
+    public static Task RespondResultAsync<TResult>(HttpContext httpContext, TResult result)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+
+        return Queries.RespondResultAsync(httpContext, result);
     }
 
     /// <summary>

@@ -9,7 +9,8 @@ using Microsoft.AspNetCore.Routing;
 namespace ArchitectureKit.AspNetCore;
 
 /// <summary>
-/// Maps the commands of an HTTP API on top of ArchitectureKit to endpoints of ASP.NET Core.
+/// Maps the commands and queries of an HTTP API on top of ArchitectureKit to endpoints of ASP.NET
+/// Core.
 /// </summary>
 public static class HttpApiEndpointRouteBuilderExtensions
 {
@@ -211,6 +212,106 @@ public static class HttpApiEndpointRouteBuilderExtensions
         ArgumentNullException.ThrowIfNull(adding);
 
         return Map(endpoints, method, pattern, toCommand, decider, adding);
+    }
+
+    /// <summary>
+    /// Maps a query to an endpoint for the method <c>QUERY</c>, which determines the user, reads
+    /// the body, turns both into a query, and answers it with its result, as JSON.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The query is built as by
+    /// <see cref="HttpApi.AskAsync{TRequest, TUser, TQuery, TResult}(HttpContext, Func{HttpContext, TRequest, TUser, TQuery}, Func{TQuery, CancellationToken, Task{TResult}})"/>,
+    /// and answered as by
+    /// <see cref="HttpApi.AnswerAsync{TQuery, TResult}(HttpContext, TQuery, Func{TQuery, CancellationToken, Task{TResult}}, Reading?)"/>,
+    /// with the reading, or, if it fails, as by <see cref="HttpApi.RespondErrorAsync"/>.
+    /// </para>
+    /// <para>
+    /// A query is only ever asked with <c>QUERY</c>, which HTTP knows to change nothing, while it
+    /// carries a body, as <c>GET</c> does not. ASP.NET Core answers a request with any other method
+    /// with <c>405 Method Not Allowed</c>. A query that a browser asks on its own, such as a
+    /// download, needs a handler of the application, with
+    /// <see cref="HttpApi.AskAsync{TRequest, TUser, TQuery, TResult}(HttpContext, Func{HttpContext, TRequest, TUser, TQuery}, Func{TQuery, CancellationToken, Task{TResult}})"/>.
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TRequest">The type to read the body into.</typeparam>
+    /// <typeparam name="TUser">The type of the user.</typeparam>
+    /// <typeparam name="TQuery">The type of the query.</typeparam>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <param name="endpoints">The endpoints to add the query to.</param>
+    /// <param name="pattern">The route pattern of the query.</param>
+    /// <param name="toQuery">Turns the request, its body, and its user into a query.</param>
+    /// <param name="answer">Answers the query, with the token of <see cref="HttpContext.RequestAborted"/>.</param>
+    /// <param name="reading">
+    /// How the query reads its view (see <see cref="Reading.Revisioned"/> and
+    /// <see cref="Reading.Awaiting"/>), or <see langword="null"/> for a query that does not wait.
+    /// </param>
+    /// <returns>A builder to configure the endpoint further.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="endpoints"/>, <paramref name="pattern"/>, <paramref name="toQuery"/>, or
+    /// <paramref name="answer"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// No function determines a user of type <typeparamref name="TUser"/>, with
+    /// <c>AddHttpApi</c>, or with <c>AddPublicHttpApi</c> for <see cref="NoUser"/>.
+    /// </exception>
+    public static IEndpointConventionBuilder MapQuery<TRequest, TUser, TQuery, TResult>(
+        this IEndpointRouteBuilder endpoints,
+        [StringSyntax("Route")] string pattern,
+        Func<HttpContext, TRequest, TUser, TQuery> toQuery,
+        Func<TQuery, CancellationToken, Task<TResult>> answer,
+        Reading? reading = null)
+    {
+        ArgumentNullException.ThrowIfNull(toQuery);
+
+        return MapQuery(endpoints, pattern, Queries.Asynchronous(toQuery), answer, reading);
+    }
+
+    /// <summary>
+    /// Maps a query to an endpoint for the method <c>QUERY</c>, as
+    /// <see cref="MapQuery{TRequest, TUser, TQuery, TResult}(IEndpointRouteBuilder, string, Func{HttpContext, TRequest, TUser, TQuery}, Func{TQuery, CancellationToken, Task{TResult}}, Reading?)"/>
+    /// does, with a function that turns the request into a query asynchronously, such as one that
+    /// asks a service for an ID.
+    /// </summary>
+    /// <typeparam name="TRequest">The type to read the body into.</typeparam>
+    /// <typeparam name="TUser">The type of the user.</typeparam>
+    /// <typeparam name="TQuery">The type of the query.</typeparam>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <param name="endpoints">The endpoints to add the query to.</param>
+    /// <param name="pattern">The route pattern of the query.</param>
+    /// <param name="toQuery">
+    /// Turns the request, its body, and its user into a query, with the token of
+    /// <see cref="HttpContext.RequestAborted"/>.
+    /// </param>
+    /// <param name="answer">Answers the query, with the token of <see cref="HttpContext.RequestAborted"/>.</param>
+    /// <param name="reading">
+    /// How the query reads its view (see <see cref="Reading.Revisioned"/> and
+    /// <see cref="Reading.Awaiting"/>), or <see langword="null"/> for a query that does not wait.
+    /// </param>
+    /// <returns>A builder to configure the endpoint further.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="endpoints"/>, <paramref name="pattern"/>, <paramref name="toQuery"/>, or
+    /// <paramref name="answer"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// No function determines a user of type <typeparamref name="TUser"/>, with
+    /// <c>AddHttpApi</c>, or with <c>AddPublicHttpApi</c> for <see cref="NoUser"/>.
+    /// </exception>
+    public static IEndpointConventionBuilder MapQuery<TRequest, TUser, TQuery, TResult>(
+        this IEndpointRouteBuilder endpoints,
+        [StringSyntax("Route")] string pattern,
+        Func<HttpContext, TRequest, TUser, CancellationToken, Task<TQuery>> toQuery,
+        Func<TQuery, CancellationToken, Task<TResult>> answer,
+        Reading? reading = null)
+    {
+        // Every argument is checked for null before anything else, as for a command.
+        ArgumentNullException.ThrowIfNull(endpoints);
+        ArgumentNullException.ThrowIfNull(pattern);
+        ArgumentNullException.ThrowIfNull(toQuery);
+        ArgumentNullException.ThrowIfNull(answer);
+        _ = UserFunction<TUser>.Of(endpoints.ServiceProvider);
+
+        return endpoints.MapMethods(pattern, [HttpMethods.Query], Queries.Route(toQuery, answer, reading));
     }
 
     // Every argument is checked for null before anything else, since the other checks may depend

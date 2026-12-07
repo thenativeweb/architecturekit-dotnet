@@ -693,6 +693,94 @@ Such a request requires no Content-Type, and its body has to be empty, or `{}`, 
 
 *Note that a browser frontend on another origin than the API cannot send a request without a body for now. Behind a proxy, the host is the one that `UseForwardedHeaders` of the application sets.*
 
+### Handling Commands
+
+To answer a command over HTTP, map it with `MapCommand`, with the method and the route pattern of the command, a function that turns the request, its body, and its user into the command, and the decider of the command:
+
+```csharp
+app.MapCommand(
+    "POST",
+    "/books/{id}/borrow",
+    (HttpContext httpContext, NoBody _, Reader reader) =>
+        new BorrowBook(httpContext.Request.RouteValues["id"]?.ToString() ?? "", reader.Id),
+    borrowBook);
+```
+
+For every request, the endpoint determines the user, as `HttpApi.UserOfAsync` does, and reads the body into the type of the second parameter, as `HttpApi.BodyOfAsync` does, in this order, so that a caller who is not allowed in learns nothing about the body. Then it turns both into the command, and executes it with the `Store` that `AddArchitectureKit` registers. It answers with `200 OK` and the revision of the write, which is the highest ID among the events that the command wrote, and which a reader hands on to see the write in a view (see [Reading Your Own Writes](#reading-your-own-writes)):
+
+```json
+{"revision":"42"}
+```
+
+A command that wrote no events is answered with an empty revision. A failure is answered as by `HttpApi.RespondErrorAsync`, with its status code and a message in the format of the kit. An exception of the function that turns the request into a command keeps its status code, so it throws a `MalformedRequestException` for a request that does not fit, or a `NotFoundException` for something that it looked up in vain, while any other exception is a programming error, which is answered with `500 Internal Server Error`. The function may be asynchronous as well, such as one that asks a service for an ID, and then gets the token of `HttpContext.RequestAborted`.
+
+The method has to be one that may change something, such as `POST`, `PUT`, `PATCH`, `DELETE`, or one of your own. A request with `GET`, `HEAD`, `OPTIONS`, or `QUERY` must not change anything, and may be sent by a cache, a crawler, or a browser on its own, so `MapCommand` refuses these methods, whatever their case, with an `ArgumentException`. It returns the builder of the endpoint, so that the endpoint can be named, authorized, or described further, as any other endpoint.
+
+To add fields to the answer, next to the revision, such as an ID that the command made up, pass a function that receives the command and the events that it wrote, once the command succeeded:
+
+```csharp
+public sealed record AcquireBook(string BookId, string Title, string Author, string Isbn) : ICommand
+{
+    public string Subject => $"/books/{BookId}";
+
+    public IReadOnlyList<Precondition> Preconditions => [Precondition.OnPristineSubject(Subject)];
+}
+
+var acquireBook = Decider.For(bookState, (AcquireBook command, Book _) =>
+    [new BookAcquired(command.Title, command.Author, command.Isbn)]);
+```
+
+```csharp
+app.MapCommand(
+    "POST",
+    "/books",
+    (HttpContext httpContext, AcquireBookRequest request, Reader _) =>
+        new AcquireBook(Guid.NewGuid().ToString(), request.Title, request.Author, request.Isbn),
+    acquireBook,
+    handled => new { id = handled.Command.BookId });
+```
+
+```json
+{"revision":"43","id":"0b5f6e42-7c1d-4f2e-9a43-3d8e1c2b7a90"}
+```
+
+The fields are encoded with the JSON options of the application, which `ConfigureHttpJsonOptions` sets, and come after the revision, in the order of their encoding. They have to be a JSON object without a key `revision`, which the kit adds itself, or `null` for none. Fields that cannot be used, such as a list, or a value that cannot be encoded, are a programming error, which is answered with `500 Internal Server Error`. The function may be asynchronous as well, such as one that reads the fields from a view, and then gets the token of `HttpContext.RequestAborted`.
+
+*Note that the command has succeeded once the function for the fields is called. So if it throws an exception with a status code of its own, such as a `TransientException`, the command is answered with `200 OK` and the revision alone, so that the caller does not simply try again, while the exception is logged at level `Error`. Any other exception is a programming error, which is answered with `500 Internal Server Error`.*
+
+*Note that `MapCommand` throws an `InvalidOperationException` if no function determines a user of its type, with `AddHttpApi`, or with `AddPublicHttpApi` for `NoUser`, since every request would fail. An application without a store, though, such as one whose commands all run elsewhere, or a test of its queries, starts all the same, and only a command fails, which is answered with `500 Internal Server Error`, and logged together with the missing store.*
+
+To handle a command in a handler of your own, such as one that answers in a format of its own, call `HttpApi.HandleAsync`, which does what `MapCommand` does before it answers, and returns the command together with the events that it wrote. Answer it with `HttpApi.RespondAsync`, and a failure with `HttpApi.RespondErrorAsync`:
+
+```csharp
+app.MapPost("/books/{id}/borrow", async (HttpContext httpContext) =>
+{
+    try
+    {
+        var handled = await HttpApi.HandleAsync(
+            httpContext,
+            (HttpContext context, NoBody _, Reader reader) =>
+                new BorrowBook(context.Request.RouteValues["id"]?.ToString() ?? "", reader.Id),
+            borrowBook);
+
+        await HttpApi.RespondAsync(httpContext, handled.Events);
+    }
+    catch (Exception exception)
+    {
+        await HttpApi.RespondErrorAsync(httpContext, exception);
+    }
+});
+```
+
+`HandleAsync` hands on a failure as it is. If the failure came after the request was turned into a command, `Handled.TryGetCommand` gets the command from it, also if the application wrapped the failure, so that the handler can say what it tried to do:
+
+```csharp
+if (Handled.TryGetCommand<BorrowBook>(exception, out var command))
+{
+    logger.LogWarning(exception, "Borrowing the book {BookId} failed.", command.BookId);
+}
+```
+
 ## Testing
 
 To test deciders and projections without a database, and to start a database for the tests that need one, install the testing package:

@@ -17,7 +17,26 @@ internal static class KitAnswer
     // which keeps them apart from the naming policy and the type resolvers of the application. Only
     // the encoder is the one of the application, so that a message is escaped as every other
     // answer of the application is.
-    public static Task WriteMessageAsync(HttpContext httpContext, int status, string message)
+    public static Task WriteMessageAsync(HttpContext httpContext, int status, string message) =>
+        WriteObjectAsync(httpContext, status, writer => writer.WriteString("message", message));
+
+    // A write without events has no revision, which the answer says with an empty one. The fields
+    // that the command adds come after it, in the order of their encoding.
+    public static Task WriteRevisionAsync(HttpContext httpContext, string? revision, JsonElement? fields = null) =>
+        WriteObjectAsync(httpContext, StatusCodes.Status200OK, writer =>
+        {
+            writer.WriteString("revision", revision ?? "");
+
+            if (fields is { } addedFields)
+            {
+                foreach (var field in addedFields.EnumerateObject())
+                {
+                    field.WriteTo(writer);
+                }
+            }
+        });
+
+    private static Task WriteObjectAsync(HttpContext httpContext, int status, Action<Utf8JsonWriter> writeMembers)
     {
         var serializerOptions = httpContext.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
         var body = new ArrayBufferWriter<byte>();
@@ -25,7 +44,7 @@ internal static class KitAnswer
         using (var writer = new Utf8JsonWriter(body, new JsonWriterOptions { Encoder = serializerOptions.Encoder }))
         {
             writer.WriteStartObject();
-            writer.WriteString("message", message);
+            writeMembers(writer);
             writer.WriteEndObject();
         }
 

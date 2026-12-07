@@ -248,6 +248,27 @@ public class StrictDecodingTests
         public Dictionary<string, JsonElement>? Rest { get; set; }
     }
 
+    public sealed record ReadingList
+    {
+        public long Count { get; init; }
+
+        public List<string>? Titles { get; init; }
+
+        public List<string?>? Notes { get; init; }
+
+        public List<int?>? Ratings { get; init; }
+
+        public string[]? Authors { get; init; }
+
+        public Dictionary<string, string>? ByIsbn { get; init; }
+
+        public List<List<string>>? Shelves { get; init; }
+
+        public List<PreviewItem>? Items { get; init; }
+
+        public List<object>? Anything { get; init; }
+    }
+
     private static Exchange Posting(string body) => new Exchange().WithBody("application/json", body);
 
     private static Task<TBody> DecodeAsync<TBody>(string body) => HttpApi.BodyOfAsync<TBody>(Posting(body).HttpContext);
@@ -381,6 +402,36 @@ public class StrictDecodingTests
         await AssertMalformedAsync<PreviewRequest>("""{"customerId":null}""", "The field 'customerId' must be a string.");
         await AssertMalformedAsync<PreviewRequest>("""{"quantity":null}""", "The field 'quantity' must be a number.");
         await AssertMalformedAsync<PreviewRequest>("""{"isGift":null}""", "The field 'isGift' must be a boolean.");
+    }
+
+    // So does an item of a list, or a value of a dictionary, which System.Text.Json does not check.
+    [Theory]
+    [InlineData("""{"titles":["Momo",null]}""", "The field 'titles.1' must be a string.")]
+    [InlineData("""{"authors":[null]}""", "The field 'authors.0' must be a string.")]
+    [InlineData("""{"byIsbn":{"9783161484100":null}}""", "The field 'byIsbn.9783161484100' must be a string.")]
+    [InlineData("""{"shelves":[["Momo"],[null]]}""", "The field 'shelves.1.0' must be a string.")]
+    [InlineData("""{"shelves":[null]}""", "The field 'shelves.0' must be an array.")]
+    [InlineData("""{"items":[null]}""", "The field 'items.0' must be an object.")]
+
+    // Such an item does not fit where it is, so an earlier failure comes first.
+    [InlineData("""{"count":"x","titles":[null]}""", "The field 'count' must be a number.")]
+    [InlineData("""{"titles":[null],"count":"x"}""", "The field 'titles.0' must be a string.")]
+    public async Task TakesNullForAnItemOnlyIfTheTypeOfItsItemsTakesNull(string body, string message)
+    {
+        await AssertMalformedAsync<ReadingList>(body, message);
+    }
+
+    // The type of the body itself has no annotations, so the kit cannot tell whether its items
+    // take null, and object takes null as any other value.
+    [Fact]
+    public async Task StillTakesNullForAnItemWhereItsTypeTakesNullOrCannotTell()
+    {
+        var readingList = await DecodeAsync<ReadingList>("""{"notes":[null],"ratings":[null],"anything":[null]}""");
+
+        Assert.Null(Assert.Single(Assert.IsType<List<string?>>(readingList.Notes)));
+        Assert.Null(Assert.Single(Assert.IsType<List<int?>>(readingList.Ratings)));
+        Assert.Null(Assert.Single(Assert.IsType<List<object>>(readingList.Anything)));
+        Assert.Null(Assert.Single(await DecodeAsync<List<string>>("[null]")));
     }
 
     [Theory]
@@ -865,6 +916,7 @@ public class StrictDecodingTests
             ("""{"quantity":"three"}""", "The field 'quantity' must be a number."),
             ("""{"quantity":1e400}""", "The field 'quantity' is out of range."),
             ("""{"customerId":"42","CUSTOMERID":"43"}""", "The field 'CUSTOMERID' occurs twice."),
+            ("""{"items":[null]}""", "The field 'items.0' must be an object."),
         })
         {
             var exchange = new Exchange(configureServices: services => services.Configure<JsonOptions>(options => options.SerializerOptions.TypeInfoResolver = GeneratedJsonContext.Default))

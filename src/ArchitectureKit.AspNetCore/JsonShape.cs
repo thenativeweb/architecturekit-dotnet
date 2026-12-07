@@ -8,20 +8,25 @@ using System.Text.Json.Serialization.Metadata;
 namespace ArchitectureKit.AspNetCore;
 
 // Reads a body along the metadata of the type that it is decoded into, as far as the kit can tell
-// what its values hold, for two failures that decoding does not report where Go does:
+// what its values hold, for failures that decoding does not report where Go does:
 //
 // - Two names of an object that differ in case only and fall on the same member are refused, as a
 //   name that occurs twice. Go refuses them before it decodes anything, while System.Text.Json
 //   refuses them only once it reaches them, after any earlier value of the wrong kind.
 // - A number too large for its type of floating-point numbers is found, which System.Text.Json takes
-//   for infinity without a word. It is out of range, as in Go, unless decoding fails before it.
+//   for infinity without a word. It is out of range, as in Go.
+// - An item of null is found where the annotations of the member say that its items do not take
+//   null, which System.Text.Json does not check. It is of the wrong kind, as in Go.
+//
+// The latter two are where they are in the body, so the first of them is returned, which decoding
+// does not report, unless decoding fails before it.
 internal static class JsonShape
 {
-    public static NumberOutOfRange? Check(byte[] body, ValueMetadata? root, JsonReaderOptions readerOptions)
+    public static ValueFailure? Check(byte[] body, ValueMetadata? root, JsonReaderOptions readerOptions)
     {
         var reader = new Utf8JsonReader(body, readerOptions);
         var containers = new Stack<Container>();
-        NumberOutOfRange? outOfRange = null;
+        ValueFailure? failure = null;
 
         // The metadata of the next value, which a name sets for the value after it.
         var next = root;
@@ -40,7 +45,9 @@ internal static class JsonShape
                     continue;
             }
 
-            if (containers.TryPeek(out var container) && container.IsArray)
+            // The body itself is in no container, which leaves the container null.
+            _ = containers.TryPeek(out var container);
+            if (container is { IsArray: true })
             {
                 next = container.Item();
             }
@@ -53,15 +60,22 @@ internal static class JsonShape
                 case JsonTokenType.StartArray:
                     containers.Push(new Container(next, isArray: true));
                     break;
-                case JsonTokenType.Number when outOfRange is null && IsOutOfRange(next, reader.ValueSpan):
-                    var names = containers.Reverse().Select(enclosing => enclosing.Segment).ToList();
-                    outOfRange = new NumberOutOfRange(reader.TokenStartIndex, names);
+                case JsonTokenType.Number when failure is null && IsOutOfRange(next, reader.ValueSpan):
+                    failure = new ValueFailure(reader.TokenStartIndex, $"{Subject.Of(NamesOf(containers))} is out of range.");
+                    break;
+
+                // A member that refuses null is left to decoding, which knows more about members
+                // than their annotations, such as a constructor that takes null for them.
+                case JsonTokenType.Null when failure is null && container is { HoldsItems: true } && next is { RefusesNull: true }:
+                    failure = new ValueFailure(reader.TokenStartIndex, $"{Subject.Of(NamesOf(containers))} must be {next.Kind}.");
                     break;
             }
         }
 
-        return outOfRange;
+        return failure;
     }
+
+    private static List<string> NamesOf(Stack<Container> containers) => containers.Reverse().Select(enclosing => enclosing.Segment).ToList();
 
     private static bool IsOutOfRange(ValueMetadata? value, ReadOnlySpan<byte> number)
     {
@@ -91,6 +105,10 @@ internal static class JsonShape
         private int _index = -1;
 
         public bool IsArray { get; } = isArray;
+
+        // Whether the values in the container are items of a list or values of a dictionary, rather
+        // than members of an object.
+        public bool HoldsItems => _value?.TypeInfo.Kind is JsonTypeInfoKind.Enumerable or JsonTypeInfoKind.Dictionary;
 
         // The name of the current member, or the index of the current item.
         public string Segment { get; private set; } = "";
@@ -133,9 +151,9 @@ internal static class JsonShape
     }
 }
 
-// A number too large for its type of floating-point numbers, where it starts in the body, and the
-// names in its path.
-internal sealed record NumberOutOfRange(long Offset, IReadOnlyList<string> Names)
+// A value that does not fit, which decoding does not report, where it starts in the body, and what
+// is wrong with it.
+internal sealed record ValueFailure(long Offset, string Text)
 {
-    public MalformedRequestException ToException() => new(Subject.Sentence($"{Subject.Of(Names)} is out of range."));
+    public MalformedRequestException ToException() => new(Subject.Sentence(Text));
 }

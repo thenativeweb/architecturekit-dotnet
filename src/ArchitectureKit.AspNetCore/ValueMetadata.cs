@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -10,8 +12,9 @@ namespace ArchitectureKit.AspNetCore;
 // What the metadata of System.Text.Json tells about a value: the type that it is decoded into, and
 // the converter that reads it, which is that of its member, if the member has one of its own, and
 // else that of its type. From both follow the kind of JSON value that it takes, and the members that
-// its names fall on.
-internal sealed record ValueMetadata(JsonTypeInfo TypeInfo, JsonConverter Converter)
+// its names fall on. The annotations of nullable reference types of the member, if the kit knows
+// them, tell whether the value, or one of its items, takes null.
+internal sealed record ValueMetadata(JsonTypeInfo TypeInfo, JsonConverter Converter, NullabilityInfo? Nullability = null)
 {
     public const string KindString = "a string";
     public const string KindNumber = "a number";
@@ -28,17 +31,22 @@ internal sealed record ValueMetadata(JsonTypeInfo TypeInfo, JsonConverter Conver
 
     private static readonly HashSet<Type> FloatingPointTypes = [typeof(Half), typeof(float), typeof(double), typeof(decimal)];
 
+    // The annotations of a member are read by reflection, once per member, since the shape of a body
+    // is read along them for every name in it. The metadata of System.Text.Json is cached with the
+    // strict options, so its members live as long as these.
+    private static readonly ConditionalWeakTable<JsonPropertyInfo, StrongBox<NullabilityInfo?>> MemberNullabilities = [];
+
     // Returns the metadata of a value of the type, or of the type that a nullable value type holds,
     // since null is a value of no kind of its own. It returns null if the resolver of the application
     // has none, as a context of the source generator has none for a type that it does not know.
-    public static ValueMetadata? Of(JsonSerializerOptions options, Type type, JsonConverter? memberConverter = null)
+    public static ValueMetadata? Of(JsonSerializerOptions options, Type type, JsonConverter? memberConverter = null, NullabilityInfo? nullability = null)
     {
         if (!options.TryGetTypeInfo(Nullable.GetUnderlyingType(type) ?? type, out var typeInfo))
         {
             return null;
         }
 
-        return new ValueMetadata(typeInfo, memberConverter ?? typeInfo.Converter);
+        return new ValueMetadata(typeInfo, memberConverter ?? typeInfo.Converter, nullability);
     }
 
     public Type Type => TypeInfo.Type;
@@ -80,10 +88,62 @@ internal sealed record ValueMetadata(JsonTypeInfo TypeInfo, JsonConverter Conver
         return namesake;
     }
 
-    public ValueMetadata? Member(JsonPropertyInfo property) => Of(TypeInfo.Options, property.PropertyType, property.CustomConverter);
+    public ValueMetadata? Member(JsonPropertyInfo property) =>
+        Of(TypeInfo.Options, property.PropertyType, property.CustomConverter, MemberNullabilities.GetValue(property, member => new(NullabilityOf(member))).Value);
 
     // The metadata of an item of a list, or of a value of a dictionary.
-    public ValueMetadata? Item => TypeInfo.ElementType is { } elementType ? Of(TypeInfo.Options, elementType) : null;
+    public ValueMetadata? Item => TypeInfo.ElementType is { } elementType ? Of(TypeInfo.Options, elementType, nullability: ItemNullability) : null;
+
+    // A value refuses null if its annotations say so, which System.Text.Json checks for a member, but
+    // not for an item of a list, or a value of a dictionary. A value type refuses null on its own,
+    // and a value whose kind the kit cannot tell, such as object, or one that decodes itself, decides
+    // itself what it takes.
+    public bool RefusesNull =>
+        Nullability is { ReadState: NullabilityState.NotNull } && !Type.IsValueType && Kind is not null;
+
+    // The annotations of the items of a list, or of the values of a dictionary, if the type of the
+    // member names them, as List<string> or string[] does, while a type of its own that derives from
+    // one of them does not.
+    private NullabilityInfo? ItemNullability
+    {
+        get
+        {
+            if (Nullability is not { } nullability)
+            {
+                return null;
+            }
+
+            if (nullability.ElementType is { } elementNullability)
+            {
+                return elementNullability;
+            }
+
+            return (TypeInfo.Kind, nullability.GenericTypeArguments.Length) switch
+            {
+                (JsonTypeInfoKind.Enumerable, 1) => nullability.GenericTypeArguments[0],
+                (JsonTypeInfoKind.Dictionary, 2) => nullability.GenericTypeArguments[1],
+                _ => null,
+            };
+        }
+    }
+
+    // Reads the annotations of a member by reflection, unless an application that is trimmed has
+    // turned that off, as Native AOT does by default, in which case the kit does not know them, and
+    // leaves null to System.Text.Json, as it does for the type of the body itself, which has none.
+    private static NullabilityInfo? NullabilityOf(JsonPropertyInfo property)
+    {
+        if (AppContext.TryGetSwitch("System.Reflection.NullabilityInfoContext.IsSupported", out var isSupported) && !isSupported)
+        {
+            return null;
+        }
+
+        return property.AttributeProvider switch
+        {
+            PropertyInfo propertyInfo => new NullabilityInfoContext().Create(propertyInfo),
+            FieldInfo fieldInfo => new NullabilityInfoContext().Create(fieldInfo),
+            _ => null,
+        };
+    }
 
     public ValueMetadata? Key => TypeInfo.KeyType is { } keyType ? Of(TypeInfo.Options, keyType) : null;
 

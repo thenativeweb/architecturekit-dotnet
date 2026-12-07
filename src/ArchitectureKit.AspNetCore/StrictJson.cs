@@ -13,7 +13,8 @@ namespace ArchitectureKit.AspNetCore;
 // 1. Anything that is wrong with the JSON text, wherever it is (see JsonSyntax).
 // 2. Two names that differ in case only and fall on the same member (see JsonShape).
 // 3. A body of null for a type that does not take it.
-// 4. Anything that decoding finds, in the order of the body (see DecodingFailure).
+// 4. Anything that decoding finds, in the order of the body (see DecodingFailure), together with
+//    what decoding does not find, but Go does (see JsonShape).
 internal static class StrictJson
 {
     // The strict options of every set of options of an application, made once, since options that
@@ -35,7 +36,7 @@ internal static class StrictJson
         };
 
         JsonSyntax.Check(body, readerOptions);
-        var outOfRange = JsonShape.Check(body, root, readerOptions);
+        var valueFailure = JsonShape.Check(body, root, readerOptions);
         RefuseNull(body, root);
 
         TBody? value;
@@ -45,17 +46,17 @@ internal static class StrictJson
         }
         catch (JsonException exception)
         {
-            if (outOfRange is not null && outOfRange.Offset < (DecodingFailure.OffsetOf(body, exception) ?? long.MaxValue))
+            if (valueFailure is not null && valueFailure.Offset < (DecodingFailure.OffsetOf(body, exception) ?? long.MaxValue))
             {
-                throw outOfRange.ToException();
+                throw valueFailure.ToException();
             }
 
             throw DecodingFailure.Describe(exception, body, root, readerOptions);
         }
 
-        if (outOfRange is not null)
+        if (valueFailure is not null)
         {
-            throw outOfRange.ToException();
+            throw valueFailure.ToException();
         }
 
         // A body of null is refused for every type that does not take it, so null comes back only

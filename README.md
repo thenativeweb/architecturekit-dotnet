@@ -605,6 +605,92 @@ A failure that the caller can fix, such as a `MalformedRequestException` or a `D
 
 *Note that the status code says nothing about what to tell the caller. If you answer in a format of your own, leave out the text of the exception for `401`, `409`, `499`, and `500` and above, as `RespondErrorAsync` does, since it may name internals, say that nothing was found for a `NoItemsException`, tell the caller for an `OutcomeUnknownException` that the request may have succeeded, and for a `NotCaughtUpException` that it has succeeded, but that its result is not visible yet.*
 
+### Determining Users
+
+To determine who is asking, register a function with `AddHttpApi`, which receives the request and the token of `HttpContext.RequestAborted`, and returns the user, as a type of your own:
+
+```csharp
+public sealed record Reader(string Id);
+```
+
+```csharp
+builder.Services.AddHttpApi<Reader>((httpContext, cancellationToken) =>
+{
+    if (httpContext.User.Identity?.Name is not { } name)
+    {
+        throw new UnauthorizedException("The request has no signed-in user.");
+    }
+
+    return Task.FromResult(new Reader(name));
+});
+```
+
+To get the user of a request in a handler, call `HttpApi.UserOfAsync` with that type:
+
+```csharp
+app.MapPost("/books/{id}/borrow", async (HttpContext httpContext, string id, Store store) =>
+{
+    try
+    {
+        var reader = await HttpApi.UserOfAsync<Reader>(httpContext);
+
+        await store.ExecuteAsync(borrowBook, new BorrowBook(id, reader.Id), httpContext.RequestAborted);
+        httpContext.Response.StatusCode = StatusCodes.Status204NoContent;
+    }
+    catch (Exception exception)
+    {
+        await HttpApi.RespondErrorAsync(httpContext, exception);
+    }
+});
+```
+
+The function throws an `UnauthorizedException` for a caller that it cannot determine, which is answered with `401 Unauthorized`. Any other exception keeps its status code: if the session store is down, for example, the function says so with a `TransientException`, which is answered with `503 Service Unavailable`, rather than sending the caller off to sign in again. An exception without a status code of its own is a programming error, which is answered with `500 Internal Server Error`. `UserOfAsync` hands on the exception of the function as it is.
+
+For an application without users, register the HTTP API with `AddPublicHttpApi` instead, which serves every request, and for which `UserOfAsync<NoUser>` returns `NoUser`:
+
+```csharp
+builder.Services.AddPublicHttpApi();
+```
+
+*Note that there is at most one function per user type, since a second one would silently take the place of the first. So registering another one throws an `InvalidOperationException`, and so does `UserOfAsync` for a type without one. Two ways of determining a user are two user types.*
+
+*Note that an `OutcomeUnknownException` or a `NotCaughtUpException` that the function throws is answered with `500 Internal Server Error` and `An internal server error occurred.`, rather than with a text that says that the request may have succeeded, or that it has, since nothing has run yet.*
+
+### Reading Bodies
+
+To read the body of a request, call `HttpApi.BodyOfAsync` with the type to decode it into:
+
+```csharp
+public sealed record AcquireBookRequest(string Title, string Author, string Isbn);
+```
+
+```csharp
+var request = await HttpApi.BodyOfAsync<AcquireBookRequest>(httpContext);
+```
+
+The request has to say that its body is `application/json`, or else it is an `UnsupportedMediaTypeException`, which is answered with `415 Unsupported Media Type`. A form in a browser cannot send JSON, so requiring it keeps another site from sending a request without asking the server first, whatever the application uses to authenticate. A body of more than `HttpApi.MaxRequestBody` bytes, which is 1 MiB, is a `RequestTooLargeException`, which is answered with `413 Request Entity Too Large`. A lower limit of the server, such as one that Kestrel or the `RequestSizeLimit` of an endpoint sets, applies as well, while a higher one does not lift this one.
+
+The body is decoded with the JSON options of the application, which `ConfigureHttpJsonOptions` sets, so that names, converters, and enums are the same as everywhere else in the application. But it is decoded strictly, whatever the options say:
+
+- A field that the type does not have is refused, unless the type takes unknown fields on purpose, with `[JsonExtensionData]`.
+- A field that occurs twice is refused, also in another case, if the options match names regardless of case.
+- A field takes `null` only if its type does, by the annotations of nullable reference types. A body of `null` is refused, unless its type takes any JSON, such as `JsonElement` or `object`.
+- An argument of a constructor without a default value, and a `required` member, have to be there, while anything else that is missing keeps its default value.
+- A number has to be written as a number, not as a string.
+- Comments, a comma after the last item, and anything but whitespace after the value are refused, and so is an empty body.
+
+A body that does not fit is a `MalformedRequestException`, which is answered with `400 Bad Request`, and whose message says what does not fit, such as `The field 'quantity' must be a number.`, `The field 'delivery.address' is missing.`, or `The field 'publisher' is unknown.`. A field is named by the names in its path, joined by dots, with the index of an item as a name of its own, such as `items.0.bookId`. The `JsonException` of a converter of the application keeps its text, while any other exception of a converter, such as a `FormatException`, is a programming error, which is answered with `500 Internal Server Error`.
+
+For a command or a query that takes no body, since everything it needs comes from the path, a header, or the user, such as `POST /books/{id}/return`, read the body as `NoBody`:
+
+```csharp
+await HttpApi.BodyOfAsync<NoBody>(httpContext);
+```
+
+Such a request requires no Content-Type, and its body has to be empty, or `{}`, which a caller may send out of habit. Any other body is a `MalformedRequestException`. A request without a body cannot rely on JSON to keep other sites out, so it is checked first where it comes from. A request that a browser sends from another origin, which `Sec-Fetch-Site` says, or without it, an `Origin` whose host differs from `Host`, is a `ForbiddenException`, which is answered with `403 Forbidden`, before its body is looked at. A request from the same origin passes, and so does one without these headers, such as one of curl or of another server, and one with `GET`, `HEAD`, or `OPTIONS`, since these methods must not change anything.
+
+*Note that a browser frontend on another origin than the API cannot send a request without a body for now. Behind a proxy, the host is the one that `UseForwardedHeaders` of the application sets.*
+
 ## Testing
 
 To test deciders and projections without a database, and to start a database for the tests that need one, install the testing package:

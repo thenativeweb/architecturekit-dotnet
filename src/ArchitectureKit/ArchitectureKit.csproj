@@ -47,6 +47,12 @@
             by calling the same internal functions, rather than repeating them.
         -->
         <InternalsVisibleTo Include="ArchitectureKit.Testing" />
+
+        <!--
+            The HTTP package names types and quotes values in its messages exactly as the core does,
+            by calling the same internal functions, rather than repeating them.
+        -->
+        <InternalsVisibleTo Include="ArchitectureKit.AspNetCore" />
     </ItemGroup>
 
 </Project>

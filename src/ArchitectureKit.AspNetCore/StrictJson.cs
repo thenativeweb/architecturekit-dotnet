@@ -96,7 +96,11 @@ internal static class StrictJson
     // of case by default, as Go does, while everything that would let a body slip through without
     // a word is refused: an unknown member, a name that occurs twice, a number in a string, a
     // comment, a comma too many, null for a value that does not take it, and a missing argument of
-    // a constructor without a default value.
+    // a constructor without a default value. The members of an object have no order in JSON, and a
+    // caller may sort them, as Go does with the keys of a map, so the discriminator of a polymorphic
+    // type is taken anywhere in its object, as Rust takes it, rather than only first, which
+    // System.Text.Json requires by default, since it has to buffer the object to find it otherwise.
+    // The body is buffered as a whole anyway.
     private static JsonSerializerOptions MakeStrict(JsonSerializerOptions applicationOptions)
     {
         var options = new JsonSerializerOptions(applicationOptions)
@@ -108,6 +112,7 @@ internal static class StrictJson
             AllowTrailingCommas = false,
             RespectNullableAnnotations = true,
             RespectRequiredConstructorParameters = true,
+            AllowOutOfOrderMetadataProperties = true,
         };
         options.MakeReadOnly(populateMissingResolver: true);
 

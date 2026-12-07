@@ -713,6 +713,17 @@ public class StrictDecodingTests
         Assert.Equal(400, HttpApi.StatusFor(exception));
     }
 
+    // The members of an object have no order in JSON, and a caller may sort them, so the
+    // discriminator may come anywhere in its object, while System.Text.Json takes it only first.
+    [Fact]
+    public async Task TakesTheDiscriminatorAnywhereInItsObject()
+    {
+        Assert.Equal(new Paperback { Pages = 1 }, await DecodeAsync<Edition>("""{"pages":1,"kind":"paperback"}"""));
+        Assert.Equal(
+            new Release { Count = 2, Edition = new Paperback { Pages = 1 } },
+            await DecodeAsync<Release>("""{"edition":{"pages":1,"kind":"paperback"},"count":2}"""));
+    }
+
     // Such a discriminator is missing where its object is, so an earlier failure comes first.
     [Theory]
     [InlineData("""{"count":"x","edition":{"pages":1}}""", "The field 'count' must be a number.")]
@@ -727,6 +738,8 @@ public class StrictDecodingTests
     {
         await AssertMalformedAsync<Edition>("""{"kind":"hardcover","pages":1}""", "The body cannot be decoded.");
         await AssertMalformedAsync<Edition>("""{"kind":"paperback","pages":"x"}""", "The field 'pages' cannot be decoded.");
+        await AssertMalformedAsync<Edition>("""{"pages":"x","kind":"paperback"}""", "The field 'pages' cannot be decoded.");
+        await AssertMalformedAsync<Release>("""{"edition":{"pages":"x","kind":"paperback"}}""", "The field 'edition.pages' cannot be decoded.");
     }
 
     [Fact]

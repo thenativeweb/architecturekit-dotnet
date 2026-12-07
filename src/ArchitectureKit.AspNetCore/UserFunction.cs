@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArchitectureKit.AspNetCore;
 
@@ -10,5 +11,12 @@ namespace ArchitectureKit.AspNetCore;
 // type, and finds it by the user type alone.
 internal sealed class UserFunction<TUser>(Func<HttpContext, CancellationToken, Task<TUser>> userFrom)
 {
+    // Determining the user and mapping a command both need the function, and fail with the same
+    // text without it.
+    public static UserFunction<TUser> Of(IServiceProvider services) =>
+        services.GetService<UserFunction<TUser>>()
+            ?? throw new InvalidOperationException(
+                $"The HTTP API has no function that determines a user of type '{TypeNames.Of(typeof(TUser))}'; register one with AddHttpApi, or with AddPublicHttpApi for an application without users.");
+
     public Task<TUser> UserFromAsync(HttpContext httpContext) => userFrom(httpContext, httpContext.RequestAborted);
 }

@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using EventSourcingDb.Types;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace ArchitectureKit.AspNetCore;
 
@@ -229,11 +228,7 @@ public static class HttpApi
     {
         ArgumentNullException.ThrowIfNull(httpContext);
 
-        var userFunction = httpContext.RequestServices.GetService<UserFunction<TUser>>()
-            ?? throw new InvalidOperationException(
-                $"The HTTP API has no function that determines a user of type '{TypeNames.Of(typeof(TUser))}'; register one with AddHttpApi, or with AddPublicHttpApi for an application without users.");
-
-        return UserOfAsync(httpContext, userFunction);
+        return UserOfAsync(httpContext, UserFunction<TUser>.Of(httpContext.RequestServices));
     }
 
     /// <summary>

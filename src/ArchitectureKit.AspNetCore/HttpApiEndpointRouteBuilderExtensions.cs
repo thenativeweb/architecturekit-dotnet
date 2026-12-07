@@ -40,6 +40,13 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="endpoints"/>, <paramref name="method"/>, <paramref name="pattern"/>,
     /// <paramref name="toCommand"/>, or <paramref name="decider"/> is <see langword="null"/>.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="method"/> is empty, or a method that must not change anything, which are
+    /// <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>, whatever their case.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
+    /// </exception>
     public static IEndpointConventionBuilder MapCommand<TRequest, TUser, TCommand, TState>(
         this IEndpointRouteBuilder endpoints,
         string method,
@@ -75,6 +82,13 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="endpoints"/>, <paramref name="method"/>, <paramref name="pattern"/>,
     /// <paramref name="toCommand"/>, or <paramref name="decider"/> is <see langword="null"/>.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="method"/> is empty, or a method that must not change anything, which are
+    /// <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>, whatever their case.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
+    /// </exception>
     public static IEndpointConventionBuilder MapCommand<TRequest, TUser, TCommand, TState>(
         this IEndpointRouteBuilder endpoints,
         string method,
@@ -88,7 +102,29 @@ public static class HttpApiEndpointRouteBuilderExtensions
         ArgumentNullException.ThrowIfNull(pattern);
         ArgumentNullException.ThrowIfNull(toCommand);
         ArgumentNullException.ThrowIfNull(decider);
+        RequireMethodThatMayChangeSomething(method);
+        _ = UserFunction<TUser>.Of(endpoints.ServiceProvider);
 
         return endpoints.MapMethods(pattern, [method], Commands.Route(toCommand, decider));
+    }
+
+    // ASP.NET Core matches a method whatever its case, so a safe method is refused whatever its
+    // case, too. Any other method is taken as it is, including one of its own, such as ARCHIVE,
+    // since HTTP allows them.
+    private static void RequireMethodThatMayChangeSomething(string method)
+    {
+        if (string.IsNullOrWhiteSpace(method))
+        {
+            throw new ArgumentException("The method of a command has to be given, such as POST.", nameof(method));
+        }
+
+        string[] safeMethods = [HttpMethods.Get, HttpMethods.Head, HttpMethods.Options, HttpMethods.Query];
+        var safeMethod = Array.Find(safeMethods, candidate => string.Equals(candidate, method, StringComparison.OrdinalIgnoreCase));
+        if (safeMethod is not null)
+        {
+            throw new ArgumentException(
+                $"The method of a command has to be one that may change something, such as POST, not '{method}', since {safeMethod} must not change anything.",
+                nameof(method));
+        }
     }
 }

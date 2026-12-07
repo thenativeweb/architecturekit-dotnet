@@ -240,6 +240,13 @@ public class StrictDecodingTests
         public int Pages { get; init; }
     }
 
+    public sealed record Release
+    {
+        public long Count { get; init; }
+
+        public Edition? Edition { get; init; }
+    }
+
     public sealed class Extensible
     {
         public int Count { get; init; }
@@ -688,6 +695,31 @@ public class StrictDecodingTests
 
         var unsupported = await Assert.ThrowsAsync<NotSupportedException>(() => DecodeAsync<Measurement>("""{"source":{}}"""));
         Assert.Equal(500, HttpApi.StatusFor(unsupported));
+    }
+
+    // An abstract type whose members depend on its discriminator cannot be created without one, so
+    // the discriminator is missing, which System.Text.Json says with an exception that is no
+    // JsonException.
+    [Fact]
+    public async Task SaysThatTheDiscriminatorOfAnAbstractTypeIsMissing()
+    {
+        await AssertMalformedAsync<Edition>("""{"pages":1}""", "The field 'kind' is missing.");
+        await AssertMalformedAsync<Edition>("{}", "The field 'kind' is missing.");
+        await AssertMalformedAsync<Edition>("""{"KIND":"paperback","pages":1}""", "The field 'kind' is missing.");
+        await AssertMalformedAsync<Release>("""{"edition":{"pages":1}}""", "The field 'edition.kind' is missing.");
+        await AssertMalformedAsync<List<Edition>>("""[{"kind":"paperback","pages":1},{"pages":2}]""", "The field '1.kind' is missing.");
+
+        var exception = await MalformedAsync<Edition>("{}");
+        Assert.Equal(400, HttpApi.StatusFor(exception));
+    }
+
+    // Such a discriminator is missing where its object is, so an earlier failure comes first.
+    [Theory]
+    [InlineData("""{"count":"x","edition":{"pages":1}}""", "The field 'count' must be a number.")]
+    [InlineData("""{"edition":{"pages":1},"count":"x"}""", "The field 'edition.kind' is missing.")]
+    public async Task SaysThatTheDiscriminatorIsMissingInTheOrderOfTheBody(string body, string message)
+    {
+        await AssertMalformedAsync<Release>(body, message);
     }
 
     [Fact]

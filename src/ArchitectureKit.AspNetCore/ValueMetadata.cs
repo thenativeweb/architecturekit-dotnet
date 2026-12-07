@@ -147,7 +147,7 @@ internal sealed record ValueMetadata(JsonTypeInfo TypeInfo, JsonConverter Conver
 
     public ValueMetadata? Key => TypeInfo.KeyType is { } keyType ? Of(TypeInfo.Options, keyType) : null;
 
-    // Returns the kind of JSON value that the value takes, or null if the kit can not tell, such as
+    // Returns the kind of JSON value that the value takes, or null if the kit cannot tell, such as
     // for a value that decodes itself, or for object and JsonElement, which take any kind.
     public string? Kind
     {

@@ -54,6 +54,15 @@ internal static class StrictJson
             throw DecodingFailure.Describe(exception, body, root, readerOptions);
         }
 
+        // System.Text.Json refuses an object of an abstract polymorphic type without its
+        // discriminator with a NotSupportedException, which the shape of the body has found, along
+        // with any failure before it. Any other such exception is a programming error, which a body
+        // that does not fit is answered with first, as it is with any failure that comes before it.
+        catch (NotSupportedException) when (valueFailure is not null)
+        {
+            throw valueFailure.ToException();
+        }
+
         if (valueFailure is not null)
         {
             throw valueFailure.ToException();
@@ -71,7 +80,7 @@ internal static class StrictJson
     // Refuses a body of null for a type whose kind the kit can tell, and says which kind the body
     // has to be. System.Text.Json takes null for no value at all, so the body would come out as
     // null, or as the default value of a value type, while any other value of the wrong kind is
-    // refused. A type whose kind the kit can not tell, such as object, or one that decodes itself,
+    // refused. A type whose kind the kit cannot tell, such as object, or one that decodes itself,
     // gets null as any other value, and decides itself what it means.
     private static void RefuseNull(byte[] body, ValueMetadata? root)
     {

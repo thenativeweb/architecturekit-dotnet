@@ -17,8 +17,11 @@ namespace ArchitectureKit.AspNetCore;
 //   for infinity without a word. It is out of range, as in Go.
 // - An item of null is found where the annotations of the member say that its items do not take
 //   null, which System.Text.Json does not check. It is of the wrong kind, as in Go.
+// - An object of an abstract polymorphic type without its discriminator is found, which
+//   System.Text.Json refuses with an exception that is no JsonException. The discriminator is
+//   missing, as a required member is.
 //
-// The latter two are where they are in the body, so the first of them is returned, which decoding
+// The latter three are where they are in the body, so the first of them is returned, which decoding
 // does not report, unless decoding fails before it.
 internal static class JsonShape
 {
@@ -36,6 +39,17 @@ internal static class JsonShape
             switch (reader.TokenType)
             {
                 case JsonTokenType.EndObject:
+                    var ending = containers.Pop();
+
+                    // Nothing in such an object can fail before its end, since the kit cannot tell
+                    // what its values hold without its discriminator, so the failure is found at
+                    // its end, but lies where it starts.
+                    if (failure is null && ending.MissingDiscriminator is { } discriminator)
+                    {
+                        failure = new ValueFailure(ending.Start, $"{Subject.Of([.. NamesOf(containers), discriminator])} is missing.");
+                    }
+
+                    continue;
                 case JsonTokenType.EndArray:
                     containers.Pop();
                     continue;
@@ -55,10 +69,10 @@ internal static class JsonShape
             switch (reader.TokenType)
             {
                 case JsonTokenType.StartObject:
-                    containers.Push(new Container(next, isArray: false));
+                    containers.Push(new Container(next, isArray: false, reader.TokenStartIndex));
                     break;
                 case JsonTokenType.StartArray:
-                    containers.Push(new Container(next, isArray: true));
+                    containers.Push(new Container(next, isArray: true, reader.TokenStartIndex));
                     break;
                 case JsonTokenType.Number when failure is null && IsOutOfRange(next, reader.ValueSpan):
                     failure = new ValueFailure(reader.TokenStartIndex, $"{Subject.Of(NamesOf(containers))} is out of range.");
@@ -95,16 +109,33 @@ internal static class JsonShape
 
     // An object or a list in the body, with the metadata that it is decoded with, if the kit can
     // tell what it holds.
-    private sealed class Container(ValueMetadata? value, bool isArray)
+    private sealed class Container(ValueMetadata? value, bool isArray, long start)
     {
         private readonly ValueMetadata? _value = value is { IsReadable: true } ? value : null;
+
+        // The name of the discriminator that an object of an abstract polymorphic type needs, since
+        // System.Text.Json cannot create the type itself, or null for any other container. Its name
+        // is matched exactly, as System.Text.Json matches it, whatever the application says about
+        // the names of members.
+        private readonly string? _discriminator =
+            !isArray && value is { DecodesItself: false, Type.IsAbstract: true, TypeInfo.PolymorphismOptions: { } polymorphism }
+                ? polymorphism.TypeDiscriminatorPropertyName
+                : null;
 
         // The members of the object that names fell on so far.
         private readonly HashSet<JsonPropertyInfo> _members = [];
 
         private int _index = -1;
 
+        private bool _hasDiscriminator;
+
         public bool IsArray { get; } = isArray;
+
+        // Where the container starts in the body.
+        public long Start { get; } = start;
+
+        // The name of the discriminator that the object needs, if it has none.
+        public string? MissingDiscriminator => _hasDiscriminator ? null : _discriminator;
 
         // Whether the values in the container are items of a list or values of a dictionary, rather
         // than members of an object.
@@ -116,9 +147,10 @@ internal static class JsonShape
         public ValueMetadata? Member(string name)
         {
             Segment = name;
+            _hasDiscriminator |= name == _discriminator;
 
             // The keys of a dictionary are different names, even if they differ in case only, as
-            // are the names of an object whose members the kit can not tell.
+            // are the names of an object whose members the kit cannot tell.
             switch (_value?.TypeInfo.Kind)
             {
                 case JsonTypeInfoKind.Dictionary:

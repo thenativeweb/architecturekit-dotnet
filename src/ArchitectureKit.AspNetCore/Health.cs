@@ -18,6 +18,10 @@ internal static class Health
 
     public static readonly Verdict Liveness = new("isAlive", IsAlive);
 
+    // Where a projection stands before its run has been started: it has not caught up for the first
+    // time. Only the verdict looks at it, so when it began does not matter.
+    private static readonly ProjectionStatus NotStarted = new(Phase.CatchingUp, DateTimeOffset.MinValue);
+
     // A projection that reconnects after it has caught up keeps the application ready: its view is
     // behind, but consistent, and every instance shares the database it waits for, so taking them
     // all out would answer nothing instead of something that is behind.
@@ -45,10 +49,17 @@ internal static class Health
     }
 
     // Answers about the runs of the projections that are registered with the container. The runs
-    // exist only once the application has started them, which it does before its server takes the
-    // first request, so they are read with every request. Their names are known once they are
-    // registered, though, so they are checked right away. The runs come in the order the
-    // projections were registered, so each of them is named by the registration at its position.
+    // exist only once the application has started them, so they are read with every request. Their
+    // names are known once they are registered, though, so they are checked right away. The runs
+    // come in the order the projections were registered, so each of them is named by the
+    // registration at its position.
+    //
+    // A WebApplication starts the runs before its server takes the first request, but a generic
+    // host whose services are registered after ConfigureWebHostDefaults starts its server first.
+    // Until the runs are started, the projections are judged as projections that catch up for the
+    // first time, so that the application is not taken for ready while no view is built. They are
+    // not listed, since they have no status yet. The application starts all runs at once, so the
+    // runs that one request reads are either none or all of them.
     public static RequestDelegate Registered(IServiceProvider services, Verdict verdict)
     {
         var names = NamesOf(
@@ -59,7 +70,17 @@ internal static class Health
         // Without any projection that is registered, the container has no runs at all.
         IReadOnlyList<ProjectionRun> runs = services.GetService<ProjectionRuns>() ?? [];
 
-        return httpContext => AnswerAsync(httpContext, verdict, names.Zip(runs));
+        return httpContext =>
+        {
+            ProjectionRun[] started = [.. runs];
+
+            if (started.Length < names.Length)
+            {
+                return WriteAsync(httpContext, verdict, verdict.IsHealthy(NotStarted), []);
+            }
+
+            return AnswerAsync(httpContext, verdict, names.Zip(started));
+        };
     }
 
     // Checks that every projection has a name, and that no name is given twice, in the order the
@@ -87,12 +108,7 @@ internal static class Health
         return [.. checkedNames];
     }
 
-    // Tells where each projection stands, but not why it reconnects or has stopped, since health
-    // checks are usually reachable without signing in, and the reason may name internal addresses.
-    // The application logs it instead. The projections are ordered by their names, as in Go and
-    // Rust, so that the answer is the same whatever order the runs were handed over in. When a
-    // phase began is written in UTC, with a Z, as Go writes a time in UTC, rather than with the
-    // offset +00:00, as System.Text.Json writes one.
+    // Judges the application by where each of the runs stands at this moment.
     private static Task AnswerAsync(HttpContext httpContext, Verdict verdict, IEnumerable<(string Name, ProjectionRun Run)> projections)
     {
         var isHealthy = true;
@@ -106,6 +122,17 @@ internal static class Health
             statuses.Add((name, status));
         }
 
+        return WriteAsync(httpContext, verdict, isHealthy, statuses);
+    }
+
+    // Tells where each projection stands, but not why it reconnects or has stopped, since health
+    // checks are usually reachable without signing in, and the reason may name internal addresses.
+    // The application logs it instead. The projections are ordered by their names, as in Go and
+    // Rust, so that the answer is the same whatever order the runs were handed over in. When a
+    // phase began is written in UTC, with a Z, as Go writes a time in UTC, rather than with the
+    // offset +00:00, as System.Text.Json writes one.
+    private static Task WriteAsync(HttpContext httpContext, Verdict verdict, bool isHealthy, List<(string Name, ProjectionStatus Status)> statuses)
+    {
         statuses.Sort((left, right) => string.CompareOrdinal(left.Name, right.Name));
 
         return KitAnswer.WriteObjectAsync(httpContext, isHealthy ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable, writer =>

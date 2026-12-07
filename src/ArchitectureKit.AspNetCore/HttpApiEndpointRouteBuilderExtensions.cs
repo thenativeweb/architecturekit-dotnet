@@ -340,9 +340,11 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <para>
     /// The projections are those registered with <c>AddProjection</c>,
     /// <c>AddResumableProjection</c>, and <c>AddTransactionalProjection</c>, whose runs the
-    /// application starts before its server takes the first request (see
-    /// <see cref="DependencyInjection.ProjectionRuns"/>). It lists them by the names they were given with
-    /// <see cref="ProjectionOptions.Name"/>.
+    /// application starts once it starts (see <see cref="DependencyInjection.ProjectionRuns"/>).
+    /// It lists them by the names they were given with <see cref="ProjectionOptions.Name"/>. Until
+    /// the runs are started, which a <see cref="WebApplication"/> does before its server takes the
+    /// first request, the projections have not caught up, so the application is not ready, but
+    /// alive, and none of them is listed yet.
     /// </para>
     /// </remarks>
     /// <param name="endpoints">The endpoints to add the endpoint to.</param>

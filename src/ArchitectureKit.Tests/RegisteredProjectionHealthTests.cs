@@ -11,7 +11,9 @@ using EventSourcingDb;
 using EventSourcingDb.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -115,6 +117,28 @@ public class RegisteredProjectionHealthTests(DatabaseFixture database)
         await application.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    // A host may start its server before the projections, such as a generic host whose services
+    // are registered after ConfigureWebHostDefaults, so health may be asked before the runs exist.
+    // Until then, the projections have not caught up for the first time, so the application is not
+    // ready, but alive. The endpoints are asked without a server, since an application that is
+    // started has started its runs.
+    [Fact]
+    public async Task IsNotReadyButAliveBeforeTheRegisteredProjectionsHaveBeenStarted()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        Register(builder.Services, "projection", "catalog");
+        await using var application = builder.Build();
+        MapBoth(application);
+
+        var ready = await AskWithoutServerAsync(application, ReadyPath);
+        Assert.Equal(503, ready.Status);
+        Assert.Equal("{\"isReady\":false,\"projections\":{}}\n", ready.Body);
+
+        var alive = await AskWithoutServerAsync(application, AlivePath);
+        Assert.Equal(200, alive.Status);
+        Assert.Equal("{\"isAlive\":true,\"projections\":{}}\n", alive.Body);
+    }
+
     [Fact]
     public async Task IsReadyAndAliveWithoutAnyRegisteredProjection()
     {
@@ -211,6 +235,21 @@ public class RegisteredProjectionHealthTests(DatabaseFixture database)
         using var body = JsonDocument.Parse(await BodyOf(response));
 
         return (response.StatusCode, body.RootElement.Clone());
+    }
+
+    // Asks an endpoint of an application with a request built without a server.
+    private static async Task<Exchange> AskWithoutServerAsync(WebApplication application, string path)
+    {
+        var endpoint = ((IEndpointRouteBuilder)application).DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Single(candidate => candidate.RoutePattern.RawText == path);
+        var requestDelegate = Assert.IsType<RequestDelegate>(endpoint.RequestDelegate);
+        var exchange = new Exchange("GET", path);
+
+        await requestDelegate(exchange.HttpContext);
+
+        return exchange;
     }
 
     // A server that takes no requests, and records how many runs the application had started by

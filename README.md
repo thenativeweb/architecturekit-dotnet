@@ -948,7 +948,7 @@ app.MapReadiness("/health/ready");
 app.MapLiveness("/health/alive");
 ```
 
-The endpoints look at the runs with every request, since the application starts them only once it starts, but before its server takes the first request. They answer any method, and ask for no user, so they need neither `AddHttpApi` nor `AddPublicHttpApi`.
+The endpoints look at the runs with every request, since the application starts them only once it starts. A `WebApplication` does so before its server takes the first request, but a generic host whose services are registered after `ConfigureWebHostDefaults` starts its server first. Until the runs are started, the projections have not caught up, so the application is not ready, but alive, and none of them is listed yet. The endpoints answer any method, and ask for no user, so they need neither `AddHttpApi` nor `AddPublicHttpApi`.
 
 *Note that a projection without a name, or two projections of the same name, make `MapReadiness` and `MapLiveness` throw an `InvalidOperationException`, since the answer tells the projections apart by their names.*
 

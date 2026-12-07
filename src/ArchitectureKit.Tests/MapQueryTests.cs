@@ -2,21 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Net.Http;
-using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using ArchitectureKit.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Testing;
-using Microsoft.Extensions.Options;
 using Xunit;
+using static ArchitectureKit.Tests.TestRequests;
 
 namespace ArchitectureKit.Tests;
 
@@ -186,28 +180,6 @@ public class MapQueryTests
 
     private static Task<WebApplication> StartAsync(Action<WebApplication> configure) =>
         TestApplication.StartAsync(configure, services => services.AddPublicHttpApi());
-
-    private static async Task<HttpResponseMessage> SendAsync(WebApplication application, string method, string path, string body, params (string Name, string Value)[] headers)
-    {
-        using var client = application.GetTestClient();
-        using var request = new HttpRequestMessage(new HttpMethod(method), path)
-        {
-            Content = new StringContent(body, Encoding.UTF8, "application/json"),
-        };
-
-        foreach (var (name, value) in headers)
-        {
-            request.Headers.TryAddWithoutValidation(name, value);
-        }
-
-        return await client.SendAsync(request, TestContext.Current.CancellationToken);
-    }
-
-    private static string MessageOf(WebApplication application, string message) =>
-        JsonSerializer.Serialize(new { message }, application.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions) + "\n";
-
-    private static IReadOnlyList<FakeLogRecord> Logs(WebApplication application) =>
-        application.Services.GetFakeLogCollector().GetSnapshot().Where(log => log.Category == "ArchitectureKit.AspNetCore.HttpApi").ToList();
 
     public sealed record FindBooksRequest(string Title);
 

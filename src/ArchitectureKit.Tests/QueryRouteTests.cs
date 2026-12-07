@@ -1,24 +1,17 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Net;
-using System.Net.Http;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using ArchitectureKit.AspNetCore;
-using ArchitectureKit.Testing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Json;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Testing;
-using Microsoft.Extensions.Options;
 using Xunit;
+using static ArchitectureKit.Tests.QueryRoutes;
+using static ArchitectureKit.Tests.TestRequests;
 
 namespace ArchitectureKit.Tests;
 
@@ -26,28 +19,6 @@ namespace ArchitectureKit.Tests;
 // revisioned one (R), and with an awaiting one (A), as in every other language of the kit.
 public class QueryRouteTests
 {
-    private const string UserHeader = "X-User";
-
-    // Turns a request into a query for at most as many notes as ?limit says, or 10. A delegate
-    // rather than a method, since C# infers the types of MapQuery from a delegate, but not from a
-    // method group.
-    private static readonly Func<HttpContext, NoBody, string, ListNotes> ToListNotes = (httpContext, _, user) =>
-    {
-        var limit = httpContext.Request.Query["limit"].ToString();
-        if (limit.Length == 0)
-        {
-            return new ListNotes(10, user);
-        }
-
-        return int.TryParse(limit, CultureInfo.InvariantCulture, out var parsedLimit)
-            ? new ListNotes(parsedLimit, user)
-            : throw new MalformedRequestException("The limit must be a number.");
-    };
-
-    private const string InternalText = "An internal server error occurred.";
-
-    private static readonly (string Name, string Value) AsGolo = (UserHeader, "golo");
-
     public static TheoryData<string> Kinds => ["Q", "R", "A"];
 
     public static TheoryData<string> WaitingKinds => ["R", "A"];
@@ -697,109 +668,6 @@ public class QueryRouteTests
         Assert.Equal(MessageOf(application, InternalText), await BodyOf(response));
     }
 
-    private static InMemoryView<string, Note> NoteView()
-    {
-        var view = new InMemoryView<string, Note>(note => note.Id);
-        string[] texts = ["first", "second", "third"];
-        for (var index = 0; index < texts.Length; index++)
-        {
-            var eventId = (index + 1).ToString(CultureInfo.InvariantCulture);
-            view.Insert(Stored.Envelope($"/notes/{eventId}", eventId, new NoteTaken(texts[index])), new Note(eventId, texts[index]));
-        }
-
-        return view;
-    }
-
-
-    private static Func<ListNotes, CancellationToken, Task<IReadOnlyList<string>>> Listing(InMemoryView<string, Note> view) =>
-        async (query, cancellationToken) =>
-        {
-            var texts = new List<string>();
-            await foreach (var note in view.AllAsync(cancellationToken))
-            {
-                if (texts.Count == query.Limit)
-                {
-                    break;
-                }
-
-                texts.Add(note.Text);
-            }
-
-            return texts;
-        };
-
-    private static Func<ListNotes, CancellationToken, Task<TResult>> Answering<TResult>(TResult result) =>
-        (_, _) => Task.FromResult(result);
-
-    private static Reading? ReadingOf(string kind, IRevisioned view) => kind switch
-    {
-        "R" => Reading.Revisioned(view),
-        "A" => Reading.Awaiting(view),
-        _ => null,
-    };
-
-    // Starts an application whose user is named in X-User, and which has no store, since queries
-    // need none.
-    private static Task<WebApplication> StartAsync(Action<WebApplication> configure, Action<IServiceCollection>? configureServices = null) =>
-        TestApplication.StartAsync(configure, services =>
-        {
-            services.AddHttpApi<string>((httpContext, _) =>
-            {
-                var user = httpContext.Request.Headers[UserHeader].ToString();
-
-                return user.Length == 0 ? throw new UnauthorizedException("No user is given.") : Task.FromResult(user);
-            });
-            configureServices?.Invoke(services);
-        });
-
-    private static async Task<HttpResponseMessage> SendAsync(WebApplication application, string method, string path, string? body = null, params (string Name, string Value)[] headers)
-    {
-        using var client = application.GetTestClient();
-        using var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (body is not null)
-        {
-            request.Content = new StringContent(body, Encoding.UTF8, "application/json");
-        }
-
-        foreach (var (name, value) in headers)
-        {
-            request.Headers.TryAddWithoutValidation(name, value);
-        }
-
-        return await client.SendAsync(request, TestContext.Current.CancellationToken);
-    }
-
-    private static Task<string> BodyOf(HttpResponseMessage response) =>
-        response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-
-    // The header as the server wrote it, since HttpClient writes its directives in an order of its
-    // own.
-    private static string CacheControlOf(HttpResponseMessage response) =>
-        response.Headers.NonValidated["Cache-Control"].ToString();
-
-    private static JsonSerializerOptions OptionsOf(WebApplication application) =>
-        application.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
-
-    private static string JsonOf<TValue>(WebApplication application, TValue value) =>
-        JsonSerializer.Serialize(value, OptionsOf(application)) + "\n";
-
-    private static string MessageOf(WebApplication application, string message) =>
-        JsonOf(application, new { message });
-
-    private static IReadOnlyList<FakeLogRecord> Logs(WebApplication application) =>
-        application.Services.GetFakeLogCollector().GetSnapshot().Where(log => log.Category == "ArchitectureKit.AspNetCore.HttpApi").ToList();
-
-    public sealed record NoteTaken(string Text) : IEvent<NoteTaken>
-    {
-        public static string EventType => "io.architecturekit.test.query-route.note-taken";
-    }
-
-    public sealed record Note(string Id, string Text);
-
-    public sealed record ListNotes(int Limit, string User);
-
-    public sealed record LimitRequest(int Limit);
-
     // A value whose encoding throws the exception that its name says.
     public sealed record Exploding(string Failure);
 
@@ -815,26 +683,5 @@ public class QueryRouteTests
                 "transient" => new TransientException("The cache is down."),
                 _ => new InvalidOperationException("The note cannot be written."),
             };
-    }
-
-    // A view at a revision, which has reached every revision that it is asked for, unless it fails,
-    // and logs what it is asked.
-    private sealed class SpyView(string? currentRevision, Exception? waitFailure = null) : IRevisioned
-    {
-        public List<string> Log { get; } = [];
-
-        public Task<string?> GetRevisionAsync(CancellationToken cancellationToken = default)
-        {
-            Log.Add("revision");
-
-            return Task.FromResult(currentRevision);
-        }
-
-        public Task WaitForAsync(string? revision, CancellationToken cancellationToken = default)
-        {
-            Log.Add($"wait for {revision}");
-
-            return waitFailure is null ? Task.CompletedTask : Task.FromException(waitFailure);
-        }
     }
 }

@@ -12,6 +12,15 @@ namespace ArchitectureKit.AspNetCore;
 public static class HttpApi
 {
     /// <summary>
+    /// The most bytes that the kit reads of the body of a request, which is 1 MiB.
+    /// </summary>
+    /// <remarks>
+    /// A lower limit of the server, such as one that Kestrel or the <c>RequestSizeLimit</c> of an
+    /// endpoint sets, applies as well, while a higher one does not lift this one.
+    /// </remarks>
+    public const int MaxRequestBody = 1_048_576;
+
+    /// <summary>
     /// Gets the status code that the kit answers an exception with.
     /// </summary>
     /// <remarks>
@@ -121,6 +130,35 @@ public static class HttpApi
                 $"The HTTP API has no function that determines a user of type '{TypeNames.Of(typeof(TUser))}'; register one with AddHttpApi, or with AddPublicHttpApi for an application without users.");
 
         return UserOfAsync(httpContext, userFunction);
+    }
+
+    /// <summary>
+    /// Reads the body of a request as JSON, strictly, the same way the commands and queries of the
+    /// HTTP API do.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The request has to say that its body is <c>application/json</c>, or else it is an
+    /// <see cref="UnsupportedMediaTypeException"/>. A body of more than
+    /// <see cref="MaxRequestBody"/> bytes, or of more than a lower limit of the server, is a
+    /// <see cref="RequestTooLargeException"/>, and one that cannot be read, or that does not fit
+    /// <typeparamref name="TBody"/>, is a <see cref="MalformedRequestException"/>, whose message
+    /// says why in words of the kit.
+    /// </para>
+    /// <para>
+    /// If <typeparamref name="TBody"/> is <see cref="NoBody"/>, the request is read without a body
+    /// instead (see <see cref="NoBody"/>).
+    /// </para>
+    /// </remarks>
+    /// <typeparam name="TBody">The type to decode the body into.</typeparam>
+    /// <param name="httpContext">The request to read the body of.</param>
+    /// <returns>The body.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="httpContext"/> is <see langword="null"/>.</exception>
+    public static Task<TBody> BodyOfAsync<TBody>(HttpContext httpContext)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+
+        return Bodies.OfAsync<TBody>(httpContext);
     }
 
     private static async Task<TUser> UserOfAsync<TUser>(HttpContext httpContext, UserFunction<TUser> userFunction)

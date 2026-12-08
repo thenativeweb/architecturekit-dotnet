@@ -244,8 +244,8 @@ internal static class DecodingFailure
 
     // Follows a path that System.Text.Json writes, such as "$.items[0]['shelf.row']", through the
     // body, and returns where the value that it leads to is, or null if it leads nowhere. In
-    // brackets, .NET 10 writes a quote in a name as it is, while .NET 11 escapes it with a
-    // backslash, so the path alone does not always tell where a name ends. So the names of the
+    // brackets, .NET 10 writes a quote and a backslash in a name as they are, while .NET 11 escapes
+    // both with a backslash, so the path alone does not always tell where a name ends. So the names of the
     // members of the body are matched against the path, as System.Text.Json writes them, and the
     // longest one that fits is taken.
     private static Location? Follow(byte[] body, string path, JsonReaderOptions readerOptions)
@@ -352,7 +352,9 @@ internal static class DecodingFailure
 
     // Returns the length of the name at the start of the rest of a path, if it is the given one,
     // or 0. System.Text.Json writes a name after a dot, unless it holds a character that would read
-    // as part of the path, and else in brackets and quotes.
+    // as part of the path, and else in brackets and quotes, escaped or not, depending on its version.
+    // Both ways are tried rather than the one of the version that the package is built for, since
+    // reading either needs no knowledge of which System.Text.Json wrote the path.
     private static int LengthOfName(ReadOnlySpan<char> rest, string name)
     {
         var isPlain = name.AsSpan().IndexOfAny(JsonPlaces.SpecialCharacters) < 0;
@@ -361,7 +363,7 @@ internal static class DecodingFailure
             return name.Length + 1;
         }
 
-        foreach (var written in new[] { name, name.Replace("'", "\\'", StringComparison.Ordinal) })
+        foreach (var written in new[] { name, JsonPlaces.Escaped(name) })
         {
             var bracketed = $"['{written}']";
             if (rest.StartsWith(bracketed, StringComparison.Ordinal))

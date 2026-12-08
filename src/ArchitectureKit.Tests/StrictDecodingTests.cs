@@ -863,6 +863,18 @@ public class StrictDecodingTests
         await AssertMalformedAsync<Dictionary<string, Dictionary<DateTimeOffset, long>>>("""{"":{"x":1}}""", $"The keys of the field '' must be times such as {ExampleTime}.");
     }
 
+    // As of .NET 11, System.Text.Json escapes a backslash in a name in its path, as it does a quote,
+    // and before it writes both as they are, so the kit finds the name in either path.
+    [Fact]
+    public async Task NamesAValueByTheNamesInItsPathEvenIfTheyHoldABackslash()
+    {
+        await AssertMalformedAsync<Dictionary<string, long>>("""{"a\\b":"x"}""", """The field 'a\\b' must be a number.""");
+        await AssertMalformedAsync<Dictionary<string, long>>("""{"a\\":"x"}""", """The field 'a\\' must be a number.""");
+        await AssertMalformedAsync<Dictionary<string, long>>("""{"a\\'b":"x"}""", """The field 'a\\\'b' must be a number.""");
+        await AssertMalformedAsync<Dictionary<string, Dictionary<string, long>>>("""{"a\\b":{"c\\d":"x"}}""", """The field 'a\\b.c\\d' must be a number.""");
+        await AssertMalformedAsync<Dictionary<string, Dictionary<long, long>>>("""{"a\\b":{"x":1}}""", """The keys of the field 'a\\b' must be numbers.""");
+    }
+
     // Another parser might read on, and use the second value instead of the first.
     [Theory]
     [InlineData("""{"customerId":"42"} {"customerId":"43"}""")]

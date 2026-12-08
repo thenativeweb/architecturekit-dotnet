@@ -109,21 +109,25 @@ internal static class JsonPlaces
             }
             else
             {
-                path.Append("['").Append(Escaped(container.Segment)).Append("']");
+                path.Append("['").Append(AsWrittenInBrackets(container.Segment)).Append("']");
             }
         }
 
         return path.ToString();
     }
 
-    // System.Text.Json escapes a backslash and a quote in a name in brackets as of .NET 11, so that
-    // the name can be told from the end of the brackets, and writes them as they are before. The
-    // package is built for every version of .NET, which runs it with the System.Text.Json of that
-    // version.
-    private static string Escaped(string name)
+    // Escapes a backslash and a quote in a name, as System.Text.Json does in brackets as of .NET 11,
+    // so that the name can be told from the end of the brackets.
+    public static string Escaped(string name) =>
+        name.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal);
+
+    // System.Text.Json writes a backslash and a quote in a name in brackets as they are before
+    // .NET 11. The package is built for every version of .NET, which runs it with the
+    // System.Text.Json of that version.
+    private static string AsWrittenInBrackets(string name)
     {
 #if NET11_0_OR_GREATER
-        return name.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal);
+        return Escaped(name);
 #else
         return name;
 #endif

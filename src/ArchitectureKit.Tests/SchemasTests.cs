@@ -270,6 +270,30 @@ public class SchemasTests
     }
 
     [Fact]
+    public void DescribesAPropertyOfAGenericTypeByItsOwnSchema()
+    {
+        SchemaAssert.Equal("""
+            {"type": "object", "additionalProperties": false,
+             "properties": {"label": {"type": "object", "additionalProperties": false,
+               "properties": {"value": {}}, "required": ["value"]}},
+             "required": ["label"]}
+            """, Schemas.Derive<WithGenericOwnSchema>());
+    }
+
+    // An own schema may start from the derived one and extend it, here by a limit that the derived
+    // one cannot say.
+    [Fact]
+    public void DescribesAPropertyTypeByAnOwnSchemaThatStartsFromTheDerivedOne()
+    {
+        SchemaAssert.Equal("""
+            {"type": "object", "additionalProperties": false,
+             "properties": {"address": {"type": "object", "additionalProperties": false,
+               "properties": {"city": {"type": "string", "maxLength": 100}}, "required": ["city"]}},
+             "required": ["address"]}
+            """, Schemas.Derive<WithShortCity>());
+    }
+
+    [Fact]
     public void DoesNotUseTheOwnSchemaOfTheTypeItself()
     {
         SchemaAssert.Equal("""
@@ -709,6 +733,32 @@ public class SchemasTests
         public Country? Home { get; init; }
 
         public Dictionary<string, Country> ByCity { get; init; } = [];
+    }
+
+    private sealed class WithGenericOwnSchema
+    {
+        public Labeled<string> Label { get; init; } = new();
+    }
+
+    private sealed class ShortAddress : IDescribesSchema
+    {
+        public string City { get; init; } = "";
+
+        public static JsonObject Schema
+        {
+            get
+            {
+                var derived = Schemas.Derive<ShortAddress>();
+                derived["properties"]!["city"]!["maxLength"] = 100;
+
+                return derived;
+            }
+        }
+    }
+
+    private sealed class WithShortCity
+    {
+        public ShortAddress Address { get; init; } = new();
     }
 
     private sealed class HasCountry

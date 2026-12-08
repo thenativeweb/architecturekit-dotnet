@@ -350,6 +350,22 @@ public class ExecuteTests(DatabaseFixture database)
         Assert.Empty(await ReadIdsAsync(subject));
     }
 
+    // A type that names another event as itself, without deriving from it, would otherwise be
+    // written under the event type of the event it names, which the state has a rule for.
+    [Fact]
+    public async Task RefusesAnEventThatNamesAnotherEventAsItselfAndWritesNothing()
+    {
+        var subject = UniqueNames.Subject("book");
+        var decider = Decider.For(_bookState, (AcquireBook _, Book _) => [new ForeignTyped("2001 - A Space Odyssey")]);
+
+        var exception = await Assert.ThrowsAsync<PermanentException>(() => new Store(database.Client, Source).ExecuteAsync(decider, Acquire(subject), TestContext.Current.CancellationToken));
+
+        Assert.Equal(
+            "The type 'ArchitectureKit.Tests.ExecuteTests.ForeignTyped' declares no event type, since it does not implement IEvent<ArchitectureKit.Tests.ExecuteTests.ForeignTyped>.",
+            exception.Message);
+        Assert.Empty(await ReadIdsAsync(subject));
+    }
+
     [Theory]
     [InlineData(0, 1)]
     [InlineData(0, 2)]
@@ -715,6 +731,13 @@ public class ExecuteTests(DatabaseFixture database)
     public sealed record BookShelved(string Shelf) : IEvent<BookShelved>
     {
         public static string EventType => "io.architecturekit.test.execute.book-shelved";
+    }
+
+    // Names BookAcquired as itself, without deriving from it, and has the same shape, so that only
+    // its type tells it apart.
+    public sealed record ForeignTyped(string Title) : IEvent<BookAcquired>
+    {
+        public static string EventType => "io.architecturekit.test.execute.foreign-typed";
     }
 
     public sealed record BookMeasured(double Height) : IEvent<BookMeasured>

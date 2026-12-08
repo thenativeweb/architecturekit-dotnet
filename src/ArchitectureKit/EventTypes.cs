@@ -26,8 +26,13 @@ internal static class EventTypes
             .ToArray();
 
         // A class that derives from an event inherits its event type, and with it its interface,
-        // which names the base class rather than the derived one.
-        var declaringType = declaringTypes.Contains(type) ? type : declaringTypes.Length == 1 ? declaringTypes[0] : null;
+        // which names the base class rather than the derived one. A type that names another event
+        // without deriving from it compiles as well, since the constraint of the interface only
+        // asks the event it names to name itself. It declares no event type of its own, though, and
+        // taking the one of the event it names would write it under a type it does not belong to.
+        var declaringType = declaringTypes.Contains(type)
+            ? type
+            : declaringTypes is [var inherited] && inherited.IsAssignableFrom(type) ? inherited : null;
         if (declaringType is null)
         {
             throw new PermanentException($"The type '{TypeNames.Of(type)}' declares no event type, since it does not implement IEvent<{TypeNames.Of(type)}>.");

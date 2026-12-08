@@ -74,6 +74,22 @@ public class StateCacheInternalsTests
     }
 
     [Fact]
+    public void ReplacesTheCachedStateWithOneBuiltFromTheSameOrALaterEvent()
+    {
+        var cache = new StateCache(10);
+
+        cache.Put("/books/42", _shape, new Book(false), "10");
+        cache.Put("/books/42", _shape, new Book(true), "10");
+        Assert.True(cache.TryGet<Book>("/books/42", out var same));
+        Assert.Equal(new Book(true), same.State);
+
+        cache.Put("/books/42", _shape, new Book(false), "12");
+        Assert.True(cache.TryGet<Book>("/books/42", out var later));
+        Assert.Equal(new Book(false), later.State);
+        Assert.Equal("12", later.LastEventId);
+    }
+
+    [Fact]
     public void KeepsStatesOfDifferentTypesOnTheSameSubjectApart()
     {
         var cache = new StateCache(10);
@@ -84,6 +100,19 @@ public class StateCacheInternalsTests
         Assert.True(cache.TryGet<Book>("/books/42", out var book));
         Assert.True(cache.TryGet<int>("/books/42", out var count));
         Assert.Equal(new Book(true), book.State);
+        Assert.Equal(3, count.State);
+    }
+
+    [Fact]
+    public void CountsAStateOfAnotherTypeOnTheSameSubjectAsAnotherSubject()
+    {
+        var cache = new StateCache(1);
+
+        cache.Put("/books/42", _shape, new Book(true), "7");
+        cache.Put("/books/42", Shape(new State<int>(0)), 3, "7");
+
+        Assert.False(cache.TryGet<Book>("/books/42", out _));
+        Assert.True(cache.TryGet<int>("/books/42", out var count));
         Assert.Equal(3, count.State);
     }
 

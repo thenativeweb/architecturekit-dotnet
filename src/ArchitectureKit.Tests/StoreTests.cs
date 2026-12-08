@@ -148,13 +148,7 @@ public class StoreTests(DatabaseFixture database)
         var subject = UniqueNames.Subject("shelf");
         await WriteAsync(subject, new BookAcquired("2010 - Odyssey Two"));
         var initial = new Shelf(new Dictionary<string, int>());
-        var state = new State<Shelf>(initial)
-            .Evolve<BookAcquired>((shelf, acquired) =>
-            {
-                shelf.Copies[acquired.Title] = shelf.Copies.GetValueOrDefault(acquired.Title) + 1;
-                return shelf;
-            })
-            .Clone(shelf => new Shelf(new Dictionary<string, int>(shelf.Copies)));
+        var state = ShelfState(initial);
         var store = new Store(database.Client, Source);
 
         var first = await store.LoadAsync(state, subject, TestContext.Current.CancellationToken);
@@ -163,6 +157,47 @@ public class StoreTests(DatabaseFixture database)
         Assert.Empty(initial.Copies);
         Assert.Equal(1, first.Copies["2010 - Odyssey Two"]);
         Assert.Equal(1, second.Copies["2010 - Odyssey Two"]);
+    }
+
+    // The second subject has no events, so loading it shows the initial value, and so does the
+    // command on it, which would be refused if the initial value held the book already.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LeavesTheInitialValueUnchangedWhenExecuting(bool isCached)
+    {
+        var store = new Store(database.Client, Source, new StoreOptions { MaxCachedSubjects = isCached ? 10 : 0 });
+        var initial = new Shelf(new Dictionary<string, int>());
+        var state = ShelfState(initial);
+        var first = UniqueNames.Subject("shelf");
+        var second = UniqueNames.Subject("shelf");
+
+        await store.ExecuteAsync(ShelveOnce(state), new ShelveBook(first, "2010 - Odyssey Two"), TestContext.Current.CancellationToken);
+        Assert.Equal(1, (await store.LoadAsync(state, first, TestContext.Current.CancellationToken)).Copies["2010 - Odyssey Two"]);
+
+        Assert.Empty((await store.LoadAsync(state, second, TestContext.Current.CancellationToken)).Copies);
+        await store.ExecuteAsync(ShelveOnce(state), new ShelveBook(second, "2010 - Odyssey Two"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, (await store.LoadAsync(state, second, TestContext.Current.CancellationToken)).Copies["2010 - Odyssey Two"]);
+        Assert.Empty(initial.Copies);
+    }
+
+    // A state built anew for every command is the same state for the cache, as long as the initial
+    // value that the cache keeps of the first one is not changed. Otherwise the later ones would be
+    // refused as other states of the same type on the same subject.
+    [Fact]
+    public async Task LeavesTheInitialValueThatTheCacheKeepsUnchanged()
+    {
+        var store = new Store(database.Client, Source, new StoreOptions { MaxCachedSubjects = 10 });
+        var subject = UniqueNames.Subject("shelf");
+
+        foreach (var title in new[] { "2001 - A Space Odyssey", "2010 - Odyssey Two", "2061 - Odyssey Three" })
+        {
+            await store.ExecuteAsync(ShelveOnce(ShelfState(new Shelf(new Dictionary<string, int>()))), new ShelveBook(subject, title), TestContext.Current.CancellationToken);
+        }
+
+        var shelf = await store.LoadAsync(ShelfState(new Shelf(new Dictionary<string, int>())), subject, TestContext.Current.CancellationToken);
+        Assert.Equal(["2001 - A Space Odyssey", "2010 - Odyssey Two", "2061 - Odyssey Three"], shelf.Copies.Keys.Order());
     }
 
     // A state that would change its initial value fails before anything is read, so that the
@@ -175,6 +210,18 @@ public class StoreTests(DatabaseFixture database)
             .Ignore<BookAcquired>();
 
         await Assert.ThrowsAsync<PermanentException>(() => new Store(fakeDatabase.CreateClient(), Source).LoadAsync(state, "/shelves/1", TestContext.Current.CancellationToken));
+
+        Assert.Empty(fakeDatabase.Requests);
+    }
+
+    [Fact]
+    public async Task RefusesAnInitialValueThatHoldsDataThatCanBeChangedWithoutACloneFunctionBeforeReadingWhenExecuting()
+    {
+        var fakeDatabase = new FakeDatabase(_ => FakeDatabase.Status(HttpStatusCode.ServiceUnavailable, "unavailable"));
+        var state = new State<Shelf>(new Shelf(new Dictionary<string, int>()))
+            .Ignore<BookAcquired>();
+
+        await Assert.ThrowsAsync<PermanentException>(() => new Store(fakeDatabase.CreateClient(), Source).ExecuteAsync(ShelveOnce(state), new ShelveBook("/shelves/1", "2001"), TestContext.Current.CancellationToken));
 
         Assert.Empty(fakeDatabase.Requests);
     }
@@ -296,9 +343,32 @@ public class StoreTests(DatabaseFixture database)
             token: TestContext.Current.CancellationToken);
     }
 
+    // A shelf counts the copies of every book in a dictionary, which its rule changes in place, so
+    // the state needs a Clone function.
+    private static State<Shelf> ShelfState(Shelf initial) =>
+        new State<Shelf>(initial)
+            .Evolve<BookAcquired>((shelf, acquired) =>
+            {
+                shelf.Copies[acquired.Title] = shelf.Copies.GetValueOrDefault(acquired.Title) + 1;
+                return shelf;
+            })
+            .Clone(shelf => new Shelf(new Dictionary<string, int>(shelf.Copies)));
+
+    // Shelves a book only if the shelf does not hold it yet.
+    private static Decider<ShelveBook, Shelf> ShelveOnce(State<Shelf> state) =>
+        Decider.For(state, (ShelveBook command, Shelf shelf) =>
+            shelf.Copies.ContainsKey(command.Title)
+                ? throw new DomainException($"The book '{command.Title}' is on the shelf already.")
+                : (IReadOnlyList<IEvent>)[new BookAcquired(command.Title)]);
+
     public sealed record Book(string? Title, string? Reader, int Borrowings);
 
     public sealed record Shelf(Dictionary<string, int> Copies);
+
+    public sealed record ShelveBook(string Subject, string Title) : ICommand
+    {
+        public IReadOnlyList<Precondition> Preconditions => [Precondition.Unconditionally()];
+    }
 
     public sealed record BookAcquired(string Title) : IEvent<BookAcquired>
     {

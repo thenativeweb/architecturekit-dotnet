@@ -77,6 +77,16 @@ public class ViewExtensionsTests
         Assert.Equal("""The item at index 1 is {"id":"2","title":"Solaris"}, but {"id":"2","title":"Ubik"} was expected.""", exception.Message);
     }
 
+    [Fact]
+    public async Task ReportsTheSameItemsInAnotherOrder()
+    {
+        var view = BookView(new Book("1", "Dune"), new Book("2", "Solaris"));
+
+        var exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => view.ExpectItemsAsync(new Book("2", "Solaris"), new Book("1", "Dune")));
+
+        Assert.Equal("""The item at index 0 is {"id":"1","title":"Dune"}, but {"id":"2","title":"Solaris"} was expected.""", exception.Message);
+    }
+
     // A record compares a list or a dictionary it holds by reference, so the items are compared by
     // what they hold instead.
     [Fact]

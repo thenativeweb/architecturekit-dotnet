@@ -38,6 +38,33 @@ public class ProjectionExtensionsTests
         Assert.Equal(["golo", "jane"], owners);
     }
 
+    // A projection gets the events of every subject, among them events of types the state has no
+    // rule for, which would make stepping fail. So it steps only the events of the subjects of the
+    // state, which a subject scheme tells apart from the others.
+    [Fact]
+    public async Task StepsOnlyTheEventsOfTheSubjectsOfAState()
+    {
+        var accountSubjects = new SubjectScheme("/accounts/{accountId}");
+        var accountState = new State<Account>(new Account(null)).Evolve<Opened>((_, opened) => new Account(opened.Owner));
+        var accounts = new Dictionary<string, Account>();
+        var projection = Projection.From((@event, _) =>
+        {
+            if (accountSubjects.TryGetValue(@event.Subject, "accountId", out var accountId))
+            {
+                accounts[accountId] = accountState.StepStored(accounts.GetValueOrDefault(accountId) ?? accountState.Replay(), @event);
+            }
+
+            return Task.CompletedTask;
+        });
+
+        await projection.ProjectAsync(
+            Stored.Event("/accounts/1", "0", new Opened("golo")),
+            Stored.Event("/owners/7", "1", "io.architecturekit.test.projection-extensions.owner-registered", new JsonObject()),
+            Stored.Event("/accounts/2", "2", new Opened("jane")));
+
+        Assert.Equal(new Dictionary<string, Account> { ["1"] = new("golo"), ["2"] = new("jane") }, accounts);
+    }
+
     // A test that hands over events from the middle of a history finds the event by its ID, not by
     // its position.
     [Fact]
@@ -349,6 +376,9 @@ public class ProjectionExtensionsTests
             public Task RollbackAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         }
     }
+
+    // The state of an account, which a projection of stored events steps.
+    public sealed record Account(string? Owner);
 
     public sealed record Opened(string Owner) : IEvent<Opened>
     {

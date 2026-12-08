@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using ArchitectureKit.Testing;
@@ -13,6 +14,9 @@ namespace ArchitectureKit.Tests;
 public class TrackingTests(DatabaseFixture database)
 {
     private const string Source = "https://architecturekit.test";
+
+    // An event of an earlier version, which stands for two increments.
+    private const string IncrementedTwice = "io.architecturekit.test.tracking.incremented-twice";
 
     [Fact]
     public async Task RecordsEveryEvent()
@@ -113,6 +117,25 @@ public class TrackingTests(DatabaseFixture database)
         Assert.Equal(["5"], sink.Seen);
     }
 
+    // A reader that woke up after the first part could read an event that is applied only in half.
+    [Fact]
+    public async Task RecordsAnEventThatAnUpcasterSplitsOnceEveryPartIsApplied()
+    {
+        var log = new List<string>();
+        var typed = new TypedProjection()
+            .On<Incremented>(envelope => log.Add($"apply {envelope.Id}/{envelope.Part}"))
+            .UpcastWith(new Upcasters().Upcast(IncrementedTwice, @event =>
+            [
+                @event with { Type = Incremented.EventType },
+                @event with { Type = Incremented.EventType },
+            ]));
+        var projection = Projection.Tracking(typed, new LoggingSink(log));
+
+        await projection.ProjectAsync(Stored.Event("/counter/a", "5", IncrementedTwice, new JsonObject { ["by"] = 1 }));
+
+        Assert.Equal(["apply 5/0", "apply 5/1", "seen 5"], log);
+    }
+
     [Fact]
     public async Task DoesNotRecordAFailedEvent()
     {
@@ -201,6 +224,13 @@ public class TrackingTests(DatabaseFixture database)
         public List<string> Seen { get; } = [];
 
         void IRevisionSink.Seen(string eventId) => Seen.Add(eventId);
+    }
+
+    // Records what it has seen in a log that the projection writes to as well, so that the log
+    // shows the order of the two.
+    private sealed class LoggingSink(List<string> log) : IRevisionSink
+    {
+        void IRevisionSink.Seen(string eventId) => log.Add($"seen {eventId}");
     }
 
     private sealed class ResumableCollecting : IResumableProjection

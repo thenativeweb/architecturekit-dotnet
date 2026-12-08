@@ -1072,8 +1072,8 @@ public class InMemoryViewTests(DatabaseFixture database)
 
     private sealed record Target(string Key, string Shelf);
 
-    // A view with an index and two books on different shelves, which records whether a function it
-    // handed over ran.
+    // A view with an index and two books on different shelves, which has seen the event of the
+    // second one, and records whether a function it handed over ran.
     private sealed class ViewFixture
     {
         public ViewFixture()
@@ -1081,6 +1081,7 @@ public class InMemoryViewTests(DatabaseFixture database)
             ByShelf = View.Index(book => book.Shelf);
             Insert(View, "1", new Book("a", Shelf: "left", Title: "kept"));
             Insert(View, "2", new Book("b", Shelf: "right", Title: "kept"));
+            View.Seen("2");
         }
 
         public InMemoryView<string, Book> View { get; } = BookView();
@@ -1104,8 +1105,8 @@ public class InMemoryViewTests(DatabaseFixture database)
             return book.Shelf == shelf;
         };
 
-        // Everything a change may touch: the items with their revisions, and what the index finds
-        // on every shelf.
+        // Everything a change may touch: the items with their revisions, the revision of the view,
+        // and what the index finds on every shelf.
         public async Task<string> StateAsync()
         {
             var shelves = new Dictionary<string, List<string>>();
@@ -1115,8 +1116,9 @@ public class InMemoryViewTests(DatabaseFixture database)
             }
 
             var items = await View.AllAsync(TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
+            var revision = await View.GetRevisionAsync(TestContext.Current.CancellationToken);
 
-            return JsonSerializer.Serialize(new { Items = items, Shelves = shelves });
+            return JsonSerializer.Serialize(new { Items = items, Revision = revision, Shelves = shelves });
         }
     }
 

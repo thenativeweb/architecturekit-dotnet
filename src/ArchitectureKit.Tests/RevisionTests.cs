@@ -40,6 +40,7 @@ public class RevisionTests
 
         Assert.Equal(revision, exception.Revision);
         Assert.Equal($"The value '{revision}' is not a revision, since a revision is a decimal number from 0 to 9223372036854775807.", exception.Message);
+        Assert.Null(exception.InnerException);
     }
 
     // A message may end up in a log, so what it quotes cannot start a line of its own, while the
@@ -135,6 +136,36 @@ public class RevisionTests
         Assert.Equal(isRevision, Record.Exception(() => Revision.Compare("0", revision)) is null);
     }
 
+    // Every pair, so that comparing agrees with parsing on what a revision is and on the order of
+    // the numbers, also where the text of two revisions orders otherwise, as for "002" and "10".
+    [Fact]
+    public void ComparesExactlyWhatParseReadsInTheOrderOfTheNumbers()
+    {
+        string[] values =
+        [
+            "0", "1", "2", "002", "9", "10", "99", "100", "9223372036854775806", "9223372036854775807",
+            "", "abc", "1.5", "-1", " 1", "1 ", "0x10", "+1", "1_000", "\u0661", "\uFF11", "9223372036854775808", "18446744073709551615", "99999999999999999999",
+        ];
+
+        foreach (var left in values)
+        {
+            foreach (var right in values)
+            {
+                var hasLeft = TryParseWithParse(left, out var leftNumber);
+                var hasRight = TryParseWithParse(right, out var rightNumber);
+
+                if (!hasLeft || !hasRight)
+                {
+                    Assert.Throws<NotARevisionException>(() => Revision.Compare(left, right));
+
+                    continue;
+                }
+
+                Assert.Equal(Math.Sign(leftNumber.CompareTo(rightNumber)), Math.Sign(Revision.Compare(left, right)));
+            }
+        }
+    }
+
     // The order of the events is not assumed, numbers decide rather than text, and an ID that is
     // no revision, which the database never hands out, is left out rather than failing.
     [Theory]
@@ -154,6 +185,24 @@ public class RevisionTests
     public void RefusesNullForTheEventsOfAWrite()
     {
         Assert.Throws<ArgumentNullException>(() => Revision.Of(null!));
+    }
+
+    // Reads the value with Parse, the rule that callers see, rather than with the internal TryParse,
+    // which Compare reads with, so that Compare is not checked against itself.
+    private static bool TryParseWithParse(string value, out ulong number)
+    {
+        try
+        {
+            number = Revision.Parse(value);
+
+            return true;
+        }
+        catch (NotARevisionException)
+        {
+            number = 0;
+
+            return false;
+        }
     }
 
     private static Event EventWithId(string eventId) =>

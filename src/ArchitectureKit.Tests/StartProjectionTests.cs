@@ -16,6 +16,9 @@ public class StartProjectionTests(DatabaseFixture database)
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
+    // The subject of the store with one event (see StoreWithOneEvent).
+    private static readonly Subjects SubjectWithOneEvent = Subjects.Exact("/books/42");
+
     [Fact]
     public async Task TellsWhenItHasCaughtUpAndThenFollowsTheEventsThatAreWritten()
     {
@@ -81,6 +84,7 @@ public class StartProjectionTests(DatabaseFixture database)
         await run.CaughtUp.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Equal([stored[1], stored[2]], projection.Commits);
+        Assert.Equal(stored[2], run.Status.Revision);
 
         var written = await WriteAsync(subject, new BookBorrowed("john"), new BookReturned());
         await Eventually.HoldsAsync(() => projection.Commits.Count == 4);
@@ -110,6 +114,25 @@ public class StartProjectionTests(DatabaseFixture database)
 
         await cancellation.CancelAsync();
         await run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task RunsAProjectionThatIsAStruct()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var subject = UniqueNames.Subject("start-projection");
+        var stored = await WriteAsync(subject, new BookAcquired("2001"));
+        var applied = new ConcurrentQueue<string>();
+
+        var run = Store().StartProjection(Subjects.Exact(subject), new CollectingStruct(applied), cancellationToken: cancellation.Token);
+        await run.CaughtUp.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal(stored, applied);
+
+        await cancellation.CancelAsync();
+        await run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Null(run.Status.Error);
     }
 
     [Fact]
@@ -208,7 +231,122 @@ public class StartProjectionTests(DatabaseFixture database)
         Assert.Same(failure, exception.InnerException);
         Assert.Same(exception, await Assert.ThrowsAsync<ProjectionFailedException>(() => run.CaughtUp));
         Assert.Same(exception, run.Status.Error);
+        Assert.Equal(Phase.Stopped, run.Status.Phase);
     }
+
+    public static TheoryData<string, string> KindsAndApplyFailures()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var kind in new[] { "resumable", "transactional", "typed" })
+        {
+            foreach (var failure in ApplyFailures.All)
+            {
+                data.Add(kind, failure);
+            }
+        }
+
+        return data;
+    }
+
+    // Whatever a projection throws while it applies an event ends the run, named with the event,
+    // and with the failure as it is, whatever kind of projection runs.
+    [Theory]
+    [MemberData(nameof(KindsAndApplyFailures))]
+    public async Task EndsWithTheEventThatAProjectionOfAnyKindFailedToApply(string kind, string failureName)
+    {
+        var failure = ApplyFailures.Of(failureName);
+
+        var run = StartFailing(kind, failure);
+
+        var exception = await Assert.ThrowsAsync<ProjectionFailedException>(() => run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken));
+        Assert.Equal("0", exception.EventId);
+        Assert.Same(failure, exception.InnerException);
+        Assert.Same(exception, run.Status.Error);
+    }
+
+    [Theory]
+    [MemberData(nameof(KindsAndApplyFailures))]
+    public async Task NamesARunOfAnyKindThatFailedToApplyAnEventByItsNameOrItsSubject(string kind, string failureName)
+    {
+        var namedFailure = ApplyFailures.Of(failureName);
+        var unnamedFailure = ApplyFailures.Of(failureName);
+        var named = StartFailing(kind, namedFailure, new ProjectionOptions { Name = "shelves" });
+        var unnamed = StartFailing(kind, unnamedFailure);
+
+        var namedException = await Assert.ThrowsAsync<ProjectionNotCaughtUpException>(() => WaitCaughtUpAsync(named));
+        var unnamedException = await Assert.ThrowsAsync<ProjectionNotCaughtUpException>(() => WaitCaughtUpAsync(unnamed));
+
+        Assert.Equal("The projection 'shelves' failed before it caught up.", namedException.Message);
+        Assert.Same(named.Status.Error, namedException.InnerException);
+        var namedCause = Assert.IsType<ProjectionFailedException>(namedException.InnerException);
+        Assert.Equal("0", namedCause.EventId);
+        Assert.Same(namedFailure, namedCause.InnerException);
+
+        Assert.Equal("The projection of the subject '/books/42' failed before it caught up.", unnamedException.Message);
+        Assert.Same(unnamed.Status.Error, unnamedException.InnerException);
+        var unnamedCause = Assert.IsType<ProjectionFailedException>(unnamedException.InnerException);
+        Assert.Equal("0", unnamedCause.EventId);
+        Assert.Same(unnamedFailure, unnamedCause.InnerException);
+    }
+
+    // .NET tells no bug from a failure, so whatever a projection throws ends the run, named with the
+    // event where it was applying one, and unchanged anywhere else, as it comes back from catching
+    // up (see CatchUpTests).
+    [Theory]
+    [MemberData(nameof(CatchUpTests.ThrowingMembers), MemberType = typeof(CatchUpTests))]
+    public async Task EndsWithWhateverTheProjectionThrows(string kind, string member)
+    {
+        var failure = new InvalidOperationException("The shelf is on fire.");
+        var store = StoreWithOneEvent();
+
+        var run = kind == "resumable"
+            ? store.StartResumableProjection(SubjectWithOneEvent, new ThrowingResumable(member, failure), cancellationToken: TestContext.Current.CancellationToken)
+            : store.StartTransactionalProjection(SubjectWithOneEvent, new ThrowingTransactional(member, failure), cancellationToken: TestContext.Current.CancellationToken);
+        var exception = await Record.ExceptionAsync(() => run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken));
+
+        if (member == "ApplyAsync")
+        {
+            var failed = Assert.IsType<ProjectionFailedException>(exception);
+            Assert.Equal("0", failed.EventId);
+            Assert.Same(failure, failed.InnerException);
+        }
+        else
+        {
+            Assert.Same(failure, exception);
+        }
+
+        Assert.Equal(Phase.Stopped, run.Status.Phase);
+        Assert.Same(exception, run.Status.Error);
+    }
+
+    // Holds the single event 0 of the subject /books/42, and keeps an observation open, as a
+    // database does while no event is written, so that a run ends only on a failure.
+    private static Store StoreWithOneEvent()
+    {
+        var events = FakeDatabase.HashedEvents(SubjectWithOneEvent.Subject, (BookAcquired.EventType, """{"title":"2001"}"""));
+        var fakeDatabase = new FakeDatabase(request => request.Path == FakeDatabase.ObserveEventsPath ? FakeDatabase.Held([]) : FakeDatabase.Events(events));
+
+        return new Store(fakeDatabase.CreateClient(), Source);
+    }
+
+    // Starts a run of the given kind on the store with one event, which fails to apply it with the
+    // given failure.
+    private static ProjectionRun StartFailing(string kind, Exception failure, ProjectionOptions? options = null)
+    {
+        var store = StoreWithOneEvent();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        return kind switch
+        {
+            "resumable" => store.StartResumableProjection(SubjectWithOneEvent, new ThrowingResumable(nameof(IProjection.ApplyAsync), failure), options, cancellationToken),
+            "transactional" => store.StartTransactionalProjection(SubjectWithOneEvent, new ThrowingTransactional(nameof(ITransaction.ApplyAsync), failure), options, cancellationToken),
+            "typed" => store.StartProjection(SubjectWithOneEvent, new TypedProjection().On<BookAcquired>(_ => throw failure), options, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The kind of projection is unknown."),
+        };
+    }
+
+    private static Task WaitCaughtUpAsync(ProjectionRun run) =>
+        ProjectionRun.WaitCaughtUpAsync([run], TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
 
     private Store Store() => new(database.Client, Source);
 
@@ -308,6 +446,116 @@ public class StartProjectionTests(DatabaseFixture database)
                 }
 
                 owner._commits.Enqueue(lastEventId);
+
+                return Task.CompletedTask;
+            }
+
+            public Task RollbackAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        }
+    }
+
+    private readonly struct CollectingStruct(ConcurrentQueue<string> applied) : IProjection
+    {
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+        {
+            applied.Enqueue(@event.Id);
+
+            return Task.CompletedTask;
+        }
+    }
+
+    // Throws the given failure from the member it is told to, as a projection with a bug does, and
+    // does nothing anywhere else.
+    private sealed class ThrowingResumable(string member, Exception failure) : IResumableProjection
+    {
+        public int CatchUpBatchSize
+        {
+            get
+            {
+                ThrowIfIn(nameof(CatchUpBatchSize));
+
+                return 1;
+            }
+        }
+
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+        {
+            ThrowIfIn(nameof(ApplyAsync));
+
+            return Task.CompletedTask;
+        }
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken)
+        {
+            ThrowIfIn(nameof(GetCheckpointAsync));
+
+            return Task.FromResult<string?>(null);
+        }
+
+        public Task SaveCheckpointAsync(string eventId, CancellationToken cancellationToken)
+        {
+            ThrowIfIn(nameof(SaveCheckpointAsync));
+
+            return Task.CompletedTask;
+        }
+
+        private void ThrowIfIn(string name)
+        {
+            if (name == member)
+            {
+                throw failure;
+            }
+        }
+    }
+
+    // Throws the given failure from the member it is told to, or from the member of its
+    // transactions, as a projection with a bug does, and does nothing anywhere else.
+    private sealed class ThrowingTransactional(string member, Exception failure) : ITransactionalProjection
+    {
+        public int CatchUpBatchSize
+        {
+            get
+            {
+                ThrowIfIn(nameof(CatchUpBatchSize));
+
+                return 1;
+            }
+        }
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken)
+        {
+            ThrowIfIn(nameof(GetCheckpointAsync));
+
+            return Task.FromResult<string?>(null);
+        }
+
+        public Task<ITransaction> BeginAsync(CancellationToken cancellationToken)
+        {
+            ThrowIfIn(nameof(BeginAsync));
+
+            return Task.FromResult<ITransaction>(new Transaction(this));
+        }
+
+        private void ThrowIfIn(string name)
+        {
+            if (name == member)
+            {
+                throw failure;
+            }
+        }
+
+        private sealed class Transaction(ThrowingTransactional owner) : ITransaction
+        {
+            public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+            {
+                owner.ThrowIfIn(nameof(ApplyAsync));
+
+                return Task.CompletedTask;
+            }
+
+            public Task CommitAsync(string lastEventId, CancellationToken cancellationToken)
+            {
+                owner.ThrowIfIn(nameof(CommitAsync));
 
                 return Task.CompletedTask;
             }

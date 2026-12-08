@@ -28,6 +28,12 @@ public class StrictDecodingTests
 
         public byte Floor { get; init; }
 
+        public short Aisle { get; init; }
+
+        public ushort Rack { get; init; }
+
+        public uint Pieces { get; init; }
+
         public float Weight { get; init; }
 
         public double Price { get; init; }
@@ -137,6 +143,12 @@ public class StrictDecodingTests
         public Labelled? Label { get; init; }
 
         public Dictionary<Isbn, long>? ByIsbn { get; init; }
+
+        public Dictionary<string, long>? ByName { get; init; }
+
+        public Ratings? Ratings { get; init; }
+
+        public Labels? Labels { get; init; }
     }
 
     // Decodes itself, and refuses anything but 13 digits, also null.
@@ -200,6 +212,58 @@ public class StrictDecodingTests
         }
 
         public override void Write(Utf8JsonWriter writer, Price value, JsonSerializerOptions options) => throw new NotSupportedException();
+    }
+
+    // Decodes itself from JSON text in a string, as Annotations does, but with a reader of JSON
+    // text, whose exception has no path, rather than with the serializer.
+    [JsonConverter(typeof(RatingsConverter))]
+    public sealed record Ratings(int Count);
+
+    public sealed class RatingsConverter : JsonConverter<Ratings>
+    {
+        public override Ratings Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            using var document = JsonDocument.Parse(reader.GetString() ?? "", new JsonDocumentOptions { AllowDuplicateProperties = false });
+
+            return new Ratings(document.RootElement.EnumerateObject().Count());
+        }
+
+        public override void Write(Utf8JsonWriter writer, Ratings value, JsonSerializerOptions options) => throw new NotSupportedException();
+    }
+
+    // Refuses any list of labels, with an exception that says that a name occurs twice, without
+    // pointing to one.
+    [JsonConverter(typeof(LabelsConverter))]
+    public sealed record Labels(List<string> Names);
+
+    public sealed class LabelsConverter : JsonConverter<Labels>
+    {
+        public override Labels Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new JsonException("A label occurs twice.");
+
+        public override void Write(Utf8JsonWriter writer, Labels value, JsonSerializerOptions options) => throw new NotSupportedException();
+    }
+
+    // Decodes itself, and takes any value, so its members say nothing about the names that it
+    // takes.
+    [JsonConverter(typeof(LedgerConverter))]
+    public sealed record Ledger
+    {
+        public long Count { get; init; }
+
+        public ReadingList? Entry { get; init; }
+    }
+
+    public sealed class LedgerConverter : JsonConverter<Ledger>
+    {
+        public override Ledger Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            reader.Skip();
+
+            return new Ledger();
+        }
+
+        public override void Write(Utf8JsonWriter writer, Ledger value, JsonSerializerOptions options) => throw new NotSupportedException();
     }
 
     // Refuses anything with an exception whose text names what is wrong, around another one.
@@ -314,6 +378,7 @@ public class StrictDecodingTests
     [InlineData("""{"isGift":"yes"}""", "The field 'isGift' must be a boolean.")]
     [InlineData("""{"items":{}}""", "The field 'items' must be an array.")]
     [InlineData("""{"delivery":[]}""", "The field 'delivery' must be an object.")]
+    [InlineData("""{"byWarehouse":{"north":["Main Street 1"]}}""", "The field 'byWarehouse.north' must be an object.")]
     [InlineData("""{"delivery":{"address":1}}""", "The field 'delivery.address' must be a string.")]
     [InlineData("""{"items":[{"bookId":"1"},{"bookId":2}]}""", "The field 'items.1.bookId' must be a string.")]
     [InlineData("[]", "The body must be an object.")]
@@ -328,6 +393,15 @@ public class StrictDecodingTests
     [InlineData("""{"quantiy":3,"customerId":"42","customerId":"43"}""", "The field 'customerId' occurs twice.")]
     [InlineData("""{"quantity":"three","quantity":"four"}""", "The field 'quantity' occurs twice.")]
     [InlineData("""{"quantity":"three","QUANTITY":"four"}""", "The field 'QUANTITY' occurs twice.")]
+
+    // A name in another case falls on the same member as an earlier name only in the same object,
+    // and only on a member that its object has, so anywhere else it does not occur twice, and is
+    // refused for what it is, if at all.
+    [InlineData("""{"delivery":{"address":"a"},"ADDRESS":1}""", "The field 'ADDRESS' is unknown.")]
+    [InlineData("""{"address":"a","delivery":{"ADDRESS":"b"}}""", "The field 'address' is unknown.")]
+    [InlineData("""{"quantity":1,"x":1,"X":2}""", "The field 'x' is unknown.")]
+    [InlineData("""{"x":{"quantity":1,"QUANTITY":2}}""", "The field 'x' is unknown.")]
+    [InlineData("""{"quantity":{"quantity":1,"QUANTITY":2}}""", "The field 'quantity' must be a number.")]
     public async Task RejectsJsonThatDoesNotFitAndSaysWhyInWordsOfItsOwn(string body, string message)
     {
         await AssertMalformedAsync<PreviewRequest>(body, message);
@@ -342,6 +416,8 @@ public class StrictDecodingTests
             (() => MalformedAsync<PreviewRequest>("1"), "The body must be an object."),
             (() => MalformedAsync<PreviewRequest>("\"42\""), "The body must be an object."),
             (() => MalformedAsync<PreviewRequest>("true"), "The body must be an object."),
+            (() => MalformedAsync<Edition>("[]"), "The body must be an object."),
+            (() => MalformedAsync<Edition>("42"), "The body must be an object."),
             (() => MalformedAsync<Dictionary<string, int>>("[]"), "The body must be an object."),
             (() => MalformedAsync<List<PreviewItem>>("{}"), "The body must be an array."),
             (() => MalformedAsync<PreviewItem[]>("{}"), "The body must be an array."),
@@ -484,6 +560,15 @@ public class StrictDecodingTests
     [InlineData("""{"floor":256}""", "The field 'floor' is out of range.")]
     [InlineData("""{"floor":2.56e2}""", "The field 'floor' is out of range.")]
     [InlineData("""{"floor":2.55e2}""", "The field 'floor' must be an integer.")]
+    [InlineData("""{"aisle":"x"}""", "The field 'aisle' must be a number.")]
+    [InlineData("""{"aisle":32768}""", "The field 'aisle' is out of range.")]
+    [InlineData("""{"aisle":-32769}""", "The field 'aisle' is out of range.")]
+    [InlineData("""{"rack":"x"}""", "The field 'rack' must be a number.")]
+    [InlineData("""{"rack":65536}""", "The field 'rack' is out of range.")]
+    [InlineData("""{"rack":-1}""", "The field 'rack' is out of range.")]
+    [InlineData("""{"pieces":"x"}""", "The field 'pieces' must be a number.")]
+    [InlineData("""{"pieces":4294967296}""", "The field 'pieces' is out of range.")]
+    [InlineData("""{"pieces":-1}""", "The field 'pieces' is out of range.")]
 
     // System.Text.Json would take these for infinity, without a word.
     [InlineData("""{"weight":1e40}""", "The field 'weight' is out of range.")]
@@ -660,6 +745,16 @@ public class StrictDecodingTests
     [InlineData("""{"annotations":"{\"a\":1}"}""")]
     [InlineData("""{"price":{"amount":"x"}}""")]
     [InlineData("""{"count":1,"price":{"count":1}}""")]
+
+    // So does a name that occurs twice in the JSON text of the type. The serializer points into
+    // that text, to the end of the object that holds the name, which the whitespace before "count"
+    // puts at the name of the field in the body. A reader of JSON text points nowhere, so the
+    // serializer points to the value of the type, also after a dictionary that takes two names
+    // that differ in case only, and a type may say so in words of its own.
+    [InlineData("""{                    "count":1,"annotations":"{\"count\":\"1\",\"count\":\"2\"}"}""")]
+    [InlineData("""{"ratings":"{\"a\":1,\"a\":2}"}""")]
+    [InlineData("""{"byName":{"x":1,"X":2},"ratings":"{\"a\":1,\"a\":2}"}""")]
+    [InlineData("""{"labels":["a","a"]}""")]
     public async Task KeepsTheExceptionOfATypeThatDecodesItselfWithSystemTextJson(string body)
     {
         var exception = await MalformedAsync<CatalogEntry>(body);
@@ -751,6 +846,7 @@ public class StrictDecodingTests
         await AssertMalformedAsync<Dictionary<string, long>>("""{"a~b":"x"}""", "The field 'a~b' must be a number.");
         await AssertMalformedAsync<Dictionary<string, long>>("""{"a['b']":"x"}""", "The field 'a[\\'b\\']' must be a number.");
         await AssertMalformedAsync<Dictionary<string, long>>("""{"":"x"}""", "The field '' must be a number.");
+        await AssertMalformedAsync<Dictionary<string, Dictionary<string, long>>>("""{"":{"":"x"}}""", "The field '.' must be a number.");
         await AssertMalformedAsync<Dictionary<string, Dictionary<long, long>>>("""{"":{"x":1}}""", "The keys of the field '' must be numbers.");
         await AssertMalformedAsync<Dictionary<string, DateTimeOffset>>("""{"":"x"}""", $"The field '' must be a time such as {ExampleTime}.");
         await AssertMalformedAsync<Dictionary<string, Dictionary<DateTimeOffset, long>>>("""{"":{"x":1}}""", $"The keys of the field '' must be times such as {ExampleTime}.");
@@ -788,6 +884,14 @@ public class StrictDecodingTests
     [InlineData("""{"customerId":"42","customer""" + "\\" + """u0049d":"43"}""", "customerId")]
     [InlineData("""{"customerId":"42","CUSTOMERID":"43"}""", "CUSTOMERID")]
     [InlineData("""{"customerId":"42","CUSTOMERID":"43"}""" + " \n", "CUSTOMERID")]
+    [InlineData("""{"a/b":1,"a/b":2}""", "a/b")]
+    [InlineData("""{"extra":{"a":1,"a":2}}""", "a")]
+
+    // A name in another case falls on the same member as an earlier name of its object, wherever
+    // that object is.
+    [InlineData("""{"delivery":{"address":"a","ADDRESS":"b"}}""", "ADDRESS")]
+    [InlineData("""{"quantity":1,"delivery":{"address":"a"},"QUANTITY":2}""", "QUANTITY")]
+    [InlineData("""{"byWarehouse":{"north":{"address":"a","ADDRESS":"b"}}}""", "ADDRESS")]
 
     // A name that occurs twice comes before anything that only decoding finds, wherever it is.
     [InlineData("""{"quantity":"three","QUANTITY":"four"}""", "QUANTITY")]
@@ -815,8 +919,9 @@ public class StrictDecodingTests
     }
 
     // The keys of a dictionary are different names, even if they differ in case only, and so are
-    // the names of an object whose members the kit cannot tell, while the same name is the same
-    // name everywhere.
+    // the names of an object whose members the kit cannot tell, such as one inside a value of any
+    // type, or of a type that decodes itself, and the names of different objects, while the same
+    // name is the same name everywhere.
     [Fact]
     public async Task TakesNamesThatDifferInCaseOnlyWhereTheyDoNotFallOnTheSameMember()
     {
@@ -825,6 +930,15 @@ public class StrictDecodingTests
 
         var element = await DecodeAsync<JsonElement>("""{"x":1,"X":2}""");
         Assert.Equal(2, element.EnumerateObject().Count());
+
+        var nested = await DecodeAsync<JsonElement>("""{"a":{"count":1,"COUNT":2}}""");
+        Assert.Equal(2, nested.GetProperty("a").EnumerateObject().Count());
+
+        await DecodeAsync<Ledger>("""{"count":1,"COUNT":2}""");
+        await DecodeAsync<Ledger>("""{"entry":{"count":1,"COUNT":2}}""");
+
+        var preview = await DecodeAsync<PreviewRequest>("""{"items":[{"bookId":"1"},{"BOOKID":"2"}]}""");
+        Assert.Equal(["1", "2"], preview.Items?.Select(item => item.BookId));
 
         await AssertMalformedAsync<Dictionary<string, int>>("""{"x":1,"x":2}""", "The field 'x' occurs twice.");
         await AssertMalformedAsync<JsonElement>("""{"a":{"x":1,"x":2}}""", "The field 'x' occurs twice.");
@@ -899,10 +1013,13 @@ public class StrictDecodingTests
         Assert.Equal(path, Assert.IsType<JsonException>(exception.InnerException).Path);
     }
 
-    [Fact]
-    public async Task KeepsTheExceptionOfReadingInvalidJsonInspectable()
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("")]
+    [InlineData("""{"customerId":"42"} garbage""")]
+    public async Task KeepsTheExceptionOfReadingInvalidJsonInspectable(string body)
     {
-        var exception = await MalformedAsync<PreviewRequest>("not json");
+        var exception = await MalformedAsync<PreviewRequest>(body);
 
         Assert.IsAssignableFrom<JsonException>(exception.InnerException);
     }

@@ -113,6 +113,27 @@ public class FailedWriteTests(DatabaseFixture database)
         Assert.Equal(reason, answer.Description);
     }
 
+    // The status alone tells that the database refused the write, so the text that describes the
+    // refusal does not have to arrive. The client then keeps the status with an empty description,
+    // and the failure to read the text as its inner exception. The text breaks off within the
+    // process rather than on a connection served on Kestrel, since aborting a connection may drop
+    // what was sent before, so that the client would sometimes not even get the status.
+    [Theory]
+    [MemberData(nameof(WritesData))]
+    public async Task KeepsItsCategoryIfTheTextOfARefusalWithAStatusBreaksOff(string write)
+    {
+        var fakeDatabase = new FakeDatabase(Answer(_ => FakeDatabase.StatusWhoseTextBreaksOff(HttpStatusCode.BadRequest, "refu")));
+
+        var exception = await Assert.ThrowsAsync<PermanentException>(() => WriteAsync(write, fakeDatabase.CreateClient()));
+
+        Assert.Equal("Writing to the subject '/books/42' failed.", exception.Message);
+        var answer = Assert.IsType<DbApiException>(exception.InnerException);
+        Assert.Equal(HttpStatusCode.BadRequest, answer.Status);
+        Assert.Equal(string.Empty, answer.Description);
+        var readFailure = Assert.IsType<HttpRequestException>(answer.InnerException);
+        Assert.IsType<IOException>(readFailure.InnerException);
+    }
+
     [Theory]
     [InlineData(ErrorCodes.PreconditionViolated, typeof(ConflictException))]
     [InlineData(ErrorCodes.EventSchemaViolated, typeof(PermanentException))]

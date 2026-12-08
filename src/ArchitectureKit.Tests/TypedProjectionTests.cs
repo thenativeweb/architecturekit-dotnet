@@ -107,6 +107,7 @@ public class TypedProjectionTests(DatabaseFixture database)
             ApplyAsync(projection, Stored.Event("/accounts/1", "abc", new Credited(1, "EUR"))));
 
         Assert.Equal("The event 'abc' on the subject '/accounts/1' has an ID that is not a revision.", exception.Message);
+        Assert.Equal("abc", Assert.IsType<NotARevisionException>(exception.InnerException).Revision);
     }
 
     // The kit adds no category to the exception of a handler, which knows best what it means.

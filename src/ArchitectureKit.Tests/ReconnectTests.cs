@@ -380,6 +380,32 @@ public class ReconnectTests
         });
     }
 
+    // The events of the batch before the one that fails are applied, but their checkpoint is not
+    // saved yet, so reading again goes on after them rather than from the checkpoint, and no event
+    // is applied twice.
+    [Fact]
+    public async Task AppliesNoEventTwiceWhenATransientFailureOfApplyingCutsABatchShort()
+    {
+        using var cancellation = Cancellation();
+        var time = new SteppedTime();
+        var library = new Library(time, count: 10);
+        var reconnects = new Reconnects(cancellation);
+        var failuresLeft = 2;
+        var projection = new ResumableCollecting
+        {
+            BatchSize = 100,
+            FailOn = eventId => eventId == "5" && Interlocked.Decrement(ref failuresLeft) >= 0 ? new TransientException("The target is unavailable.") : null,
+        };
+
+        var run = StoreFor(library.CreateClient(), time, reconnects).StartResumableProjection(Books, projection, cancellationToken: cancellation.Token);
+        await Eventually.HoldsAsync(async () => await projection.GetCheckpointAsync(TestContext.Current.CancellationToken) == "9");
+        await cancellation.CancelAsync();
+        await run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"], projection.Applied);
+        Assert.Equal(2, reconnects.All.Count);
+    }
+
     [Fact]
     public async Task EndsTheRunWhenTheObserverThrows()
     {
@@ -678,9 +704,10 @@ public class ReconnectTests
         }
     }
 
-    // Collects the IDs of the events it applies, and keeps its checkpoint in memory, unless
-    // IsSavingRefused tells it to refuse to save one, which it does with a TransientException, as
-    // when the database of the projection is unavailable for a moment.
+    // Collects the IDs of the events it applies, and fails with what FailOn returns for an event, if
+    // it returns anything. It keeps its checkpoint in memory, unless IsSavingRefused tells it to
+    // refuse to save one, which it does with a TransientException, as when the database of the
+    // projection is unavailable for a moment.
     private sealed class ResumableCollecting : IResumableProjection
     {
         private readonly ConcurrentQueue<string> _applied = new();
@@ -691,12 +718,19 @@ public class ReconnectTests
 
         public int BatchSize { get; init; } = 1;
 
+        public Func<string, Exception?>? FailOn { get; init; }
+
         public bool IsSavingRefused { get; init; }
 
         public int CatchUpBatchSize => BatchSize;
 
         public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
         {
+            if (FailOn?.Invoke(@event.Id) is { } failure)
+            {
+                return Task.FromException(failure);
+            }
+
             _applied.Enqueue(@event.Id);
 
             return Task.CompletedTask;

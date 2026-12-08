@@ -212,6 +212,18 @@ public class ProjectingTests
         Assert.Equal(["apply 0", "apply 1"], target.Log);
     }
 
+    // The event that failed has to be tried again, so catching up again goes on after the last
+    // event that was applied, rather than after the one that failed.
+    [Fact]
+    public async Task DoesNotCountAnEventThatAResumableProjectionFailedToApply()
+    {
+        var writer = new ResumableWriter(new ResumableRecorder { Start = "7", FailOn = "1" });
+
+        await Assert.ThrowsAsync<ProjectionFailedException>(() => DriveAsync(writer, Events("0", "1", "2"), batchSize: 10));
+
+        Assert.Equal("0", await writer.GetCheckpointAsync(TestContext.Current.CancellationToken));
+    }
+
     // A commit that fails has to roll back itself, so the drive does not roll back after it, but
     // disposes of the transaction all the same.
     [Fact]
@@ -224,6 +236,20 @@ public class ProjectingTests
 
         Assert.Same(failure, exception);
         Assert.Equal(["begin", "apply 0", "dispose"], target.Log);
+    }
+
+    // The batch is larger than the stream, so the only commit is the one after the last event,
+    // which has to roll back itself as well.
+    [Fact]
+    public async Task DoesNotRollBackWhenTheFinalCommitFails()
+    {
+        var failure = new InvalidOperationException("The transaction cannot be committed.");
+        var target = new TransactionalRecorder { CommitFailure = failure };
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => DriveAsync(new TransactionalWriter(target), Events("0", "1"), batchSize: 10));
+
+        Assert.Same(failure, exception);
+        Assert.Equal(["begin", "apply 0", "apply 1", "dispose"], target.Log);
     }
 
     // The failure that caused the rollback has to survive, and the failure of the rollback comes

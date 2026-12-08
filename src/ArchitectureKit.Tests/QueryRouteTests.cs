@@ -568,7 +568,10 @@ public class QueryRouteTests
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal(MessageOf(application, InternalText), await BodyOf(response));
-        Assert.Same(exception, Assert.Single(Logs(application)).Exception);
+        var log = Assert.Single(Logs(application));
+        Assert.Same(exception, log.Exception);
+        Assert.Equal("QUERY", log.StructuredState?.Single(entry => entry.Key == "Method").Value);
+        Assert.Equal("/notes", log.StructuredState?.Single(entry => entry.Key == "Route").Value);
     }
 
     // The log entry holds the stack of the exception, which tells where the mistake is.

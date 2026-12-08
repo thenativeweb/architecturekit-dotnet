@@ -225,6 +225,7 @@ public class RespondErrorTests
 
             Assert.Equal(status, exchange.Status);
             Assert.NotEqual(NotCaughtUpText, exchange.Message);
+            Assert.DoesNotContain(exchange.Logs, record => record.Level == LogLevel.Error);
         }
     }
 

@@ -6,9 +6,12 @@ using Xunit;
 
 namespace ArchitectureKit.Tests;
 
-// The runs are driven by hand here (see ProjectionRunTests).
+// The runs are driven by hand here (see ProjectionRunTests), apart from the one of a subject tree,
+// which a store starts, since only a store tells the subject of the tree from the subjects below it.
 public class WaitCaughtUpTests
 {
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
     [Fact]
     public async Task ReturnsOnceEveryRunHasCaughtUp()
     {
@@ -121,6 +124,26 @@ public class WaitCaughtUpTests
         Assert.Equal("The projection of the subject '/books' failed before it caught up.", exception.Message);
         Assert.Null(exception.Projection);
         Assert.Equal("/books", exception.Subject);
+    }
+
+    // The database holds one event below the subject of the tree, which the projection fails to
+    // apply, and keeps the observation open, so that the run ends only on that failure.
+    [Fact]
+    public async Task NamesARunWithoutANameByItsSubjectAlsoWhenItReadsTheSubjectsBelowIt()
+    {
+        var events = FakeDatabase.HashedEvents("/books/42", ("io.architecturekit.test.wait-caught-up.book-acquired", """{"title":"2001"}"""));
+        var fakeDatabase = new FakeDatabase(request => request.Path == FakeDatabase.ObserveEventsPath ? FakeDatabase.Held([]) : FakeDatabase.Events(events));
+        var failure = new PermanentException("The view is broken.");
+
+        var run = new Store(fakeDatabase.CreateClient(), "https://architecturekit.test")
+            .StartProjection(Subjects.Tree("/books"), Projection.From((_, _) => throw failure), cancellationToken: TestContext.Current.CancellationToken);
+        var exception = await Assert.ThrowsAsync<ProjectionNotCaughtUpException>(() =>
+            ProjectionRun.WaitCaughtUpAsync([run], TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken));
+
+        Assert.Equal("The projection of the subject '/books' failed before it caught up.", exception.Message);
+        Assert.Null(exception.Projection);
+        Assert.Equal("/books", exception.Subject);
+        Assert.Same(failure, Assert.IsType<ProjectionFailedException>(exception.InnerException).InnerException);
     }
 
     // A run that was stopped before it caught up has not caught up all the same, which must not

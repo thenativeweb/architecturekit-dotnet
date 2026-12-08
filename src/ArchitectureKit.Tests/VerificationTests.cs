@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -11,6 +12,8 @@ namespace ArchitectureKit.Tests;
 public class VerificationTests(DatabaseFixture database)
 {
     private const string Source = "https://architecturekit.test";
+
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     private static readonly State<Book> _bookState =
         new State<Book>(new Book(null))
@@ -44,6 +47,46 @@ public class VerificationTests(DatabaseFixture database)
 
         Assert.Equal($"The event '{written.Id}' on the subject '{subject}' could not be verified.", exception.Message);
         Assert.NotNull(exception.InnerException);
+    }
+
+    // Reading again cannot make an event verifiable, so the run ends rather than tries again.
+    [Fact]
+    public async Task EndsARunOnAnEventSignedWithAnotherKey()
+    {
+        var subject = UniqueNames.Subject("book");
+        var written = await WriteAsync(subject, "2001 - A Space Odyssey");
+        var reconnects = new ConcurrentQueue<Reconnect>();
+        var store = new Store(database.Client, Source, new StoreOptions { SignatureVerificationKey = TestKeys.AnotherVerificationKey, ReconnectObserver = reconnects.Enqueue });
+
+        var run = store.StartProjection(Subjects.Exact(subject), Projection.From((_, _) => Task.CompletedTask), cancellationToken: TestContext.Current.CancellationToken);
+
+        var exception = await Assert.ThrowsAsync<UnverifiedException>(() => run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken));
+        Assert.Equal($"The event '{written.Id}' on the subject '{subject}' could not be verified.", exception.Message);
+        Assert.Empty(reconnects);
+    }
+
+    // The database ends every observation, so a run that took the event for verified, or tried
+    // again, would read again forever, and waiting for it to end would fail rather than hang.
+    [Fact]
+    public async Task EndsARunOnAnUnverifiedEventWithoutTryingAgainOrApplyingIt()
+    {
+        var fakeDatabase = new FakeDatabase(_ => FakeDatabase.Events([Tampered()]));
+        var reconnects = new ConcurrentQueue<Reconnect>();
+        var store = new Store(fakeDatabase.CreateClient(), Source, new StoreOptions { ReconnectObserver = reconnects.Enqueue });
+        var applied = new ConcurrentQueue<string>();
+        var projection = Projection.From((@event, _) =>
+        {
+            applied.Enqueue(@event.Id);
+
+            return Task.CompletedTask;
+        });
+
+        var run = store.StartProjection(Subjects.Exact("/books/42"), projection, cancellationToken: TestContext.Current.CancellationToken);
+
+        var exception = await Assert.ThrowsAsync<UnverifiedException>(() => run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken));
+        Assert.Equal("The event '0' on the subject '/books/42' could not be verified.", exception.Message);
+        Assert.Empty(reconnects);
+        Assert.Empty(applied);
     }
 
     [Fact]

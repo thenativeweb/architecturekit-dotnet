@@ -18,13 +18,17 @@ namespace ArchitectureKit.Tests;
 // Sends requests to an application under test, and reads its answers as the kit writes them.
 public static class TestRequests
 {
-    public static async Task<HttpResponseMessage> SendAsync(WebApplication application, string method, string path, string? body = null, params (string Name, string Value)[] headers)
+    public static Task<HttpResponseMessage> SendAsync(WebApplication application, string method, string path, string? body = null, params (string Name, string Value)[] headers) =>
+        SendAsync(application, method, path, body, "application/json", headers);
+
+    // A body that claims to be of the given media type, such as one that is no JSON.
+    public static async Task<HttpResponseMessage> SendAsync(WebApplication application, string method, string path, string? body, string mediaType, params (string Name, string Value)[] headers)
     {
         using var client = application.GetTestClient();
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (body is not null)
         {
-            request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            request.Content = new StringContent(body, Encoding.UTF8, mediaType);
         }
 
         // A header that is given twice is sent twice, as two lines, rather than as one list.

@@ -121,6 +121,22 @@ public class MapQueryTests
         Assert.Equal("no-store", response.Headers.NonValidated["Cache-Control"].ToString());
     }
 
+    // A query without a reading reads no view, so it has no revision to wait for, nor one to
+    // answer with, whatever the caller waits for.
+    [Fact]
+    public async Task AnswersAQueryWithoutAReadingWithoutARevisionAlsoIfTheCallerWaitsForOne()
+    {
+        await using var application = await StartAsync(endpoints =>
+            endpoints.MapQuery("/books", (HttpContext _, FindBooksRequest request, NoUser _) => new FindBooks(request.Title, "anyone"), FindingBooks));
+
+        using var response = await SendAsync(application, "QUERY", "/books", """{"title":"Dune"}""", ("Wait-For-Revision", "99"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(response.Headers.Contains("Revision"));
+        Assert.Null(response.Headers.ETag);
+        Assert.Equal("[\"Dune for anyone\"]\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
     // The builder of the endpoint is returned, so that the endpoint can be named, authorized, or
     // described further, as any other one.
     [Fact]

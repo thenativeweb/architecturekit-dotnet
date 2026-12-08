@@ -104,6 +104,7 @@ public class MapCommandTests(DatabaseFixture database)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.ToString());
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        Assert.False(response.Headers.Contains("Revision"));
         Assert.Equal($"{{\"revision\":\"{Assert.Single(written).Id}\"}}\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 

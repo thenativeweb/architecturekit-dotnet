@@ -408,12 +408,14 @@ public class RevisionedQueryTests
     }
 
     // The function that turns the request into a query puts the user into it, so every caller has
-    // tags of their own, and a caller who may not ask is refused before any tag is compared.
+    // tags of their own, and gets their own answer for the tag of another, and a caller who may not
+    // ask is refused before any tag is compared.
     [Fact]
     public async Task TagsTheAnswersOfCallersApart()
     {
         var view = NoteView();
-        await using var application = await StartAsync(endpoints => endpoints.MapQuery("/notes", ToListNotesUnlessMallory, Listing(view), Reading.Revisioned(view)));
+        await using var application = await StartAsync(endpoints =>
+            endpoints.MapQuery("/notes", ToListNotesUnlessMallory, (ListNotes query, CancellationToken _) => Task.FromResult<IReadOnlyList<string>>([$"{query.User}'s list"]), Reading.Revisioned(view)));
         var tagOfAlice = await TagOfAsync(application, "/notes", user: "alice");
 
         using var bob = await SendAsync(application, "QUERY", "/notes", headers: [(UserHeader, "bob"), ("If-None-Match", tagOfAlice)]);
@@ -421,6 +423,7 @@ public class RevisionedQueryTests
         using var mallory = await SendAsync(application, "QUERY", "/notes", headers: [(UserHeader, "mallory"), ("If-None-Match", tagOfAlice)]);
 
         Assert.Equal(HttpStatusCode.OK, bob.StatusCode);
+        Assert.Equal(JsonOf(application, new[] { "bob's list" }), await BodyOf(bob));
         Assert.NotEqual(tagOfAlice, HeaderOf(bob, "ETag"));
         Assert.Equal("private, no-cache", CacheControlOf(bob));
         Assert.Equal(HttpStatusCode.NotModified, alice.StatusCode);

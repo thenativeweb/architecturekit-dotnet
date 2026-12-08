@@ -41,6 +41,40 @@ public class CatchUpTests(DatabaseFixture database)
     }
 
     [Fact]
+    public async Task LeavesOutTheSubjectsBelowAnExactSubject()
+    {
+        var subject = UniqueNames.Subject("catch-up");
+        var written = await WriteAsync(subject, new BookAcquired("2001"));
+        await WriteAsync($"{subject}/copies/1", new BookBorrowed("jane"), new BookReturned());
+        var projection = new Collecting();
+
+        await Store().CatchUpProjectionAsync(Subjects.Exact(subject), projection, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Ids(written), projection.Applied);
+    }
+
+    // A projection is handed every event as it is stored, whatever its type, so that it can check
+    // the event again, or hand it on with a hash that still matches.
+    [Fact]
+    public async Task HandsEveryEventWithAHashThatStillMatches()
+    {
+        var subject = UniqueNames.Subject("catch-up");
+        await WriteAsync(subject, new BookAcquired("2001"), new BookBorrowed("jane"), new BookReturned());
+        var events = new List<Event>();
+        var projection = Projection.From((@event, _) =>
+        {
+            events.Add(@event);
+
+            return Task.CompletedTask;
+        });
+
+        await Store().CatchUpProjectionAsync(Subjects.Exact(subject), projection, TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, events.Count);
+        Assert.All(events, @event => @event.VerifyHash());
+    }
+
+    [Fact]
     public async Task ResumesFromTheCheckpointOfAResumableProjection()
     {
         var subject = UniqueNames.Subject("catch-up");
@@ -136,6 +170,24 @@ public class CatchUpTests(DatabaseFixture database)
         var ids = Ids(await WriteAsync(subject, new BookAcquired("2001"), new BookBorrowed("jane")));
         var failure = new TransientException("The shelf is locked.");
         var projection = Projection.From((@event, _) => @event.Id == ids[1] ? throw failure : Task.CompletedTask);
+
+        var exception = await Assert.ThrowsAsync<ProjectionFailedException>(() =>
+            Store().CatchUpProjectionAsync(Subjects.Exact(subject), projection, TestContext.Current.CancellationToken));
+
+        Assert.Equal(ids[1], exception.EventId);
+        Assert.Same(failure, exception.InnerException);
+    }
+
+    // A typed projection hands on what a handler throws unchanged, so catching up with it names the
+    // event, as for any other projection, and keeps the failure as it is.
+    [Theory]
+    [MemberData(nameof(ApplyFailures.Names), MemberType = typeof(ApplyFailures))]
+    public async Task ReportsAFailingHandlerOfATypedProjectionWithTheEventAndTheFailure(string failureName)
+    {
+        var subject = UniqueNames.Subject("catch-up");
+        var ids = Ids(await WriteAsync(subject, new BookAcquired("2001"), new BookBorrowed("jane")));
+        var failure = ApplyFailures.Of(failureName);
+        var projection = new TypedProjection().On<BookBorrowed>(_ => throw failure);
 
         var exception = await Assert.ThrowsAsync<ProjectionFailedException>(() =>
             Store().CatchUpProjectionAsync(Subjects.Exact(subject), projection, TestContext.Current.CancellationToken));

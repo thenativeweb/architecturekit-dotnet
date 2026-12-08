@@ -104,6 +104,7 @@ public class EnvelopeTests(DatabaseFixture database)
         var exception = Assert.Throws<PermanentException>(() => Envelope.Of(Stored(BookAcquired.EventType, """{"title":"2001"}""", eventId: "")));
 
         Assert.Equal("The event '' on the subject '/books/42' has an ID that is not a revision.", exception.Message);
+        Assert.Equal("", Assert.IsType<NotARevisionException>(exception.InnerException).Revision);
     }
 
     // An envelope is an open record, so that a test can build one, also for a later part of a split

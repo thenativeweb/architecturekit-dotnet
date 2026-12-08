@@ -7,6 +7,8 @@ public class ReadOptionsTests
 {
     private const string Largest = "9223372036854775807";
 
+    private const string BeforeLargest = "9223372036854775806";
+
     private const string EventType = "io.architecturekit.test.read-options.shelf-reset";
 
     private static readonly LowerBound _fromLatest = LowerBound.FromLatestEvent("/books/42", EventType, IfLatestEventIsMissing.ReadEverything);
@@ -29,15 +31,25 @@ public class ReadOptionsTests
         { _fromLatest, null },
         { _fromLatest, UpperBound.UpToEvent("0") },
         { _fromLatest, UpperBound.BeforeEvent("1") },
+        { LowerBound.AfterEvent(BeforeLargest), null },
+        { null, UpperBound.BeforeEvent(Largest) },
+        { LowerBound.FromEvent(Largest), UpperBound.UpToEvent(Largest) },
+        { LowerBound.AfterEvent(BeforeLargest), UpperBound.UpToEvent(Largest) },
     };
 
     // Bounds that leave no room for an event, with the range the refusal names. The IDs are named
     // as they are given, with leading zeros. The lower bound of FromLatestEvent is not known
     // before the database is asked, so only a range that is empty from the first event on is
-    // refused with it.
+    // refused with it. The range after the largest revision starts at 2^63, which still fits the
+    // numbers the bounds are compared as, but which no event can ever reach.
     public static TheoryData<LowerBound?, UpperBound?, string> EmptyBounds => new()
     {
         { LowerBound.AfterEvent(Largest), null, $"after '{Largest}'" },
+        { LowerBound.AfterEvent($"0{Largest}"), null, $"after '0{Largest}'" },
+        { LowerBound.AfterEvent(Largest), UpperBound.UpToEvent(Largest), $"after '{Largest}' and up to '{Largest}'" },
+        { LowerBound.AfterEvent(Largest), UpperBound.BeforeEvent(Largest), $"after '{Largest}' and before '{Largest}'" },
+        { LowerBound.FromEvent(Largest), UpperBound.BeforeEvent(Largest), $"from '{Largest}' and before '{Largest}'" },
+        { LowerBound.AfterEvent(Largest), UpperBound.BeforeEvent("0"), $"after '{Largest}' and before '0'" },
         { null, UpperBound.BeforeEvent("0"), "before '0'" },
         { LowerBound.FromEvent("2"), UpperBound.UpToEvent("1"), "from '2' up to '1'" },
         { LowerBound.FromEvent("1"), UpperBound.BeforeEvent("1"), "from '1' and before '1'" },

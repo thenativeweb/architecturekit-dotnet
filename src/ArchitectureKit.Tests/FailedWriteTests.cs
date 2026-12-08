@@ -294,6 +294,56 @@ public class FailedWriteTests(DatabaseFixture database)
         Assert.Equal(HttpStatusCode.MethodNotAllowed, answer.Status);
     }
 
+    public static TheoryData<string, HttpStatusCode> WritesThatAProxyRedirectsWithTheirBody
+    {
+        get
+        {
+            var data = new TheoryData<string, HttpStatusCode>();
+            foreach (var write in Writes)
+            {
+                foreach (var status in new[] { HttpStatusCode.TemporaryRedirect, HttpStatusCode.PermanentRedirect })
+                {
+                    data.Add(write, status);
+                }
+            }
+
+            return data;
+        }
+    }
+
+    // The HttpClient follows 307 and 308 with the same request, which would send the body of the
+    // write a second time, so whether the database stored the events is unknown, as in the Go and
+    // Rust ports. There the cause is the redirect of the proxy, which does not come from an
+    // EventSourcingDB, since their clients hand it out rather than following it. The .NET client
+    // follows it, but refuses to send the body a second time, so that the write cannot be stored
+    // twice, and so the cause is its refusal, and the write never arrives where it is redirected to.
+    [Theory]
+    [MemberData(nameof(WritesThatAProxyRedirectsWithTheirBody))]
+    public async Task LeavesTheOutcomeUnknownWhenAProxyRedirectsAWriteWithItsBody(string write, HttpStatusCode status)
+    {
+        const string movedPath = "/moved/write-events";
+        var redirectedWrites = 0;
+        HttpResponseMessage Redirected()
+        {
+            Interlocked.Increment(ref redirectedWrites);
+            return FakeDatabase.Status(HttpStatusCode.InternalServerError, "internal server error");
+        }
+
+        await using var servedDatabase = await ServedDatabase.StartAsync(new FakeDatabase("v1", Answer("v1", request => request.Path switch
+        {
+            "/api/v1/write-events" => Redirect(status, movedPath),
+            movedPath => Redirected(),
+            _ => throw new InvalidOperationException($"There is nothing at '{request.Path}'."),
+        })));
+
+        var exception = await Assert.ThrowsAsync<OutcomeUnknownException>(() => WriteAsync(write, ServedDatabase.CreateClient(servedDatabase)));
+
+        Assert.Equal("The outcome of writing to the subject '/books/42' is unknown, since its events may have been stored.", exception.Message);
+        var clientOutcomeUnknown = Assert.IsType<ClientOutcomeUnknownException>(exception.InnerException);
+        Assert.IsType<NotSupportedException>(clientOutcomeUnknown.InnerException);
+        Assert.Equal(0, Volatile.Read(ref redirectedWrites));
+    }
+
     // The client ends a request on which nothing has arrived for its stall timeout. A write that
     // waits that long for its answer has left, so whether the database stored the events is
     // unknown.

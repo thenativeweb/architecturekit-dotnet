@@ -16,7 +16,9 @@ public interface IEvent
 /// <remarks>
 /// <para>
 /// The event type belongs to the type rather than to an event, so it is a static member, and the
-/// compiler refuses a type that does not declare it, or that names another type as itself.
+/// compiler refuses a type that does not declare it. A type that names another type as itself,
+/// without deriving from it, compiles, but the kit refuses its events, since it declares no event
+/// type of its own.
 /// </para>
 /// <para>
 /// The data of an event is written as JSON by the options of the kit, and the database checks it

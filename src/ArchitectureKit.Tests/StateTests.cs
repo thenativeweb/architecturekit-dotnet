@@ -68,6 +68,19 @@ public class StateTests
             exception.Message);
     }
 
+    // A type that names another event as itself, without deriving from it, compiles, but declares
+    // no event type of its own. Taking the one of the event it names would read and write it as an
+    // event of a type it does not belong to.
+    [Fact]
+    public void RefusesAnEventThatNamesAnotherEventAsItself()
+    {
+        var exception = Assert.Throws<PermanentException>(() => BookState().Replay(new ForeignTyped("2001")));
+
+        Assert.Equal(
+            "The type 'ArchitectureKit.Tests.StateTests.ForeignTyped' declares no event type, since it does not implement IEvent<ArchitectureKit.Tests.StateTests.ForeignTyped>.",
+            exception.Message);
+    }
+
     // An event without an event type can never be written, so it is refused before it gets as far
     // as the database.
     [Fact]
@@ -634,6 +647,13 @@ public class StateTests
     public sealed record EmptyTyped : IEvent<EmptyTyped>
     {
         public static string EventType => "";
+    }
+
+    // Names BookAcquired as itself, without deriving from it, and has the same shape, so that only
+    // its type tells it apart.
+    public sealed record ForeignTyped(string Title) : IEvent<BookAcquired>
+    {
+        public static string EventType => "io.architecturekit.test.foreign-typed";
     }
 
     public record Remark(string Text) : IEvent<Remark>

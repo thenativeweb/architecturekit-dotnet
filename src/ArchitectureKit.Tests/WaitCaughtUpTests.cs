@@ -8,6 +8,13 @@ namespace ArchitectureKit.Tests;
 
 // The runs are driven by hand here (see ProjectionRunTests), apart from the one of a subject tree,
 // which a store starts, since only a store tells the subject of the tree from the subjects below it.
+//
+// The Go port also checks that waiting leaves no goroutines behind once it returns, both when its
+// context has ended and when the runs have caught up already, since it starts one for each run to
+// hear from it. Waiting here starts no threads or tasks of its own: it registers on the token,
+// which it releases once it returns, and waits with Task.WhenAny, which removes what it registered
+// on the other tasks once one of them has completed. Neither can be counted from outside, so there
+// is no such test here.
 public class WaitCaughtUpTests
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);

@@ -134,6 +134,16 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
         return Respond(status, text + "\n", "text/plain", isFromEventSourcingDb);
     }
 
+    // Answers with a status other than 200, whose text breaks off after its beginning, as when the
+    // connection breaks while the text is read.
+    public static HttpResponseMessage StatusWhoseTextBreaksOff(HttpStatusCode status, string beginning)
+    {
+        var content = new StreamContent(new TextThatBreaksOff(Encoding.UTF8.GetBytes(beginning)));
+        content.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+
+        return Respond(status, content);
+    }
+
     // Builds stored events of the subject, with the IDs 0, 1, and so on, and with their hashes
     // chained as the database chains them, with the first version of the hash.
     public static IReadOnlyList<string> HashedEvents(string subject, params (string Type, string Data)[] events)
@@ -203,9 +213,14 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
 
     private static HttpResponseMessage Respond(HttpStatusCode status, string body, string contentType, bool isFromEventSourcingDb = true)
     {
+        return Respond(status, new StringContent(body, Encoding.UTF8, contentType), isFromEventSourcingDb);
+    }
+
+    private static HttpResponseMessage Respond(HttpStatusCode status, HttpContent content, bool isFromEventSourcingDb = true)
+    {
         var response = new HttpResponseMessage(status)
         {
-            Content = new StringContent(body, Encoding.UTF8, contentType),
+            Content = content,
         };
         if (isFromEventSourcingDb)
         {
@@ -213,6 +228,23 @@ public sealed class FakeDatabase(string apiVersion, Func<FakeRequest, HttpRespon
         }
 
         return response;
+    }
+
+    // Hands out the beginning of a text, and then fails as a connection that breaks off does,
+    // rather than ending.
+    private sealed class TextThatBreaksOff(byte[] beginning) : MemoryStream(beginning)
+    {
+        public override int Read(byte[] buffer, int offset, int count) => OrBreakOff(base.Read(buffer, offset, count));
+
+        public override int Read(Span<byte> buffer) => OrBreakOff(base.Read(buffer));
+
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            OrBreakOff(await base.ReadAsync(buffer, offset, count, cancellationToken));
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            OrBreakOff(await base.ReadAsync(buffer, cancellationToken));
+
+        private static int OrBreakOff(int read) => read > 0 ? read : throw new IOException("The connection broke off.");
     }
 
     private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));

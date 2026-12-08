@@ -31,6 +31,8 @@ public class BodyOfTests
         public List<PreviewItem>? Items { get; init; }
 
         public bool IsGift { get; init; }
+
+        public Dictionary<string, DeliveryOption>? ByWarehouse { get; init; }
     }
 
     public sealed record DeliveryOption
@@ -79,6 +81,18 @@ public class BodyOfTests
         var exception = await Assert.ThrowsAsync<UnsupportedMediaTypeException>(() => HttpApi.BodyOfAsync<PreviewRequest>(exchange.HttpContext));
 
         Assert.Equal(message, exception.Message);
+    }
+
+    // The media type comes first, so a body that does not claim to be JSON is refused as such,
+    // without reading it, whatever reading it would have done.
+    [Fact]
+    public async Task RejectsABodyThatDoesNotClaimToBeJsonBeforeItReadsIt()
+    {
+        var exchange = new Exchange().WithBody("text/plain", new FailingStream(new IOException("The connection broke.")));
+
+        var exception = await Assert.ThrowsAsync<UnsupportedMediaTypeException>(() => HttpApi.BodyOfAsync<PreviewRequest>(exchange.HttpContext));
+
+        Assert.Equal("The media type 'text/plain' is not application/json.", exception.Message);
     }
 
     [Fact]

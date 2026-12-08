@@ -14,6 +14,8 @@ public class NoBodyTests
 
     private sealed record TextRequest(string Text);
 
+    private sealed record EmptyRequest;
+
     private static Exchange Closing(string? contentType, string body) => new Exchange(route: "/notes/{id}/close").WithBody(contentType, body);
 
     private static Exchange FromOrigin(Exchange exchange, string? secFetchSite, string? origin)
@@ -71,6 +73,18 @@ public class NoBodyTests
         var exception = await Assert.ThrowsAsync<MalformedRequestException>(() => HttpApi.BodyOfAsync<NoBody>(exchange.HttpContext));
 
         Assert.Equal(TakesNoBody, exception.Message);
+    }
+
+    // A record without members is not NoBody, so it is read by the strict rules, as every other
+    // type is.
+    [Fact]
+    public async Task StillRequiresJsonAndABodyForAnEmptyRecordOtherThanNoBody()
+    {
+        var withoutContentType = await Assert.ThrowsAsync<UnsupportedMediaTypeException>(() => HttpApi.BodyOfAsync<EmptyRequest>(Closing(null, "{}").HttpContext));
+        var withEmptyBody = await Assert.ThrowsAsync<MalformedRequestException>(() => HttpApi.BodyOfAsync<EmptyRequest>(Closing("application/json", "").HttpContext));
+
+        Assert.Equal("The Content-Type is required.", withoutContentType.Message);
+        Assert.Equal("The body is empty.", withEmptyBody.Message);
     }
 
     [Fact]

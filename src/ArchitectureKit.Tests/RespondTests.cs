@@ -21,6 +21,7 @@ public class RespondTests
         Assert.Equal(200, exchange.Status);
         Assert.Equal("application/json", exchange.ContentType);
         Assert.Equal("no-store", exchange.CacheControl);
+        Assert.False(exchange.HttpContext.Response.Headers.ContainsKey("Revision"));
         Assert.Equal("{\"revision\":\"3\"}\n", exchange.Body);
     }
 

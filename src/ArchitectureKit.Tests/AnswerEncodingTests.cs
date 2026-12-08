@@ -24,6 +24,7 @@ public class AnswerEncodingTests
         "nothing",
         "HTML",
         "line separators",
+        "invalid text",
         "control characters",
         "quotes",
         "text beyond ASCII",
@@ -134,6 +135,9 @@ public class AnswerEncodingTests
         "nothing" => null,
         "HTML" => "<b>Tom & Jerry</b>",
         "line separators" => $"a{(char)0x2028}b{(char)0x2029}c",
+
+        // A lone surrogate is no character, as invalid UTF-8 is none in Go.
+        "invalid text" => $"a{(char)0xD800}b",
         "control characters" => $"{(char)0x01}{(char)0x1F}\t\n",
         "quotes" => "\"single' \\back\\",
         "text beyond ASCII" => $"Gr{(char)0xFC}{(char)0xDF}e {char.ConvertFromUtf32(0x1F389)}",

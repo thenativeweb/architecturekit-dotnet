@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using ArchitectureKit.AspNetCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace ArchitectureKit.Tests;
@@ -132,6 +133,42 @@ public class RespondResultTests
         Assert.IsType<NotFoundException>(Assert.Single(exchange.Logs).Exception?.InnerException);
     }
 
+    public static TheoryData<string> ResultsThatHoldAValueWhoseEncodingThrows =>
+    [
+        "the value itself",
+        "the value in a list",
+        "the value in a field",
+        "the value in a dictionary",
+        "the value in a list of any type",
+        "the value in a nested record",
+    ];
+
+    // The result is encoded as a whole, so a converter that throws anywhere in it is answered and
+    // logged as the mistake of the application that it is, with the stack that shows where.
+    [Theory]
+    [MemberData(nameof(ResultsThatHoldAValueWhoseEncodingThrows))]
+    public async Task AnswersAResultThatHoldsAValueWhoseEncodingThrowsWithAnInternalFailureAndLogsIt(string result)
+    {
+        var exchange = new Exchange("QUERY", "/notes");
+
+        await HttpApi.RespondResultAsync(exchange.HttpContext, ResultThatHolds(result));
+
+        Assert.Equal(500, exchange.Status);
+        Assert.Equal("application/json", exchange.ContentType);
+        Assert.Equal("no-store", exchange.CacheControl);
+        Assert.Equal("An internal server error occurred.", exchange.Message);
+
+        var log = Assert.Single(exchange.Logs);
+        Assert.Equal(LogLevel.Error, log.Level);
+        Assert.Equal(100, log.Id.Id);
+        Assert.Equal("The request QUERY '/notes' failed and was answered with the status 500.", log.Message);
+        Assert.Equal("The result could not be encoded.", log.Exception?.Message);
+
+        var thrown = Assert.IsType<InvalidOperationException>(log.Exception?.InnerException);
+        Assert.Equal("The encoder is broken.", thrown.Message);
+        Assert.Contains("ExplosiveConverter.Write", thrown.StackTrace, StringComparison.Ordinal);
+    }
+
     // The null-forgiving operator passes what a caller without nullable reference types can pass.
     [Fact]
     public async Task RefusesNull()
@@ -139,7 +176,37 @@ public class RespondResultTests
         await Assert.ThrowsAsync<ArgumentNullException>(() => HttpApi.RespondResultAsync(null!, new BookItem("42", "Dune", [])));
     }
 
+    private static object ResultThatHolds(string result) => result switch
+    {
+        "the value itself" => new Explosive(),
+        "the value in a list" => new[] { new Explosive() },
+        "the value in a field" => new ExplosiveNotes([new Explosive()]),
+        "the value in a dictionary" => new Dictionary<string, Explosive> { ["note"] = new() },
+        "the value in a list of any type" => new object[] { new Explosive() },
+        "the value in a nested record" => new ExplosiveShelf(new ExplosiveRow(new Explosive())),
+        _ => throw new ArgumentOutOfRangeException(nameof(result), result, "The result is unknown."),
+    };
+
     private sealed record BookItem(string Id, string Title, IReadOnlyList<string> Authors);
+
+    // A value whose encoding throws, wherever it is, as a converter of the application may.
+    [JsonConverter(typeof(ExplosiveConverter))]
+    private sealed record Explosive;
+
+    private sealed record ExplosiveNotes(List<Explosive> Notes);
+
+    private sealed record ExplosiveShelf(ExplosiveRow Row);
+
+    private sealed record ExplosiveRow(Explosive Note);
+
+    private sealed class ExplosiveConverter : JsonConverter<Explosive>
+    {
+        public override Explosive Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new NotSupportedException();
+
+        public override void Write(Utf8JsonWriter writer, Explosive value, JsonSerializerOptions options) =>
+            throw new InvalidOperationException("The encoder is broken.");
+    }
 
     private sealed class FailingConverter : JsonConverter<BookItem>
     {

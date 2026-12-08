@@ -108,24 +108,30 @@ public class StatusForTests
         Assert.Equal(500, HttpApi.StatusFor(exception));
     }
 
-    // A value that is not a revision was handed over, usually from the request, while one that is
-    // permanent as well is an ID that the server stored or made itself.
-    [Fact]
-    public void MapsAValueThatIsNotARevisionTo400UnlessItIsAPermanentFailure()
+    // A value that is not a revision, or bounds that leave no room for an event, were handed over,
+    // usually from the request, while one that is permanent as well is an ID or bounds that the
+    // server stored or made itself.
+    [Theory]
+    [InlineData("not a revision")]
+    [InlineData("an empty range")]
+    public void MapsAValueThatIsNotARevisionOrAnEmptyRangeTo400UnlessItIsAPermanentFailure(string kind)
     {
-        var notARevision = new NotARevisionException("abc");
+        Assert.Equal(400, HttpApi.StatusFor(Build(kind)));
+        Assert.Equal(400, HttpApi.StatusFor(new InvalidOperationException("Listing the books failed.", Build(kind))));
+        Assert.Equal(500, HttpApi.StatusFor(new AggregateException(new PermanentException(), Build(kind))));
+        Assert.Equal(500, HttpApi.StatusFor(new AggregateException(Build(kind), new PermanentException())));
+        Assert.Equal(500, HttpApi.StatusFor(new PermanentException("The view holds what the request should have held.", Build(kind))));
+        Assert.Equal(500, HttpApi.StatusFor(new AggregateException(new UnverifiedException(), Build(kind))));
 
-        Assert.Equal(400, HttpApi.StatusFor(notARevision));
-        Assert.Equal(400, HttpApi.StatusFor(new InvalidOperationException("Listing the books failed.", notARevision)));
-        Assert.Equal(500, HttpApi.StatusFor(new AggregateException(new PermanentException(), notARevision)));
-        Assert.Equal(500, HttpApi.StatusFor(new AggregateException(notARevision, new PermanentException())));
-        Assert.Equal(500, HttpApi.StatusFor(new PermanentException("The view holds an ID that is not a revision.", notARevision)));
-        Assert.Equal(500, HttpApi.StatusFor(new AggregateException(new UnverifiedException(), notARevision)));
+        if (kind != "not a revision")
+        {
+            Assert.Equal(500, HttpApi.StatusFor(Build(kind, new PermanentException())));
+        }
     }
 
-    // Both come last, so that an exception with a status of its own keeps it, such as a permanent
-    // one that the function for the user wraps in an UnauthorizedException to have it answered
-    // with 401.
+    // All three come last, so that an exception with a status of its own keeps it, such as a
+    // permanent one that the function for the user wraps in an UnauthorizedException to have it
+    // answered with 401.
     [Theory]
     [InlineData("unauthorized", 401)]
     [InlineData("forbidden", 403)]
@@ -139,7 +145,7 @@ public class StatusForTests
     [InlineData("transient", 503)]
     [InlineData("a caller who went away", 499)]
     [InlineData("a deadline that ran out", 503)]
-    public void KeepsTheStatusOfEveryOtherCategoryAlsoForAnExceptionThatIsPermanentOrNotARevisionAsWell(string kind, int status)
+    public void KeepsTheStatusOfEveryOtherCategoryAlsoForAnExceptionThatIsPermanentOrNotARevisionOrAnEmptyRangeAsWell(string kind, int status)
     {
         foreach (var exception in Together(kind, inner => inner is null ? new PermanentException() : new PermanentException("The note could not be read.", inner)))
         {
@@ -147,6 +153,11 @@ public class StatusForTests
         }
 
         foreach (var exception in Together(kind, _ => new NotARevisionException("abc"), canFixedWrap: false))
+        {
+            Assert.Equal(status, HttpApi.StatusFor(exception));
+        }
+
+        foreach (var exception in Together(kind, inner => Build("an empty range", inner)))
         {
             Assert.Equal(status, HttpApi.StatusFor(exception));
         }

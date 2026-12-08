@@ -11,14 +11,11 @@ using ArchitectureKit.AspNetCore;
 using EventSourcingDb.Types;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Testing;
-using Microsoft.Extensions.Options;
 using Xunit;
+using static ArchitectureKit.Tests.TestRequests;
 
 namespace ArchitectureKit.Tests;
 
@@ -103,8 +100,9 @@ public class MapCommandTests(DatabaseFixture database)
         var written = await ReadAsync($"{_books}/42");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.ToString());
-        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
-        Assert.Equal($"{{\"revision\":\"{Assert.Single(written).Id}\"}}\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("no-store", CacheControlOf(response));
+        Assert.False(response.Headers.Contains("Revision"));
+        Assert.Equal($"{{\"revision\":\"{Assert.Single(written).Id}\"}}\n", await BodyOf(response));
     }
 
     [Fact]
@@ -138,7 +136,7 @@ public class MapCommandTests(DatabaseFixture database)
         using var second = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"john"}""");
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, second.StatusCode);
-        Assert.Equal("""{"message":"The book is already borrowed by jane."}""" + "\n", await second.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"message":"The book is already borrowed by jane."}""" + "\n", await BodyOf(second));
     }
 
     // An exception that the status table does not know is a mistake of the application, rather
@@ -152,7 +150,7 @@ public class MapCommandTests(DatabaseFixture database)
         using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal("""{"message":"An internal server error occurred."}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"message":"An internal server error occurred."}""" + "\n", await BodyOf(response));
 
         var entry = Assert.Single(Logs(application), log => log.Id.Id == 100);
         Assert.Equal(LogLevel.Error, entry.Level);
@@ -172,7 +170,7 @@ public class MapCommandTests(DatabaseFixture database)
         using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal("""{"message":"An internal server error occurred."}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"message":"An internal server error occurred."}""" + "\n", await BodyOf(response));
         Assert.Equal(
             "The HTTP API has no store to execute the command with; register one with AddArchitectureKit.",
             Assert.Single(Logs(application), log => log.Id.Id == 100).Exception?.Message);
@@ -298,7 +296,7 @@ public class MapCommandTests(DatabaseFixture database)
         using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("""{"revision":""}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"revision":""}""" + "\n", await BodyOf(response));
     }
 
     // The details of a conflict, such as the subject that its precondition guarded, are logged, but
@@ -314,7 +312,7 @@ public class MapCommandTests(DatabaseFixture database)
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
-        Assert.Equal("""{"message":"The data has changed since it was read."}""" + "\n", await second.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"message":"The data has changed since it was read."}""" + "\n", await BodyOf(second));
 
         var entry = Assert.Single(Logs(application));
         Assert.Equal(101, entry.Id.Id);
@@ -335,7 +333,7 @@ public class MapCommandTests(DatabaseFixture database)
         using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        Assert.Equal("""{"message":"An internal server error occurred."}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"message":"An internal server error occurred."}""" + "\n", await BodyOf(response));
 
         var entry = Assert.Single(Logs(application));
         Assert.Equal(100, entry.Id.Id);
@@ -357,7 +355,7 @@ public class MapCommandTests(DatabaseFixture database)
         using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal("""{"message":"The request may have succeeded, but its outcome is unknown."}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"message":"The request may have succeeded, but its outcome is unknown."}""" + "\n", await BodyOf(response));
 
         var entry = Assert.Single(Logs(application));
         Assert.Equal(100, entry.Id.Id);
@@ -394,7 +392,7 @@ public class MapCommandTests(DatabaseFixture database)
         using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(status, (int)response.StatusCode);
-        Assert.Equal(MessageOf(application, message), await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(MessageOf(application, message), await BodyOf(response));
 
         if (logId == 0)
         {
@@ -427,7 +425,7 @@ public class MapCommandTests(DatabaseFixture database)
         using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal("""{"message":"An internal server error occurred."}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"message":"An internal server error occurred."}""" + "\n", await BodyOf(response));
         Assert.Same(exception, Assert.Single(Logs(application), log => log.Id.Id == 100).Exception);
     }
 
@@ -444,12 +442,10 @@ public class MapCommandTests(DatabaseFixture database)
                 services.AddSingleton(new Store(database.Client, Source));
             });
 
-        using var client = application.GetTestClient();
-        using var content = new StringContent("not even JSON", Encoding.UTF8, "text/plain");
-        using var response = await client.PostAsync(new Uri("/books/42/borrow", UriKind.Relative), content, TestContext.Current.CancellationToken);
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", "not even JSON", "text/plain");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("""{"message":"The request is unauthorized."}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"message":"The request is unauthorized."}""" + "\n", await BodyOf(response));
 
         var entry = Assert.Single(Logs(application));
         Assert.Equal(101, entry.Id.Id);
@@ -475,7 +471,7 @@ public class MapCommandTests(DatabaseFixture database)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(
             MessageOf(application, $"The value '{eventId}' is not a revision, since a revision is a decimal number from 0 to 9223372036854775807."),
-            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            await BodyOf(response));
         Assert.Empty(Logs(application));
     }
 
@@ -502,7 +498,7 @@ public class MapCommandTests(DatabaseFixture database)
         using var response = await SendAsync(application, "POST", "/books", """{"id":"a/b"}""");
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal("""{"message":"An internal server error occurred."}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"message":"An internal server error occurred."}""" + "\n", await BodyOf(response));
 
         var entry = Assert.Single(Logs(application));
         Assert.Equal(100, entry.Id.Id);
@@ -535,10 +531,7 @@ public class MapCommandTests(DatabaseFixture database)
         await using var application = await StartAsync(endpoints =>
             endpoints.MapCommand("POST", "/books/{id}/borrow", (HttpContext httpContext, BorrowRequest request, NoUser _) => new BorrowBook(BookOf(httpContext), $"{request.Reader}-{httpContext.Request.Headers["Idempotency-Key"]}"), BorrowBookDecider));
 
-        using var client = application.GetTestClient();
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/books/42/borrow") { Content = new StringContent("""{"reader":"jane"}""", Encoding.UTF8, "application/json") };
-        request.Headers.Add("Idempotency-Key", "7");
-        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""", ("Idempotency-Key", "7"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("jane-7", Assert.Single(await ReadAsync($"{_books}/42")).Data.GetProperty("reader").GetString());
@@ -578,10 +571,6 @@ public class MapCommandTests(DatabaseFixture database)
         Assert.Equal("due on 2026-10-24", Assert.Single(await ReadAsync($"{_books}/42")).Data.GetProperty("reader").GetString());
     }
 
-    // The answer that a message is written with, escaped as the application escapes its JSON.
-    private static string MessageOf(WebApplication application, string message) =>
-        JsonSerializer.Serialize(new { message }, application.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions) + "\n";
-
     private string BookOf(HttpContext httpContext) => $"{_books}/{httpContext.Request.RouteValues["id"]}";
 
     private Task<WebApplication> StartAsync(Action<WebApplication> configure, Store? store = null) =>
@@ -591,24 +580,10 @@ public class MapCommandTests(DatabaseFixture database)
             services.AddSingleton(store ?? new Store(database.Client, Source));
         });
 
-    private static async Task<HttpResponseMessage> SendAsync(WebApplication application, string method, string path, string body)
-    {
-        using var client = application.GetTestClient();
-        using var request = new HttpRequestMessage(new HttpMethod(method), path)
-        {
-            Content = new StringContent(body, Encoding.UTF8, "application/json"),
-        };
-
-        return await client.SendAsync(request, TestContext.Current.CancellationToken);
-    }
-
     private async Task<List<Event>> ReadAsync(string subject)
     {
         return await database.Client
             .ReadEventsAsync(subject, new ReadEventsOptions(Recursive: false), TestContext.Current.CancellationToken)
             .ToListAsync(TestContext.Current.CancellationToken);
     }
-
-    private static IReadOnlyList<FakeLogRecord> Logs(WebApplication application) =>
-        application.Services.GetFakeLogCollector().GetSnapshot().Where(log => log.Category == "ArchitectureKit.AspNetCore.HttpApi").ToList();
 }

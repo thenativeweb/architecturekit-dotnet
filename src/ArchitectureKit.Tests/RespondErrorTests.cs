@@ -8,11 +8,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.Http.Timeouts;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Testing;
 using Xunit;
+using static ArchitectureKit.Tests.TestRequests;
 
 namespace ArchitectureKit.Tests;
 
@@ -225,6 +224,7 @@ public class RespondErrorTests
 
             Assert.Equal(status, exchange.Status);
             Assert.NotEqual(NotCaughtUpText, exchange.Message);
+            Assert.DoesNotContain(exchange.Logs, record => record.Level == LogLevel.Error);
         }
     }
 
@@ -339,31 +339,29 @@ public class RespondErrorTests
     [Fact]
     public async Task AnswersATimeoutOfTheRequestWith503AndLogsIt()
     {
-        var builder = WebApplication.CreateSlimBuilder();
-        builder.WebHost.UseTestServer();
-        builder.Services.AddFakeLogging();
-        builder.Services.AddRequestTimeouts();
-
-        await using var app = builder.Build();
-        app.UseRequestTimeouts();
-        app.MapPost("/notes", async (HttpContext httpContext) =>
-        {
-            try
+        await using var application = await TestApplication.StartAsync(
+            application =>
             {
-                await Task.Delay(Timeout.InfiniteTimeSpan, httpContext.RequestAborted);
-            }
-            catch (OperationCanceledException exception)
-            {
-                await HttpApi.RespondErrorAsync(httpContext, exception);
-            }
-        }).WithRequestTimeout(TimeSpan.FromMilliseconds(50));
-        await app.StartAsync(TestContext.Current.CancellationToken);
+                application.UseRequestTimeouts();
+                application.MapPost("/notes", async (HttpContext httpContext) =>
+                {
+                    try
+                    {
+                        await Task.Delay(Timeout.InfiniteTimeSpan, httpContext.RequestAborted);
+                    }
+                    catch (OperationCanceledException exception)
+                    {
+                        await HttpApi.RespondErrorAsync(httpContext, exception);
+                    }
+                }).WithRequestTimeout(TimeSpan.FromMilliseconds(50));
+            },
+            services => services.AddRequestTimeouts());
 
-        using var response = await app.GetTestClient().PostAsync("/notes", content: null, TestContext.Current.CancellationToken);
+        using var response = await SendAsync(application, "POST", "/notes");
 
         Assert.Equal(503, (int)response.StatusCode);
-        Assert.Equal("{\"message\":\"An internal server error occurred.\"}\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        Assert.Single(app.Services.GetFakeLogCollector().GetSnapshot(), record => record.Category == "ArchitectureKit.AspNetCore.HttpApi" && record.Level == LogLevel.Error);
+        Assert.Equal("{\"message\":\"An internal server error occurred.\"}\n", await BodyOf(response));
+        Assert.Single(Logs(application), record => record.Level == LogLevel.Error);
     }
 
     // The answers of the kit keep their format, so that a caller sees one format for every
@@ -371,20 +369,19 @@ public class RespondErrorTests
     [Fact]
     public async Task KeepsItsFormatNextToTheProblemDetailsOfAspNetCore()
     {
-        var builder = WebApplication.CreateSlimBuilder();
-        builder.WebHost.UseTestServer();
-        builder.Services.AddProblemDetails();
+        await using var application = await TestApplication.StartAsync(
+            application =>
+            {
+                application.UseStatusCodePages();
+                application.MapPost("/notes", (HttpContext httpContext) => HttpApi.RespondErrorAsync(httpContext, new ForbiddenException("Only librarians take notes.")));
+            },
+            services => services.AddProblemDetails());
 
-        await using var app = builder.Build();
-        app.UseStatusCodePages();
-        app.MapPost("/notes", (HttpContext httpContext) => HttpApi.RespondErrorAsync(httpContext, new ForbiddenException("Only librarians take notes.")));
-        await app.StartAsync(TestContext.Current.CancellationToken);
-
-        using var response = await app.GetTestClient().PostAsync("/notes", content: null, TestContext.Current.CancellationToken);
+        using var response = await SendAsync(application, "POST", "/notes");
 
         Assert.Equal(403, (int)response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.ToString());
-        Assert.Equal("{\"message\":\"Only librarians take notes.\"}\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("{\"message\":\"Only librarians take notes.\"}\n", await BodyOf(response));
     }
 
     // The function for the user, and turning a request into a command or a query, come before the

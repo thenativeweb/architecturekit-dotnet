@@ -1017,11 +1017,66 @@ public class StrictDecodingTests
     [InlineData("""{"quantity":1e400}""", "$.quantity")]
     [InlineData("""{"quantity":1.5}""", "$.quantity")]
     [InlineData("[]", "$")]
+
+    // A name that occurs twice is found by the kit, not by System.Text.Json, and points to the
+    // second name, also in another case, and also after a value of the wrong kind.
+    [InlineData("""{"quantity":"three","quantity":"four"}""", "$.quantity")]
+    [InlineData("""{"customerId":"42","CUSTOMERID":"43"}""", "$.CUSTOMERID")]
+    [InlineData("""{"quantity":"three","QUANTITY":"four"}""", "$.QUANTITY")]
+    [InlineData("""{"delivery":{"address":"a","address":"b"}}""", "$.delivery.address")]
+    [InlineData("""{"items":[{"bookId":"1"},{"bookId":"2","BOOKID":"3"}]}""", "$.items[1].BOOKID")]
     public async Task KeepsTheExceptionOfDecodingInspectable(string body, string path)
     {
         var exception = await MalformedAsync<PreviewRequest>(body);
 
         Assert.Equal(path, Assert.IsType<JsonException>(exception.InnerException).Path);
+    }
+
+    // The kit finds some failures itself, which System.Text.Json reports otherwise or not at all,
+    // and keeps them inspectable as any other, with an exception of System.Text.Json that says the
+    // same, and points to where the failure is: to the second of two names, or to the value.
+    [Theory]
+    [InlineData("a name that occurs twice", "$.quantity", 1, 2)]
+    [InlineData("a name that occurs twice in another case", "$.CUSTOMERID", 1, 0)]
+    [InlineData("a number out of range", "$.weight", 1, 12)]
+    [InlineData("an item of null", "$.titles[1]", 1, 1)]
+    [InlineData("a missing discriminator", "$.edition", 1, 2)]
+    public async Task KeepsAFailureThatTheKitFindsItselfInspectableWhereItIs(string failure, string path, long lineNumber, long bytePositionInLine)
+    {
+        var exception = await (failure switch
+        {
+            "a name that occurs twice" => MalformedAsync<PreviewRequest>("{\"quantity\":1,\n  \"quantity\":2}"),
+            "a name that occurs twice in another case" => MalformedAsync<PreviewRequest>("{\"customerId\":\"42\",\n\"CUSTOMERID\":\"43\"}"),
+            "a number out of range" => MalformedAsync<StockLevel>("{\n  \"weight\": 1e40}"),
+            "an item of null" => MalformedAsync<ReadingList>("{\"titles\":[\"Momo\",\n null]}"),
+            "a missing discriminator" => MalformedAsync<Release>("{\"edition\":\n  {\"pages\":1}}"),
+            _ => throw new ArgumentOutOfRangeException(nameof(failure), failure, "The failure is unknown."),
+        });
+
+        var inner = Assert.IsType<JsonException>(exception.InnerException);
+        Assert.Equal(exception.Message, inner.Message);
+        Assert.Equal(path, inner.Path);
+        Assert.Equal(lineNumber, inner.LineNumber);
+        Assert.Equal(bytePositionInLine, inner.BytePositionInLine);
+    }
+
+    // System.Text.Json escapes some characters of a name in brackets as of .NET 11 only, so the
+    // path of a failure that the kit finds is compared with the one of a failure that
+    // System.Text.Json reports itself at the same name.
+    [Theory]
+    [InlineData("a/b")]
+    [InlineData("a'b")]
+    [InlineData("a\\b")]
+    [InlineData("a.b")]
+    [InlineData("")]
+    public async Task WritesThePathOfAFailureThatTheKitFindsItselfAsSystemTextJsonDoes(string name)
+    {
+        var encodedName = JsonSerializer.Serialize(name);
+
+        var ofTheKit = await MalformedAsync<Dictionary<string, long>>($"{{{encodedName}:1,{encodedName}:2}}");
+        var ofSystemTextJson = await MalformedAsync<Dictionary<string, long>>($"{{{encodedName}:\"x\"}}");
+
+        Assert.Equal(Assert.IsType<JsonException>(ofSystemTextJson.InnerException).Path, Assert.IsType<JsonException>(ofTheKit.InnerException).Path);
     }
 
     [Theory]

@@ -25,11 +25,11 @@ namespace ArchitectureKit.AspNetCore;
 // does not report, unless decoding fails before it.
 internal static class JsonShape
 {
-    public static ValueFailure? Check(byte[] body, ValueMetadata? root, JsonReaderOptions readerOptions)
+    public static FoundFailure? Check(byte[] body, ValueMetadata? root, JsonReaderOptions readerOptions)
     {
         var reader = new Utf8JsonReader(body, readerOptions);
         var containers = new Stack<Container>();
-        ValueFailure? failure = null;
+        FoundFailure? failure = null;
 
         // The metadata of the next value, which a name sets for the value after it.
         var next = root;
@@ -46,7 +46,7 @@ internal static class JsonShape
                     // its end, but lies where it starts.
                     if (failure is null && ending.MissingDiscriminator is { } discriminator)
                     {
-                        failure = new ValueFailure(ending.Start, $"{Subject.Of([.. NamesOf(containers), discriminator])} is missing.");
+                        failure = new FoundFailure(ending.Start, $"{Subject.Of([.. NamesOf(containers), discriminator])} is missing.");
                     }
 
                     continue;
@@ -55,7 +55,13 @@ internal static class JsonShape
                     continue;
                 case JsonTokenType.PropertyName:
                     // The reader hands back null for the token null only.
-                    next = containers.Peek().Member(reader.GetString() ?? "");
+                    var name = reader.GetString() ?? "";
+                    next = containers.Peek().Member(name, out var isTwice);
+                    if (isTwice)
+                    {
+                        throw new FoundFailure(reader.TokenStartIndex, $"The field {Quoted.Of(name)} occurs twice.").ToException(body, readerOptions);
+                    }
+
                     continue;
             }
 
@@ -75,13 +81,13 @@ internal static class JsonShape
                     containers.Push(new Container(next, isArray: true, reader.TokenStartIndex));
                     break;
                 case JsonTokenType.Number when failure is null && IsOutOfRange(next, reader.ValueSpan):
-                    failure = new ValueFailure(reader.TokenStartIndex, $"{Subject.Of(NamesOf(containers))} is out of range.");
+                    failure = new FoundFailure(reader.TokenStartIndex, $"{Subject.Of(NamesOf(containers))} is out of range.");
                     break;
 
                 // A member that refuses null is left to decoding, which knows more about members
                 // than their annotations, such as a constructor that takes null for them.
                 case JsonTokenType.Null when failure is null && container is { HoldsItems: true } && next is { RefusesNull: true }:
-                    failure = new ValueFailure(reader.TokenStartIndex, $"{Subject.Of(NamesOf(containers))} must be {next.Kind}.");
+                    failure = new FoundFailure(reader.TokenStartIndex, $"{Subject.Of(NamesOf(containers))} must be {next.Kind}.");
                     break;
             }
         }
@@ -144,8 +150,11 @@ internal static class JsonShape
         // The name of the current member, or the index of the current item.
         public string Segment { get; private set; } = "";
 
-        public ValueMetadata? Member(string name)
+        // Returns the metadata of the value of the member that the name falls on, and tells
+        // whether an earlier name of the object fell on it already.
+        public ValueMetadata? Member(string name, out bool isTwice)
         {
+            isTwice = false;
             Segment = name;
             _hasDiscriminator |= name == _discriminator;
 
@@ -162,10 +171,7 @@ internal static class JsonShape
                         return null;
                     }
 
-                    if (!_members.Add(property))
-                    {
-                        throw new MalformedRequestException($"The field {Quoted.Of(name)} occurs twice.");
-                    }
+                    isTwice = !_members.Add(property);
 
                     return _value.Member(property);
                 default:
@@ -181,11 +187,4 @@ internal static class JsonShape
             return _value?.TypeInfo.Kind == JsonTypeInfoKind.Enumerable ? _value.Item : null;
         }
     }
-}
-
-// A value that does not fit, which decoding does not report, where it starts in the body, and what
-// is wrong with it.
-internal sealed record ValueFailure(long Offset, string Text)
-{
-    public MalformedRequestException ToException() => new(Subject.Sentence(Text));
 }

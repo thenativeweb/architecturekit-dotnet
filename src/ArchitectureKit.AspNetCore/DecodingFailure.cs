@@ -1,5 +1,4 @@
 using System;
-using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -23,35 +22,8 @@ internal static class DecodingFailure
     // A time as System.Text.Json takes it, which the text for a value that is no such time shows.
     private const string ExampleTime = "2026-10-05T12:00:00Z";
 
-    // The characters for which System.Text.Json writes a name in brackets rather than after a dot.
-    private static readonly SearchValues<char> SpecialCharacters =
-        SearchValues.Create(". '/\"[]()\t\n\r\f\b\\" + (char)0x85 + (char)0x2028 + (char)0x2029);
-
     public static MalformedRequestException Describe(JsonException exception, byte[] body, ValueMetadata? root, JsonReaderOptions readerOptions) =>
         new(TextOf(exception, body, root, readerOptions) ?? exception.Message, exception);
-
-    // Returns the position in the body that the exception points to, or null if it points nowhere.
-    public static long? OffsetOf(byte[] body, JsonException exception)
-    {
-        if (exception.LineNumber is not { } lineNumber || exception.BytePositionInLine is not { } bytePositionInLine)
-        {
-            return null;
-        }
-
-        var lineStart = 0;
-        for (var line = 0L; line < lineNumber; line++)
-        {
-            var lineEnd = body.AsSpan(lineStart).IndexOf((byte)'\n');
-            if (lineEnd < 0)
-            {
-                return null;
-            }
-
-            lineStart += lineEnd + 1;
-        }
-
-        return lineStart + bytePositionInLine;
-    }
 
     // Returns the text of the failure, or null if it is that of a converter of the application's
     // own, which keeps its text.
@@ -69,7 +41,7 @@ internal static class DecodingFailure
         // with System.Text.Json, whose path starts at that value, and may even be the path of
         // another value of the body.
         var location = exception.Path is { } path && path.StartsWith('$') ? Follow(body, path, readerOptions) : null;
-        var offset = OffsetOf(body, exception);
+        var offset = JsonPlaces.OffsetOf(body, exception);
         if (location is null || offset is null || offset < location.Start || offset > location.End)
         {
             return null;
@@ -383,7 +355,7 @@ internal static class DecodingFailure
     // as part of the path, and else in brackets and quotes.
     private static int LengthOfName(ReadOnlySpan<char> rest, string name)
     {
-        var isPlain = name.AsSpan().IndexOfAny(SpecialCharacters) < 0;
+        var isPlain = name.AsSpan().IndexOfAny(JsonPlaces.SpecialCharacters) < 0;
         if (isPlain && rest.StartsWith("." + name, StringComparison.Ordinal) && (rest.Length == name.Length + 1 || rest[name.Length + 1] is '.' or '['))
         {
             return name.Length + 1;

@@ -358,6 +358,8 @@ public sealed class BookTableTransaction : ITransaction
 
 To catch up with a transactional projection, or to run one, call `CatchUpTransactionalProjectionAsync` or `StartTransactionalProjection`, which take the same arguments. A transaction is rolled back if reading breaks off, an event fails its verification, the projection fails to apply an event, or catching up or the run is canceled. If rolling back fails as well, the `ProjectionFailedException` holds that failure as its `RollbackFailure`, alongside the failure that made it roll back, never instead of it.
 
+One class can implement `ITransactionalProjection` and `IProjection` alike, but a projection that is transactional as well is only ever driven within its transactions. The methods for the other kinds refuse it with an `ArgumentException`, since they would apply its events outside of its transactions, so that its data and its checkpoint could drift apart, and an application that registers it with `AddProjection` or `AddResumableProjection` fails to start.
+
 ### Batching Events
 
 By default, the checkpoint is saved, or the transaction is committed, after every event. While a projection catches up, for example when it starts for the first time, that takes a lot longer than needed. To apply several events at once while catching up, implement the `CatchUpBatchSize` property of `IResumableProjection` or `ITransactionalProjection`, and return how many:
@@ -1067,7 +1069,7 @@ public async Task ProjectsTheCatalog()
 }
 ```
 
-The events are handed over as they are, so that the upcasters of a typed projection run as they do in production, but they are not verified, and no checkpoint is saved. For a transactional projection, `ProjectTransactionalAsync` applies the events within one transaction, as catching up does for a batch, and commits it with the ID of the last event. If the projection fails to apply an event, the test fails with an `ExpectationFailedException` that names the event by its ID.
+The events are handed over as they are, so that the upcasters of a typed projection run as they do in production, but they are not verified, and no checkpoint is saved. For a transactional projection, `ProjectTransactionalAsync` applies the events within one transaction, as catching up does for a batch, and commits it with the ID of the last event. `ProjectAsync` fails the test for a projection that is transactional as well, since the store would never drive it like that. If the projection fails to apply an event, the test fails with an `ExpectationFailedException` that names the event by its ID.
 
 ### Testing Views
 

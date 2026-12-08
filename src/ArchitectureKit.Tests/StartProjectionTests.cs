@@ -154,6 +154,30 @@ public class StartProjectionTests(DatabaseFixture database)
         Assert.Throws<ArgumentNullException>(() => store.StartTransactionalProjection(subjects, null!, cancellationToken: cancellationToken));
     }
 
+    // Starting a projection that is transactional as well like one of another kind would apply its
+    // events outside of its transactions.
+    [Fact]
+    public void RefusesAProjectionThatIsTransactionalAsWell()
+    {
+        const string Message = "The projection is transactional as well, and starting it like this would apply its events outside of its transactions, so use StartTransactionalProjection instead.";
+        var store = Store();
+        var subjects = Subjects.Exact("/books");
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var refusals = new[]
+        {
+            Assert.Throws<ArgumentException>(() => store.StartProjection(subjects, new TransactionalAsWell.Plain(), cancellationToken: cancellationToken)),
+            Assert.Throws<ArgumentException>(() => store.StartProjection(subjects, new TransactionalAsWell.Resumable(), cancellationToken: cancellationToken)),
+            Assert.Throws<ArgumentException>(() => store.StartResumableProjection(subjects, new TransactionalAsWell.Resumable(), cancellationToken: cancellationToken)),
+        };
+
+        Assert.All(refusals, refusal =>
+        {
+            Assert.Equal("projection", refusal.ParamName);
+            Assert.StartsWith(Message, refusal.Message, StringComparison.Ordinal);
+        });
+    }
+
     // A run whose token is canceled before it has caught up has not caught up all the same.
     [Fact]
     public async Task StopsBeforeItHasCaughtUpIfItsTokenIsCanceledAlready()

@@ -79,12 +79,7 @@ public static class Projection
         ArgumentNullException.ThrowIfNull(projection);
         ArgumentNullException.ThrowIfNull(views);
 
-        if (projection is ITransactionalProjection)
-        {
-            throw new ArgumentException(
-                "The projection is transactional as well, and tracking it would apply its events outside of its transactions, so let it record the revision within its transactions instead.",
-                nameof(projection));
-        }
+        RefuseTransactional(projection, "tracking it", "let it record the revision within its transactions instead");
 
         if (views.Length == 0)
         {
@@ -101,6 +96,24 @@ public static class Projection
 
         return [.. views];
     }
+
+    // Refuses a projection that is transactional as well wherever it would be driven like one of
+    // another kind, which would apply its events outside of its transactions, so that its data and
+    // its checkpoint could drift apart. The way a projection is driven follows from the method it is
+    // handed to, but one class can be of several kinds, so the compiler cannot tell this apart. The
+    // parameter is named projection wherever this is called, which is why the exception names it.
+    internal static void RefuseTransactional(IProjection projection, string driving, string instead)
+    {
+        if (projection is ITransactionalProjection)
+        {
+            throw new ArgumentException(TransactionalAsWell(driving, instead), nameof(projection));
+        }
+    }
+
+    // Says why a projection that is transactional as well is refused, for the testing package as
+    // well, which fails a test with it rather than throwing an ArgumentException.
+    internal static string TransactionalAsWell(string driving, string instead) =>
+        $"The projection is transactional as well, and {driving} would apply its events outside of its transactions, so {instead}.";
 
     private sealed class FunctionProjection(Func<Event, CancellationToken, Task> apply) : IProjection
     {

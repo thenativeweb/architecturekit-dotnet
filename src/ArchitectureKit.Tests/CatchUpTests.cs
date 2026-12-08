@@ -270,6 +270,30 @@ public class CatchUpTests(DatabaseFixture database)
         Assert.Throws<ArgumentNullException>(() => { _ = store.CatchUpTransactionalProjectionAsync(subjects, null!, cancellationToken); });
     }
 
+    // Catching up with a projection that is transactional as well like with one of another kind
+    // would apply its events outside of its transactions.
+    [Fact]
+    public void RefusesAProjectionThatIsTransactionalAsWell()
+    {
+        const string Message = "The projection is transactional as well, and catching up with it like this would apply its events outside of its transactions, so use CatchUpTransactionalProjectionAsync instead.";
+        var store = Store();
+        var subjects = Subjects.Exact("/books");
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var refusals = new[]
+        {
+            Assert.Throws<ArgumentException>(() => { _ = store.CatchUpProjectionAsync(subjects, new TransactionalAsWell.Plain(), cancellationToken); }),
+            Assert.Throws<ArgumentException>(() => { _ = store.CatchUpProjectionAsync(subjects, new TransactionalAsWell.Resumable(), cancellationToken); }),
+            Assert.Throws<ArgumentException>(() => { _ = store.CatchUpResumableProjectionAsync(subjects, new TransactionalAsWell.Resumable(), cancellationToken); }),
+        };
+
+        Assert.All(refusals, refusal =>
+        {
+            Assert.Equal("projection", refusal.ParamName);
+            Assert.StartsWith(Message, refusal.Message, StringComparison.Ordinal);
+        });
+    }
+
     private Store Store() => new(database.Client, Source);
 
     private static string[] Ids(IEnumerable<Event> events) => [.. events.Select(@event => @event.Id)];

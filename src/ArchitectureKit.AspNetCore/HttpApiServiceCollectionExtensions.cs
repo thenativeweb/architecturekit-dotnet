@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -72,5 +73,53 @@ public static class HttpApiServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         return services.AddHttpApi((_, _) => Task.FromResult(default(NoUser)));
+    }
+
+    /// <summary>
+    /// Registers a handler for the middleware of <c>UseExceptionHandler</c> that answers an
+    /// exception which a handler of your own does not catch, as
+    /// <see cref="HttpApi.RespondErrorAsync"/> does: with the status that the exception stands for,
+    /// and a message in the format of the kit.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Add the middleware with <c>app.UseExceptionHandler()</c>. The commands and queries of the
+    /// HTTP API answer their failures themselves, so the handler is for handlers of your own, such
+    /// as a stream, a download, or a page, which then may throw rather than catch an exception and
+    /// answer it with <see cref="HttpApi.RespondErrorAsync"/>.
+    /// </para>
+    /// <para>
+    /// The handler answers every exception, so register handlers of your own before it, which then
+    /// get an exception first. It logs a failure as <see cref="HttpApi.RespondErrorAsync"/> does,
+    /// with the method and the route of the request, and ASP.NET Core leaves the logging of an
+    /// exception that a handler answered to it.
+    /// </para>
+    /// <para>
+    /// The middleware does not start without a handler or a path in its options, unless
+    /// ProblemDetails are registered, which would change other answers of the application as well.
+    /// So a handler of its own is set there, which never runs, since the handler of the kit answers
+    /// first, but only if the application has set neither a handler nor a path itself.
+    /// </para>
+    /// </remarks>
+    /// <param name="services">The services to add the handler to.</param>
+    /// <returns>The services, to go on with.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+    public static IServiceCollection AddHttpApiExceptionHandler(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddExceptionHandler<HttpApiExceptionHandler>();
+
+        // A post-configuration runs after every configuration of the application, whatever the
+        // order of their registration, so the options of the application are kept.
+        services.PostConfigure<ExceptionHandlerOptions>(options =>
+        {
+            if (options.ExceptionHandler is null && !options.ExceptionHandlingPath.HasValue)
+            {
+                options.ExceptionHandler = _ => Task.CompletedTask;
+            }
+        });
+
+        return services;
     }
 }

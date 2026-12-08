@@ -68,6 +68,18 @@ public class StateTests
             exception.Message);
     }
 
+    // An event without an event type can never be written, so it is refused before it gets as far
+    // as the database.
+    [Fact]
+    public void RefusesAnEventThatDeclaresAnEventTypeThatIsNullOrEmpty()
+    {
+        var withNull = Assert.Throws<PermanentException>(() => BookState().Replay(new NullTyped()));
+        var withEmpty = Assert.Throws<PermanentException>(() => BookState().Replay(new EmptyTyped()));
+
+        Assert.Equal("The type 'ArchitectureKit.Tests.StateTests.NullTyped' declares an event type that is null.", withNull.Message);
+        Assert.Equal("The type 'ArchitectureKit.Tests.StateTests.EmptyTyped' declares an event type that is empty.", withEmpty.Message);
+    }
+
     // A class that derives from an event inherits its event type, as it would in C#.
     [Fact]
     public void TakesTheEventTypeOfADerivedEventFromItsBaseClass()
@@ -556,6 +568,17 @@ public class StateTests
     }
 
     public sealed record Untyped : IEvent;
+
+    // The null-forgiving operator passes what an event without nullable reference types can declare.
+    public sealed record NullTyped : IEvent<NullTyped>
+    {
+        public static string EventType => null!;
+    }
+
+    public sealed record EmptyTyped : IEvent<EmptyTyped>
+    {
+        public static string EventType => "";
+    }
 
     public record Remark(string Text) : IEvent<Remark>
     {

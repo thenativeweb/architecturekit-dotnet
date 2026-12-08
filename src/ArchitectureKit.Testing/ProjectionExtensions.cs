@@ -27,11 +27,18 @@ public static class ProjectionExtensions
     /// <returns>A task that completes once every event is applied.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="projection"/> or <paramref name="events"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="events"/> holds an event that is null.</exception>
-    /// <exception cref="ExpectationFailedException">The projection failed to apply an event, which the exception names by its ID, with the failure as its inner exception.</exception>
+    /// <exception cref="ExpectationFailedException">The projection is transactional as well, so drive it with <see cref="ProjectTransactionalAsync"/>, or it failed to apply an event, which the exception names by its ID, with the failure as its inner exception.</exception>
     public static async Task ProjectAsync(this IProjection projection, params IEnumerable<Event> events)
     {
         ArgumentNullException.ThrowIfNull(projection);
         ArgumentNullException.ThrowIfNull(events);
+
+        // The store refuses to drive such a projection like a plain one, so a test that did would
+        // check what never runs.
+        if (projection is ITransactionalProjection)
+        {
+            throw new ExpectationFailedException(Projection.TransactionalAsWell("driving it like this", "use ProjectTransactionalAsync instead"));
+        }
 
         foreach (var @event in Checked(events))
         {

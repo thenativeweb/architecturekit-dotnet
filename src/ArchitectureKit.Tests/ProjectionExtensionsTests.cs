@@ -205,6 +205,22 @@ public class ProjectionExtensionsTests
         Assert.Equal(["golo", "jane"], table.Committed);
     }
 
+    // Driving a projection that is transactional as well like a plain one would apply its events
+    // outside of its transactions, which is not what runs once the store drives it.
+    [Fact]
+    public async Task FailsForAProjectionThatIsTransactionalAsWell()
+    {
+        const string Message = "The projection is transactional as well, and driving it like this would apply its events outside of its transactions, so use ProjectTransactionalAsync instead.";
+
+        foreach (IProjection projection in new IProjection[] { new TransactionalAsWell.Plain(), new TransactionalAsWell.Resumable() })
+        {
+            var failure = await Assert.ThrowsAsync<ExpectationFailedException>(() => projection.ProjectAsync(Stored.Event("/accounts/1", "0", new Opened("golo"))));
+
+            Assert.Equal(Message, failure.Message);
+            Assert.Null(failure.InnerException);
+        }
+    }
+
     // The null-forgiving operator passes what a caller without nullable reference types can pass.
     [Fact]
     public async Task RefusesNull()

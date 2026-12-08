@@ -88,7 +88,8 @@ public static class ServiceCollectionExtensions
     /// <para>
     /// The projection is created once the application starts, from the root of the container,
     /// since it runs as long as the application does. It needs a scope of its own to use services
-    /// that live for a scope only.
+    /// that live for a scope only. A projection that is transactional as well fails the start of
+    /// the application, since <see cref="Store.StartProjection"/> refuses it.
     /// </para>
     /// </remarks>
     /// <typeparam name="TProjection">The type of the projection.</typeparam>

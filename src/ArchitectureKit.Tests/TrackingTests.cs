@@ -155,11 +155,11 @@ public class TrackingTests(DatabaseFixture database)
     {
         const string Message = "The projection is transactional as well, and tracking it would apply its events outside of its transactions, so let it record the revision within its transactions instead.";
 
-        var exception = Assert.Throws<ArgumentException>(() => Projection.Tracking(new TransactionalWithApply(), View()));
+        var exception = Assert.Throws<ArgumentException>(() => Projection.Tracking(new TransactionalAsWell.Plain(), View()));
         Assert.Equal("projection", exception.ParamName);
         Assert.StartsWith(Message, exception.Message, StringComparison.Ordinal);
 
-        exception = Assert.Throws<ArgumentException>(() => Projection.Tracking(new TransactionalWithCheckpoint(), View()));
+        exception = Assert.Throws<ArgumentException>(() => Projection.Tracking(new TransactionalAsWell.Resumable(), View()));
         Assert.Equal("projection", exception.ParamName);
         Assert.StartsWith(Message, exception.Message, StringComparison.Ordinal);
     }
@@ -219,26 +219,6 @@ public class TrackingTests(DatabaseFixture database)
 
             return Task.CompletedTask;
         }
-    }
-
-    private sealed class TransactionalWithApply : IProjection, ITransactionalProjection
-    {
-        public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
-
-        public Task<ITransaction> BeginAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
-    }
-
-    private sealed class TransactionalWithCheckpoint : IResumableProjection, ITransactionalProjection
-    {
-        public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
-
-        public Task SaveCheckpointAsync(string eventId, CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task<ITransaction> BeginAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     public sealed record Incremented(int By) : IEvent<Incremented>

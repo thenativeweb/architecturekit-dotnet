@@ -322,6 +322,28 @@ public class ProjectionHostingTests(DatabaseFixture database)
         Assert.True(token.IsCancellationRequested);
     }
 
+    // A projection that is transactional as well, but registered as another kind, would apply its
+    // events outside of its transactions, so it fails the start of the application.
+    [Fact]
+    public async Task FailsToStartAProjectionThatIsTransactionalAsWellButRegisteredAsAnotherKind()
+    {
+        const string Message = "The projection is transactional as well, and starting it like this would apply its events outside of its transactions, so use StartTransactionalProjection instead.";
+
+        var asPlain = Builder();
+        asPlain.Services.AddProjection(Subjects.Exact("/books"), _ => new TransactionalAsWell.Plain());
+        var asResumable = Builder();
+        asResumable.Services.AddResumableProjection<TransactionalAsWell.Resumable>(Subjects.Exact("/books"));
+
+        foreach (var builder in new[] { asPlain, asResumable })
+        {
+            using var host = builder.Build();
+
+            var refusal = await Assert.ThrowsAsync<ArgumentException>(() => host.StartAsync(TestContext.Current.CancellationToken));
+
+            Assert.StartsWith(Message, refusal.Message, StringComparison.Ordinal);
+        }
+    }
+
     // A run tries again by itself whatever may pass, so a run that ends with a failure has failed
     // for good, and its read model would answer from where it stopped from now on.
     [Fact]

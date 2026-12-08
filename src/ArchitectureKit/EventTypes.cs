@@ -33,8 +33,17 @@ internal static class EventTypes
             throw new PermanentException($"The type '{TypeNames.Of(type)}' declares no event type, since it does not implement IEvent<{TypeNames.Of(type)}>.");
         }
 
-        return _eventTypeOf.MakeGenericMethod(declaringType).Invoke(null, null) as string
+        var eventType = _eventTypeOf.MakeGenericMethod(declaringType).Invoke(null, null) as string
             ?? throw new PermanentException($"The type '{TypeNames.Of(declaringType)}' declares an event type that is null.");
+
+        // An empty event type can never be written, so it is refused here rather than by the
+        // database, as Rust refuses it when the event is compiled.
+        if (eventType.Length == 0)
+        {
+            throw new PermanentException($"The type '{TypeNames.Of(declaringType)}' declares an event type that is empty.");
+        }
+
+        return eventType;
     }
 
     private static string EventTypeOf<TEvent>() where TEvent : IEvent<TEvent> => TEvent.EventType;

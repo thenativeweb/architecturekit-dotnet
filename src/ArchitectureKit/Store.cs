@@ -34,6 +34,16 @@ public sealed class Store
     // Read options are immutable, so a read without options can share one instance of the defaults.
     private static readonly ReadOptions DefaultReadOptions = new();
 
+    // What a projection that is transactional as well is refused with, by the methods that catch
+    // up with or start a projection of another kind (see Projection.RefuseTransactional).
+    private const string CatchingUpLikeThis = "catching up with it like this";
+
+    private const string InsteadCatchUpTransactionally = "use CatchUpTransactionalProjectionAsync instead";
+
+    private const string StartingLikeThis = "starting it like this";
+
+    private const string InsteadStartTransactionally = "use StartTransactionalProjection instead";
+
     // Returns the client for a request. A store that the container creates gets a client from the
     // container for every request, since the clients of AddEventSourcingDb are typed HttpClients,
     // which must not be held on to, so that the handlers below them can be renewed.
@@ -243,6 +253,7 @@ public sealed class Store
     /// <param name="cancellationToken">The token to cancel catching up with, which the projection is handed as well.</param>
     /// <returns>A task that completes once every event is applied.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="projection"/> is transactional as well, so catch up with it with <see cref="CatchUpTransactionalProjectionAsync"/>.</exception>
     /// <exception cref="ProjectionFailedException">The projection failed to apply an event.</exception>
     /// <exception cref="TransientException">Reading failed for now, and may succeed later.</exception>
     /// <exception cref="PermanentException">Reading failed, and will fail again.</exception>
@@ -252,6 +263,7 @@ public sealed class Store
     {
         ArgumentNullException.ThrowIfNull(subjects);
         ArgumentNullException.ThrowIfNull(projection);
+        Projection.RefuseTransactional(projection, CatchingUpLikeThis, InsteadCatchUpTransactionally);
 
         // A projection that is rebuilt commits nothing, so the size of its batches makes no
         // difference.
@@ -274,6 +286,7 @@ public sealed class Store
     /// <param name="cancellationToken">The token to cancel catching up with, which the projection is handed as well.</param>
     /// <returns>A task that completes once every event is applied.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="projection"/> is transactional as well, so catch up with it with <see cref="CatchUpTransactionalProjectionAsync"/>.</exception>
     /// <exception cref="NotARevisionException">The checkpoint is not a revision.</exception>
     /// <exception cref="ProjectionFailedException">The projection failed to apply an event.</exception>
     /// <exception cref="TransientException">Reading failed for now, and may succeed later.</exception>
@@ -284,6 +297,7 @@ public sealed class Store
     {
         ArgumentNullException.ThrowIfNull(subjects);
         ArgumentNullException.ThrowIfNull(projection);
+        Projection.RefuseTransactional(projection, CatchingUpLikeThis, InsteadCatchUpTransactionally);
 
         return CatchUpOnceAsync(subjects, new ResumableWriter(projection), () => projection.CatchUpBatchSize, cancellationToken);
     }
@@ -343,11 +357,12 @@ public sealed class Store
     /// <param name="cancellationToken">The token to stop the projection with, which the projection is handed as well.</param>
     /// <returns>The run of the projection.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
-    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    /// <exception cref="ArgumentException"><paramref name="projection"/> is transactional as well, so start it with <see cref="StartTransactionalProjection"/>, or <paramref name="options"/> hold a name that is empty.</exception>
     public ProjectionRun StartProjection(Subjects subjects, IProjection projection, ProjectionOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(subjects);
         ArgumentNullException.ThrowIfNull(projection);
+        Projection.RefuseTransactional(projection, StartingLikeThis, InsteadStartTransactionally);
 
         return Start(subjects, new RebuildWriter(projection), () => 1, options, cancellationToken);
     }
@@ -371,11 +386,12 @@ public sealed class Store
     /// <param name="cancellationToken">The token to stop the projection with, which the projection is handed as well.</param>
     /// <returns>The run of the projection.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
-    /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
+    /// <exception cref="ArgumentException"><paramref name="projection"/> is transactional as well, so start it with <see cref="StartTransactionalProjection"/>, or <paramref name="options"/> hold a name that is empty.</exception>
     public ProjectionRun StartResumableProjection(Subjects subjects, IResumableProjection projection, ProjectionOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(subjects);
         ArgumentNullException.ThrowIfNull(projection);
+        Projection.RefuseTransactional(projection, StartingLikeThis, InsteadStartTransactionally);
 
         return Start(subjects, new ResumableWriter(projection), () => projection.CatchUpBatchSize, options, cancellationToken);
     }

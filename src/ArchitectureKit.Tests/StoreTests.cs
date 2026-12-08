@@ -191,6 +191,27 @@ public class StoreTests(DatabaseFixture database)
         Assert.Equal("Reading the subject '/books/42' was canceled.", exception.Message);
     }
 
+    // A state built from part of the history looks like a state built from all of it.
+    [Fact]
+    public async Task FailsRatherThanHandingOutPartOfTheStateIfCanceledHalfwayThroughLoading()
+    {
+        var subject = UniqueNames.Subject("book");
+        await WriteAsync(subject, new BookAcquired("2001 - A Space Odyssey"), new BookBorrowed("jane"), new BookReturned());
+        using var cancellation = new CancellationTokenSource();
+        var state = new State<Book>(new Book(null, null, 0))
+            .Evolve<BookAcquired>((book, acquired) =>
+            {
+                cancellation.Cancel();
+                return book with { Title = acquired.Title };
+            })
+            .Evolve<BookBorrowed>((book, borrowed) => book with { Reader = borrowed.Reader, Borrowings = book.Borrowings + 1 })
+            .Evolve<BookReturned>((book, _) => book with { Reader = null });
+
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new Store(database.Client, Source).LoadAsync(state, subject, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, exception.CancellationToken);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, typeof(PermanentException))]
     [InlineData(HttpStatusCode.Unauthorized, typeof(PermanentException))]

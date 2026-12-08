@@ -1,6 +1,9 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -57,6 +60,114 @@ public class SchemaConformanceTests(DatabaseFixture database)
         await Assert.ThrowsAsync<DbApiException>(() => WriteAsync("""{"name": "a"}"""));
         await Assert.ThrowsAsync<DbApiException>(() => WriteAsync("""{"name": "a", "count": null, "other": 1}"""));
         await Assert.ThrowsAsync<DbApiException>(() => WriteAsync("""{"name": 1, "count": null}"""));
+    }
+
+    // The database checks only that a schema is not too strict, so these check, without the
+    // database, that it is not too lax either.
+    [Fact]
+    public void AgreesWithTheSerializerOnNamesAndOptions() => AgreesWithTheSerializer<ConformOptions>();
+
+    [Fact]
+    public void AgreesWithTheSerializerOnNullableValues() => AgreesWithTheSerializer<ConformNullables>();
+
+    [Fact]
+    public void AgreesWithTheSerializerOnAPropertyThatHidesOneOfABaseClass() => AgreesWithTheSerializer<ConformInheritance>();
+
+    // Checks the derived schema of a type against what the serializer writes, as the Go port does:
+    // the properties written for the default value have to be the required ones, the properties
+    // written for a filled value have to be all properties, and a property written as null for the
+    // default value has to allow null.
+    private static void AgreesWithTheSerializer<T>() where T : new()
+    {
+        var schema = Schemas.Derive<T>();
+        var properties = schema["properties"]!.AsObject();
+        var written = Written(new T());
+
+        Assert.Equal(
+            written.Select(property => property.Key).Order(StringComparer.Ordinal),
+            (schema["required"]?.AsArray() ?? []).Select(name => name!.GetValue<string>()).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            Written(Filled(typeof(T))!).Select(property => property.Key).Order(StringComparer.Ordinal),
+            properties.Select(property => property.Key).Order(StringComparer.Ordinal));
+
+        foreach (var (name, _) in written.Where(property => property.Value is null))
+        {
+            Assert.True(
+                properties[name]!.ToJsonString().Contains("""{"type":"null"}""", StringComparison.Ordinal),
+                $"The property '{name}' is written as null, so it has to allow null.");
+        }
+    }
+
+    private static JsonObject Written(object value) => JsonSerializer.SerializeToNode(value, value.GetType(), JsonFormat.Options)!.AsObject();
+
+    // Builds a value of the type whose every property that can be set holds a value that is not
+    // empty, so that the serializer writes every property it can write.
+    private static object? Filled(Type type)
+    {
+        if (Nullable.GetUnderlyingType(type) is { } underlyingType)
+        {
+            return Filled(underlyingType);
+        }
+
+        if (type == typeof(string))
+        {
+            return "x";
+        }
+
+        if (type == typeof(bool))
+        {
+            return true;
+        }
+
+        if (type == typeof(DateTimeOffset))
+        {
+            return new DateTimeOffset(2026, 9, 30, 12, 0, 0, TimeSpan.Zero);
+        }
+
+        if (type.IsEnum)
+        {
+            var values = Enum.GetValues(type);
+
+            return values.GetValue(values.Length - 1);
+        }
+
+        if (type.IsPrimitive || type == typeof(decimal))
+        {
+            return Convert.ChangeType(1, type, CultureInfo.InvariantCulture);
+        }
+
+        if (type.IsArray)
+        {
+            var array = Array.CreateInstance(type.GetElementType()!, 1);
+            array.SetValue(Filled(type.GetElementType()!), 0);
+
+            return array;
+        }
+
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))
+        {
+            var list = (IList)Activator.CreateInstance(type)!;
+            list.Add(Filled(type.GetGenericArguments()[0]));
+
+            return list;
+        }
+
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Dictionary<,>))
+        {
+            var dictionary = (IDictionary)Activator.CreateInstance(type)!;
+            dictionary.Add(Filled(type.GetGenericArguments()[0])!, Filled(type.GetGenericArguments()[1]));
+
+            return dictionary;
+        }
+
+        // A struct is boxed, so that setting its properties changes the value that is returned.
+        var value = Activator.CreateInstance(type, nonPublic: true)!;
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.CanWrite))
+        {
+            property.SetValue(value, Filled(property.PropertyType));
+        }
+
+        return value;
     }
 
     // Writes the default value and a hundred random values of the type, and wants the database to

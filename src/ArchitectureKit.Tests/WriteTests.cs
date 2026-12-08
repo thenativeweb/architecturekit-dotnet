@@ -131,6 +131,24 @@ public class WriteTests(DatabaseFixture database)
             "A write declares a precondition that is null."
         },
         {
+            "Unconditionally after an ID that is not a revision",
+            [new EventOn("/books/42", new BookAcquired("2001"))],
+            [Precondition.OnEventId("/books/42", "abc"), Precondition.Unconditionally()],
+            "A write combines Precondition.Unconditionally() with other preconditions."
+        },
+        {
+            "a precondition that is null after an ID that is not a revision",
+            [new EventOn("/books/42", new BookAcquired("2001"))],
+            [Precondition.OnEventId("/books/42", "abc"), null!],
+            "A write declares a precondition that is null."
+        },
+        {
+            "OnStateRead after an ID that is not a revision",
+            [new EventOn("/books/42", new BookAcquired("2001"))],
+            [Precondition.OnEventId("/books/42", "abc"), Precondition.OnStateRead()],
+            "A write reads no state, so Precondition.OnStateRead() has nothing to guard; use OnPristineSubject, OnPopulatedSubject, OnEventId, or Require instead."
+        },
+        {
             "an event without a subject",
             [new EventOn(null!, new BookAcquired("2001"))],
             [Precondition.Unconditionally()],
@@ -183,10 +201,67 @@ public class WriteTests(DatabaseFixture database)
         Assert.Empty(fakeDatabase.Requests);
     }
 
+    [Fact]
+    public async Task RefusesTheFirstEventIdThatIsNotARevisionWithoutWritingAnything()
+    {
+        var fakeDatabase = new FakeDatabase(_ => throw new InvalidOperationException("Nothing must be written."));
+
+        var exception = await Assert.ThrowsAsync<NotARevisionException>(() => new Store(fakeDatabase.CreateClient(), Source).WriteAsync(
+            [new EventOn("/books/42", new BookAcquired("2001"))],
+            [
+                Precondition.OnEventId("/books/42", "7"),
+                Precondition.OnPopulatedSubject("/books/42"),
+                Precondition.OnEventId("/books/23", "abc"),
+                Precondition.OnEventId("/books/42", "xyz"),
+            ],
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal("abc", exception.Revision);
+        Assert.Empty(fakeDatabase.Requests);
+    }
+
+    [Fact]
+    public async Task WritesOnlyIfTheSubjectIsOnTheGivenEvent()
+    {
+        var subject = UniqueNames.Subject("book");
+        var store = new Store(database.Client, Source);
+        var seeded = await store.WriteAsync(
+            [new EventOn(subject, new BookAcquired("2001 - A Space Odyssey")), new EventOn(subject, new BookAcquired("2010 - Odyssey Two"))],
+            [Precondition.Unconditionally()],
+            TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAsync<ConflictException>(() => store.WriteAsync(
+            [new EventOn(subject, new BookAcquired("2061 - Odyssey Three"))],
+            [Precondition.OnEventId(subject, seeded[0].Id)],
+            TestContext.Current.CancellationToken));
+        var written = await store.WriteAsync(
+            [new EventOn(subject, new BookAcquired("3001 - The Final Odyssey"))],
+            [Precondition.OnEventId(subject, seeded[1].Id)],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal([seeded[0].Id, seeded[1].Id, written[0].Id], await ReadIdsAsync(subject));
+    }
+
+    public static TheoryData<IEvent, bool> WritesThatCannotBeEncoded
+    {
+        get
+        {
+            var data = new TheoryData<IEvent, bool>();
+            foreach (var @event in new IEvent[] { new BookMeasured(double.NaN), new BookMeasured(double.PositiveInfinity), new BookNoted(Cycle()) })
+            {
+                foreach (var isCanceled in new[] { false, true })
+                {
+                    data.Add(@event, isCanceled);
+                }
+            }
+
+            return data;
+        }
+    }
+
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RefusesDataThatCannotBeEncodedAsPermanentAndWritesNoneOfTheEvents(bool isCanceled)
+    [MemberData(nameof(WritesThatCannotBeEncoded))]
+    public async Task RefusesDataThatCannotBeEncodedAsPermanentAndWritesNoneOfTheEvents(IEvent @event, bool isCanceled)
     {
         var fakeDatabase = new FakeDatabase(_ => throw new InvalidOperationException("Nothing must be written."));
         using var cancellation = new CancellationTokenSource();
@@ -196,12 +271,44 @@ public class WriteTests(DatabaseFixture database)
         }
 
         var exception = await Assert.ThrowsAsync<PermanentException>(() => new Store(fakeDatabase.CreateClient(), Source).WriteAsync(
-            [new EventOn("/books/1", new BookAcquired("2001")), new EventOn("/books/2", new BookMeasured(double.NaN))],
+            [new EventOn("/books/1", new BookAcquired("2001")), new EventOn("/books/2", @event)],
             [Precondition.Unconditionally()],
             cancellation.Token));
 
-        Assert.Equal($"Refusing to write an event of the type '{BookMeasured.EventType}' to the subject '/books/2', since its data cannot be written as JSON.", exception.Message);
+        Assert.Equal($"Refusing to write an event of the type '{EventTypes.Of(@event)}' to the subject '/books/2', since its data cannot be written as JSON.", exception.Message);
+        Assert.NotNull(exception.InnerException);
         Assert.Empty(fakeDatabase.Requests);
+    }
+
+    [Fact]
+    public async Task RefusesAnEventWhoseConverterFailsAsPermanentKeepsTheFailureAndWritesNoneOfTheEvents()
+    {
+        var fakeDatabase = new FakeDatabase(_ => throw new InvalidOperationException("Nothing must be written."));
+
+        var exception = await Assert.ThrowsAsync<PermanentException>(() => new Store(fakeDatabase.CreateClient(), Source).WriteAsync(
+            [new EventOn("/books/1", new BookAcquired("2001")), new EventOn("/books/2", new BookAppraised(new Unwritable()))],
+            [Precondition.Unconditionally()],
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal($"Refusing to write an event of the type '{BookAppraised.EventType}' to the subject '/books/2', since its data cannot be written as JSON.", exception.Message);
+        var failure = Assert.IsType<InvalidOperationException>(exception.InnerException);
+        Assert.Equal(UnwritableConverter.Refusal, failure.Message);
+        Assert.Empty(fakeDatabase.Requests);
+    }
+
+    [Fact]
+    public async Task StoresTheDataAsTheKitWritesIt()
+    {
+        var subject = UniqueNames.Subject("book");
+        var written = await new Store(database.Client, Source).WriteAsync(
+            [new EventOn(subject, new BookAcquired("<2001> & \"A Space Odyssey\""))],
+            [Precondition.Unconditionally()],
+            TestContext.Current.CancellationToken);
+
+        var stored = await database.Client.ReadEventsAsync(subject, new ReadEventsOptions(Recursive: false), TestContext.Current.CancellationToken).SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(written[0].Id, stored.Id);
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(new BookAcquired("<2001> & \"A Space Odyssey\""), JsonFormat.Options), stored.Data));
     }
 
     [Fact]
@@ -260,6 +367,14 @@ public class WriteTests(DatabaseFixture database)
         Assert.Empty(fakeDatabase.Requests);
     }
 
+    private static Node Cycle()
+    {
+        var node = new Node();
+        node.Next = node;
+
+        return node;
+    }
+
     private async Task<IReadOnlyList<string>> ReadIdsAsync(string subject)
     {
         return await database.Client
@@ -281,5 +396,20 @@ public class WriteTests(DatabaseFixture database)
     public sealed record BookCatalogued(string Number) : IEvent<BookCatalogued>
     {
         public static string EventType => "io.architecturekit.test.write.book-catalogued";
+    }
+
+    public sealed record BookNoted(object Note) : IEvent<BookNoted>
+    {
+        public static string EventType => "io.architecturekit.test.write.book-noted";
+    }
+
+    internal sealed record BookAppraised(Unwritable Value) : IEvent<BookAppraised>
+    {
+        public static string EventType => "io.architecturekit.test.write.book-appraised";
+    }
+
+    public sealed class Node
+    {
+        public Node? Next { get; set; }
     }
 }

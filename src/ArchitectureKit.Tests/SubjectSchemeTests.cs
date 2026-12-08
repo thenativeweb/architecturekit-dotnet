@@ -502,8 +502,8 @@ public class SubjectSchemeTests(DatabaseFixture database)
     }
 
     // Every ASCII character, and some beyond: letters outside ASCII, characters that look like the
-    // ones the database allows, the replacement character, a lone surrogate, and an emoji, which
-    // takes two chars.
+    // ones the database allows, the replacement character, which invalid UTF-8 decodes to, and an
+    // emoji, which takes two chars.
     private static IEnumerable<string> SomeCharacters() =>
         Enumerable.Range(0, 128).Select(code => ((char)code).ToString())
             .Concat(["\u0080", "ü", "ß", "é", "K", "‐", "１", "Ａ", "＿", "\U0001f600", "�"]);

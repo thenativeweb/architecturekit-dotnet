@@ -16,6 +16,8 @@ public class UpcastersTests
 
     private const string CreditedV3 = "io.architecturekit.test.credited.v3";
 
+    private const string PlacedV1 = "io.architecturekit.test.placed.v1";
+
     private static readonly DateTimeOffset _time = new(2026, 12, 5, 10, 30, 0, TimeSpan.Zero);
 
     [Fact]
@@ -201,6 +203,40 @@ public class UpcastersTests
         Assert.Throws<ArgumentNullException>(() => new UpcastEvent(CreditedV1, null!));
     }
 
+    // An upcaster may take what it needs from the metadata of the stored event, such as when it was
+    // written, so a state hands the metadata on, whether it steps or replays.
+    [Fact]
+    public void HandsTheMetadataOfTheStoredEventToTheUpcastersWhenStepping()
+    {
+        var state = PlacedState();
+
+        var placed = state.StepStored(state.Replay(), Stored(PlacedV1, "{}"));
+
+        Assert.Equal(new Placed("/ledger/1", "7", _time, "https://test.architecturekit.io"), placed);
+    }
+
+    [Fact]
+    public void HandsTheMetadataOfTheStoredEventToTheUpcastersWhenReplaying()
+    {
+        var placed = PlacedState().ReplayStored(Stored(PlacedV1, "{}"));
+
+        Assert.Equal(new Placed("/ledger/1", "7", _time, "https://test.architecturekit.io"), placed);
+    }
+
+    // Version 1 of placed held nothing, and every other version holds the metadata it was written
+    // with.
+    private static State<Placed> PlacedState() =>
+        new State<Placed>(new Placed("", "", DateTimeOffset.UnixEpoch, ""))
+            .Evolve<Placed>((_, placed) => placed)
+            .UpcastWith(new Upcasters().Upcast(PlacedV1, @event =>
+            [
+                @event with
+                {
+                    Type = Placed.EventType,
+                    Data = new JsonObject { ["subject"] = @event.Subject, ["id"] = @event.Id, ["time"] = @event.Time, ["source"] = @event.Source },
+                },
+            ]));
+
     // Reaches the current shape from the older ones, one step per version: v1 had no currency, and
     // v2 spelled it in lower case.
     private static Upcasters LedgerUpcasters() =>
@@ -226,4 +262,9 @@ public class UpcastersTests
             subject: "/ledger/1",
             type: type,
             data: JsonSerializer.Deserialize<JsonElement>(data));
+
+    public sealed record Placed(string Subject, string Id, DateTimeOffset Time, string Source) : IEvent<Placed>
+    {
+        public static string EventType => "io.architecturekit.test.placed";
+    }
 }

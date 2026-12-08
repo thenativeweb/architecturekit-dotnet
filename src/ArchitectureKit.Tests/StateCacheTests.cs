@@ -332,6 +332,24 @@ public class StateCacheTests(DatabaseFixture database)
         Assert.Equal(4, evolved.Count);
     }
 
+    // A cache belongs to the store, so a store does not start from what another store has read.
+    [Fact]
+    public async Task GivesEveryStoreACacheOfItsOwnAlthoughTheyShareTheirOptions()
+    {
+        var options = new StoreOptions { MaxCachedSubjects = 10 };
+        var first = new Store(database.Client, Source, options);
+        var second = new Store(database.Client, Source, options);
+        var subject = UniqueNames.Subject("state-cache");
+        var evolved = new Counter();
+        var state = CountingState(evolved);
+        await WriteAsync(subject, new Incremented(3), new Incremented(4));
+
+        await first.LoadAsync(state, subject, TestContext.Current.CancellationToken);
+        await second.LoadAsync(state, subject, TestContext.Current.CancellationToken);
+
+        Assert.Equal(4, evolved.Count);
+    }
+
     // The total is 4 after two commands, so another 2 exceed the limit. A cache that missed the
     // events it did not read itself would still see 0 or 2.
     [Fact]
@@ -350,6 +368,23 @@ public class StateCacheTests(DatabaseFixture database)
         }
 
         await Assert.ThrowsAsync<DomainException>(() => store.ExecuteAsync(decider, new Increment(subject, 2, 5), TestContext.Current.CancellationToken));
+    }
+
+    // Another process writes past the cache. A cached store that missed it would decide on the
+    // state before, and its write would conflict, since the state it read is no longer current.
+    [Fact]
+    public async Task SeesWhatOtherStoresWroteWhenExecuting()
+    {
+        var cached = CachedStore(10);
+        var other = new Store(database.Client, Source);
+        var subject = UniqueNames.Subject("state-cache");
+        var decider = Decider.For(CountingState(new Counter()), (Increment command, Tally _) => [new Incremented(command.By)]);
+
+        await cached.ExecuteAsync(decider, new Increment(subject, 1, 0), TestContext.Current.CancellationToken);
+        await other.ExecuteAsync(decider, new Increment(subject, 1, 0), TestContext.Current.CancellationToken);
+        await cached.ExecuteAsync(decider, new Increment(subject, 1, 0), TestContext.Current.CancellationToken);
+
+        Assert.Equal(new Tally(3), await new Store(database.Client, Source).LoadAsync(CountingState(new Counter()), subject, TestContext.Current.CancellationToken));
     }
 
     private static string Format(int total) => total.ToString(CultureInfo.InvariantCulture);

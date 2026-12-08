@@ -14,6 +14,10 @@ public class EventSchemaTests(DatabaseFixture database)
 {
     private const string Source = "https://test.architecturekit.io";
 
+    // The event type that the late fees share is unique to this run, since the test that registers
+    // its schema shares the database with all other tests, and a registered schema can never change.
+    private static readonly string _lateFeeEventType = UniqueNames.EventType("late-fee");
+
     [Fact]
     public void ReturnsTheOwnSchemaOfAnEventThatHasOne()
     {
@@ -54,6 +58,51 @@ public class EventSchemaTests(DatabaseFixture database)
             """, EventSchema.Of<LabelChanged<int>>().Schema);
     }
 
+    // An own schema may start from the derived one and extend it, here by what the derived one
+    // cannot say: that at least one of the optional properties is written.
+    [Fact]
+    public void UsesAnOwnSchemaThatStartsFromTheDerivedOne()
+    {
+        const string expected = """
+            {"type": "object", "additionalProperties": false,
+             "properties": {"title": {"type": "string"}, "author": {"type": "string"}}, "minProperties": 1}
+            """;
+
+        SchemaAssert.Equal(expected, EventSchema.Of<BookCorrected>().Schema);
+        SchemaAssert.Equal(expected, Assert.Single(new State<int>(0).Ignore<BookCorrected>().Schemas).Schema);
+    }
+
+    // A state derives the schema of every event it has a rule for as EventSchema.Of does, whether
+    // it evolves by the event or ignores it.
+    [Theory]
+    [InlineData("an own schema, by Evolve")]
+    [InlineData("an own schema, by Ignore")]
+    [InlineData("a derived schema, by Evolve")]
+    [InlineData("a derived schema, by Ignore")]
+    [InlineData("an own schema that is implemented again")]
+    [InlineData("the own schema of a generic event")]
+    [InlineData("a derived schema with a property of type JsonElement, by Evolve")]
+    [InlineData("a derived schema with a property of type JsonElement, by Ignore")]
+    public void PutsWhatItReturnsIntoTheSchemasOfAState(string name)
+    {
+        var (expected, state) = name switch
+        {
+            "an own schema, by Evolve" => (EventSchema.Of<Incremented>(), new State<int>(0).Evolve<Incremented>((count, _) => count + 1)),
+            "an own schema, by Ignore" => (EventSchema.Of<Incremented>(), new State<int>(0).Ignore<Incremented>()),
+            "a derived schema, by Evolve" => (EventSchema.Of<Noted>(), new State<int>(0).Evolve<Noted>((count, _) => count + 1)),
+            "a derived schema, by Ignore" => (EventSchema.Of<Noted>(), new State<int>(0).Ignore<Noted>()),
+            "an own schema that is implemented again" => (EventSchema.Of<FeeWaived>(), new State<int>(0).Evolve<FeeWaived>((count, _) => count + 1)),
+            "the own schema of a generic event" => (EventSchema.Of<LabelChanged<int>>(), new State<int>(0).Evolve<LabelChanged<int>>((count, _) => count + 1)),
+            "a derived schema with a property of type JsonElement, by Evolve" => (EventSchema.Of<Remarked>(), new State<int>(0).Evolve<Remarked>((count, _) => count + 1)),
+            "a derived schema with a property of type JsonElement, by Ignore" => (EventSchema.Of<Remarked>(), new State<int>(0).Ignore<Remarked>()),
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, "There is no such case."),
+        };
+
+        var schema = Assert.Single(state.Schemas);
+        Assert.Equal(expected.EventType, schema.EventType);
+        Assert.True(JsonNode.DeepEquals(expected.Schema, schema.Schema));
+    }
+
     [Fact]
     public void ReturnsASchemaThatBelongsToTheCaller()
     {
@@ -88,6 +137,24 @@ public class EventSchemaTests(DatabaseFixture database)
             "'ArchitectureKit.Tests.EventSchemaTests.Unregistrable', since its property 'secret' uses the type " +
             "'ArchitectureKit.Tests.Secret', which is written by a converter of its own.",
             exception.Message);
+    }
+
+    [Fact]
+    public void RefusesAnEventThatInheritsItsOwnSchemaInAStateAsItDoes()
+    {
+        var message = Assert.Throws<InvalidOperationException>(EventSchema.Of<FeeCharged>).Message;
+
+        Assert.Equal(message, Assert.Throws<InvalidOperationException>(() => new State<int>(0).Evolve<FeeCharged>((count, _) => count + 1)).Message);
+        Assert.Equal(message, Assert.Throws<InvalidOperationException>(() => new State<int>(0).Ignore<FeeCharged>()).Message);
+    }
+
+    [Fact]
+    public void RefusesAnEventWhoseSchemaCannotBeDerivedInAStateAsItDoes()
+    {
+        var message = Assert.Throws<InvalidOperationException>(EventSchema.Of<Unregistrable>).Message;
+
+        Assert.Equal(message, Assert.Throws<InvalidOperationException>(() => new State<int>(0).Evolve<Unregistrable>((count, _) => count + 1)).Message);
+        Assert.Equal(message, Assert.Throws<InvalidOperationException>(() => new State<int>(0).Ignore<Unregistrable>()).Message);
     }
 
     [Fact]
@@ -126,6 +193,32 @@ public class EventSchemaTests(DatabaseFixture database)
             [Candidate(subject, new Noted("second", [], new Country("Germany"), DateTimeOffset.UtcNow))],
             token: cancellationToken));
         Assert.Contains("country", exception.Description, StringComparison.Ordinal);
+    }
+
+    // Building the state fails, so its schemas never reach the database. Had the inherited schema
+    // been registered for the event type, the own schema registered for it afterwards would differ
+    // from it and be refused.
+    [Fact]
+    public async Task RefusesBeforeAnythingIsRegisteredAndLeavesTheEventTypeFree()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = new Store(database.Client, Source);
+        var subject = UniqueNames.Subject("late-fee");
+
+        Assert.Throws<InvalidOperationException>(() => new State<int>(0).Evolve<LateFeeCharged>((count, _) => count + 1));
+
+        var state = new State<int>(0).Evolve<LateFeeChargedWithSchema>((count, _) => count + 1);
+        await store.RegisterSchemasAsync(state.Schemas, cancellationToken);
+
+        await database.Client.WriteEventsAsync(
+            [new EventCandidate(Source, subject, _lateFeeEventType, JsonSerializer.SerializeToElement(new { amount = 5, reason = "late" }))],
+            token: cancellationToken);
+        Assert.Equal(1, await store.LoadAsync(state, subject, cancellationToken));
+
+        var exception = await Assert.ThrowsAsync<DbApiException>(() => database.Client.WriteEventsAsync(
+            [new EventCandidate(Source, subject, _lateFeeEventType, JsonSerializer.SerializeToElement(new { amount = 5, reason = "" }))],
+            token: cancellationToken));
+        Assert.Equal(ErrorCodes.EventSchemaViolated, exception.Code);
     }
 
     private static EventCandidate Candidate(string subject, Noted noted) =>
@@ -186,6 +279,55 @@ public class EventSchemaTests(DatabaseFixture database)
         public static string EventType => "io.architecturekit.test.label-changed";
 
         static JsonObject IDescribesSchema.Schema => Labeled<TValue>.Schema;
+    }
+
+    private sealed class LateFeeCharged : Money, IEvent<LateFeeCharged>
+    {
+        public static string EventType => _lateFeeEventType;
+
+        public string Reason { get; init; } = "";
+    }
+
+    private sealed class LateFeeChargedWithSchema : Money, IEvent<LateFeeChargedWithSchema>, IDescribesSchema
+    {
+        public static string EventType => _lateFeeEventType;
+
+        public string Reason { get; init; } = "";
+
+        static JsonObject IDescribesSchema.Schema => new()
+        {
+            ["type"] = "object",
+            ["additionalProperties"] = false,
+            ["properties"] = new JsonObject
+            {
+                ["amount"] = new JsonObject { ["type"] = "number", ["minimum"] = 0 },
+                ["reason"] = new JsonObject { ["type"] = "string", ["minLength"] = 1 },
+            },
+            ["required"] = new JsonArray("amount", "reason"),
+        };
+    }
+
+    private sealed record BookCorrected(
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Author) : IEvent<BookCorrected>, IDescribesSchema
+    {
+        public static string EventType => "io.architecturekit.test.book-corrected";
+
+        public static JsonObject Schema
+        {
+            get
+            {
+                var derived = Schemas.Derive<BookCorrected>();
+                derived["minProperties"] = 1;
+
+                return derived;
+            }
+        }
+    }
+
+    private sealed record Remarked(JsonElement Note) : IEvent<Remarked>
+    {
+        public static string EventType => "io.architecturekit.test.remarked";
     }
 
     private sealed class Unregistrable : IEvent<Unregistrable>

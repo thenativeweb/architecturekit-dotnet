@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using EventSourcingDb.Types;
@@ -16,6 +18,9 @@ public class VerificationTests(DatabaseFixture database)
     private static readonly State<Book> _bookState =
         new State<Book>(new Book(null))
             .Evolve<BookAcquired>((book, acquired) => book with { Title = acquired.Title });
+
+    private static readonly Decider<AcquireBook, Book> _acquireBook =
+        Decider.For(_bookState, (AcquireBook command, Book _) => [new BookAcquired(command.Title)]);
 
     [Fact]
     public async Task AcceptsWhatTheDatabaseSigned()
@@ -82,6 +87,45 @@ public class VerificationTests(DatabaseFixture database)
         Assert.Equal("The event '0' on the subject '/books/42' could not be verified.", exception.Message);
         Assert.Empty(reconnects);
         Assert.Empty(applied);
+    }
+
+    [Fact]
+    public async Task VerifiesTheEventsItReadsWhenExecuting()
+    {
+        var subject = UniqueNames.Subject("book");
+        var store = new Store(database.Client, Source, new StoreOptions { SignatureVerificationKey = database.VerificationKey });
+
+        // The second command reads, and so verifies, the event of the first.
+        await store.ExecuteAsync(_acquireBook, new AcquireBook(subject, "2001 - A Space Odyssey"), TestContext.Current.CancellationToken);
+        await store.ExecuteAsync(_acquireBook, new AcquireBook(subject, "2010 - Odyssey Two"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(new Book("2010 - Odyssey Two"), await store.LoadAsync(_bookState, subject, TestContext.Current.CancellationToken));
+        Assert.Equal(2, (await ReadAsync(subject)).Count);
+    }
+
+    // The command is never decided on, since the state it would be decided on cannot be verified.
+    [Fact]
+    public async Task RejectsAnotherKeyWhenExecutingAndWritesNothing()
+    {
+        var subject = UniqueNames.Subject("book");
+        var written = await WriteAsync(subject, "2001 - A Space Odyssey");
+        var store = new Store(database.Client, Source, new StoreOptions { SignatureVerificationKey = TestKeys.AnotherVerificationKey });
+
+        var exception = await Assert.ThrowsAsync<UnverifiedException>(() => store.ExecuteAsync(_acquireBook, new AcquireBook(subject, "2010 - Odyssey Two"), TestContext.Current.CancellationToken));
+
+        Assert.Equal($"The event '{written.Id}' on the subject '{subject}' could not be verified.", exception.Message);
+        Assert.Equal([written.Id], (await ReadAsync(subject)).Select(@event => @event.Id));
+    }
+
+    // On a pristine subject, there is nothing to read, and so nothing to verify.
+    [Fact]
+    public async Task DoesNotVerifyTheEventsItWrites()
+    {
+        var store = new Store(database.Client, Source, new StoreOptions { SignatureVerificationKey = TestKeys.AnotherVerificationKey });
+
+        var written = await store.ExecuteAsync(_acquireBook, new AcquireBook(UniqueNames.Subject("book"), "2001 - A Space Odyssey"), TestContext.Current.CancellationToken);
+
+        Assert.Single(written);
     }
 
     [Fact]
@@ -208,7 +252,19 @@ public class VerificationTests(DatabaseFixture database)
         return written[0];
     }
 
+    private async Task<IReadOnlyList<Event>> ReadAsync(string subject)
+    {
+        return await database.Client
+            .ReadEventsAsync(subject, new ReadEventsOptions(Recursive: false), TestContext.Current.CancellationToken)
+            .ToListAsync(TestContext.Current.CancellationToken);
+    }
+
     public sealed record Book(string? Title);
+
+    public sealed record AcquireBook(string Subject, string Title) : ICommand
+    {
+        public IReadOnlyList<Precondition> Preconditions => [Precondition.Unconditionally()];
+    }
 
     public sealed record BookAcquired(string Title) : IEvent<BookAcquired>
     {

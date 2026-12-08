@@ -59,12 +59,18 @@ public class SamenessTests
         { "two lists of different elements", new List<int> { 1 }, new List<int> { 2 } },
         { "two dictionaries with different values", new Dictionary<string, int> { ["a"] = 1 }, new Dictionary<string, int> { ["a"] = 2 } },
         { "two dictionaries with different keys", new Dictionary<string, int> { ["a"] = 1 }, new Dictionary<string, int> { ["b"] = 1 } },
+        { "two dictionaries of different lengths", new Dictionary<string, int> { ["a"] = 1 }, new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 } },
         { "two sets of different elements", new HashSet<int> { 1 }, new HashSet<int> { 2 } },
         { "two immutable arrays of different elements", ImmutableArray.Create(1), ImmutableArray.Create(2) },
         { "an immutable array that is not set and an empty one", default(ImmutableArray<int>), ImmutableArray<int>.Empty },
         { "two objects holding numbers of different types", new Box(1), new Box(1L) },
         { "a list and an array of the same elements", new List<int> { 1 }, new[] { 1 } },
+        { "a reference that appears twice and two references to different values", Twice(new Box(1)), new[] { new Box(1), new Box(2) } },
     };
+
+    // An array that holds the same reference twice, which is compared against two references, one
+    // after the other, so that a pair of references compared before must not stand for the second.
+    private static Box[] Twice(Box box) => [box, box];
 
     [Theory]
     [MemberData(nameof(SameValues))]

@@ -51,6 +51,7 @@ public class DatabaseFailuresTests
     [InlineData(ErrorCodes.RangeUnsatisfiable, typeof(PermanentException))]
     [InlineData(ErrorCodes.EventTooLarge, typeof(PermanentException))]
     [InlineData(ErrorCodes.DataMalformed, typeof(PermanentException))]
+    [InlineData(ErrorCodes.QueryUnevaluable, typeof(PermanentException))]
     [InlineData("https://docs.eventsourcingdb.io/errors/from-a-newer-database", typeof(PermanentException))]
     public void SortsAnErrorWithACodeByItsCodeAlone(string code, Type category)
     {
@@ -183,6 +184,20 @@ public class DatabaseFailuresTests
         Assert.IsType<PermanentException>(failure);
     }
 
+    // The category of a 409 differs between reading and writing, but the answer of the database
+    // stays reachable all the same.
+    [Fact]
+    public void KeepsTheAnswerOfA409WhenReading()
+    {
+        var answer = new DbApiException(HttpStatusCode.Conflict, "state conflict: beyond the upper bound");
+
+        var failure = DatabaseFailures.ClassifyRead(answer, "reading the subject '/books/42'", CancellationToken.None);
+
+        Assert.IsType<PermanentException>(failure);
+        Assert.Equal("Reading the subject '/books/42' failed.", failure.Message);
+        Assert.Same(answer, failure.InnerException);
+    }
+
     [Fact]
     public void SortsAReadFromTheLatestEventBeyondTheUpperBoundAsPermanentByItsCode()
     {
@@ -291,6 +306,32 @@ public class DatabaseFailuresTests
         Assert.False(failure is OperationCanceledException);
     }
 
+    // An HttpClient that times out, or a request that was canceled without the caller canceling,
+    // throws a TaskCanceledException, which must not turn an unknown outcome into what looks like
+    // the cancellation of the caller.
+    [Fact]
+    public void KeepsAnUnknownOutcomeThatTheClientReportsForWhatLooksLikeACancellationAsAnUnknownOutcome()
+    {
+        Exception[] causes =
+        [
+            new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException()),
+            new TaskCanceledException("A task was canceled."),
+        ];
+
+        foreach (var cause in causes)
+        {
+            var clientOutcomeUnknown = new ClientOutcomeUnknownException(cause);
+
+            var failure = DatabaseFailures.ClassifyWrite(clientOutcomeUnknown, Doing);
+
+            Assert.IsType<OutcomeUnknownException>(failure);
+            Assert.Equal("The outcome of writing to the subject '/books/42' is unknown, since its events may have been stored.", failure.Message);
+            Assert.Same(clientOutcomeUnknown, failure.InnerException);
+            Assert.Same(cause, failure.InnerException?.InnerException);
+            Assert.False(failure is OperationCanceledException);
+        }
+    }
+
     // Whether the database refused to register a schema because the event type has one already, or
     // because stored events of the type do not match it, which only the schemas registered
     // afterwards tell apart. A database that offers just the v1 API answers both with 409.
@@ -299,6 +340,7 @@ public class DatabaseFailuresTests
     [InlineData(ErrorCodes.EventSchemaViolated, HttpStatusCode.OK, true)]
     [InlineData(ErrorCodes.EventSchemaMalformed, HttpStatusCode.OK, false)]
     [InlineData(ErrorCodes.ServerShuttingDown, HttpStatusCode.OK, false)]
+    [InlineData(ErrorCodes.EventSchemaMalformed, HttpStatusCode.Conflict, false)]
     [InlineData(null, HttpStatusCode.Conflict, true)]
     [InlineData(null, HttpStatusCode.BadRequest, false)]
     [InlineData(null, HttpStatusCode.InternalServerError, false)]

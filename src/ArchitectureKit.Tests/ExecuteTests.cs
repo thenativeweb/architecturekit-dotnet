@@ -41,6 +41,18 @@ public class ExecuteTests(DatabaseFixture database)
         Assert.Throws<ArgumentNullException>(() => { _ = store.ExecuteAsync(_acquireBook, null!, TestContext.Current.CancellationToken); });
     }
 
+    // A decider that is null is a mistake of the caller, which is reported before a mistake of the
+    // command, here one without preconditions.
+    [Fact]
+    public void RefusesADeciderThatIsNullBeforeCheckingTheCommand()
+    {
+        var store = new Store(database.Client, Source);
+
+        var exception = Assert.Throws<ArgumentNullException>(() => { _ = store.ExecuteAsync<AcquireBook, Book>(null!, new AcquireBook("/books/42", "2001", []), TestContext.Current.CancellationToken); });
+
+        Assert.Equal("decider", exception.ParamName);
+    }
+
     [Fact]
     public async Task WritesEventsAndReturnsThem()
     {
@@ -156,6 +168,20 @@ public class ExecuteTests(DatabaseFixture database)
         Assert.IsAssignableFrom<TransientException>(exception);
     }
 
+    // A pristine subject is neither populated nor on any event, not even on the first one.
+    [Theory]
+    [InlineData("OnPopulatedSubject")]
+    [InlineData("OnEventId")]
+    public async Task ConflictsOnAPristineSubjectWithAPreconditionThatNeedsAnEvent(string kind)
+    {
+        var subject = UniqueNames.Subject("book");
+        var precondition = kind == "OnPopulatedSubject" ? Precondition.OnPopulatedSubject(subject) : Precondition.OnEventId(subject, "0");
+
+        await Assert.ThrowsAsync<ConflictException>(() => new Store(database.Client, Source).ExecuteAsync(_acquireBook, Acquire(subject, "2001 - A Space Odyssey", precondition), TestContext.Current.CancellationToken));
+
+        Assert.Empty(await ReadIdsAsync(subject));
+    }
+
     [Fact]
     public async Task WritesIfNothingChangedSinceTheStateWasRead()
     {
@@ -172,10 +198,15 @@ public class ExecuteTests(DatabaseFixture database)
     [InlineData("pristine")]
     [InlineData("populated")]
     [InlineData("from the latest event")]
+    [InlineData("populated, with a state cache")]
     public async Task ConflictsIfSomeoneWroteInBetween(string kind)
     {
         var subject = UniqueNames.Subject("book");
-        var store = new Store(database.Client, Source);
+
+        // The first command leaves the state in the cache, which the second one starts from.
+        var store = kind == "populated, with a state cache"
+            ? new Store(database.Client, Source, new StoreOptions { MaxCachedSubjects = 10 })
+            : new Store(database.Client, Source);
         if (kind != "pristine")
         {
             await store.ExecuteAsync(_acquireBook, Acquire(subject, "2001 - A Space Odyssey"), TestContext.Current.CancellationToken);
@@ -194,6 +225,34 @@ public class ExecuteTests(DatabaseFixture database)
         });
 
         await Assert.ThrowsAsync<ConflictException>(() => store.ExecuteAsync(interfering, Borrow(subject, "jane"), TestContext.Current.CancellationToken));
+    }
+
+    // The state has no rule for the shelving, so reading it would fail the command, which starting
+    // from the latest acquisition never does.
+    [Fact]
+    public async Task ReadsFromTheLatestEventOfThatType()
+    {
+        var subject = UniqueNames.Subject("book");
+        var store = new Store(database.Client, Source);
+        await WriteAsync(subject, new BookShelved("A1"), new BookAcquired("2001 - A Space Odyssey"));
+
+        await Assert.ThrowsAsync<PermanentException>(() => store.ExecuteAsync(_borrowBook, Borrow(subject, "jane"), TestContext.Current.CancellationToken));
+        var written = await store.ExecuteAsync(BorrowBookFromTheLatestAcquisition(), Borrow(subject, "jane"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(BookBorrowed.EventType, Assert.Single(written).Type);
+    }
+
+    // The book is borrowed, so it cannot be borrowed again. Reading nothing would see a book that is
+    // not borrowed, and let the command pass.
+    [Fact]
+    public async Task ReadsEverythingIfTheTypeToStartFromIsMissing()
+    {
+        var subject = UniqueNames.Subject("book");
+        await WriteAsync(subject, new BookBorrowed("jane"));
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => new Store(database.Client, Source).ExecuteAsync(BorrowBookFromTheLatestAcquisition(), Borrow(subject, "john"), TestContext.Current.CancellationToken));
+
+        Assert.Equal("The book is already borrowed by jane.", exception.Message);
     }
 
     [Fact]
@@ -248,6 +307,20 @@ public class ExecuteTests(DatabaseFixture database)
             TestContext.Current.CancellationToken));
     }
 
+    // Require hands the precondition of the client to the database as it is, so the kit does not
+    // look at its ID, and the database refuses it as a malformed request.
+    [Fact]
+    public async Task LeavesTheIdOfARequiredPreconditionToTheDatabase()
+    {
+        var subject = UniqueNames.Subject("book");
+        var command = Acquire(subject, "2001 - A Space Odyssey", Precondition.Require(DatabasePrecondition.IsSubjectOnEventIdPrecondition(subject, "abc")));
+        Precondition.Check(command);
+
+        await Assert.ThrowsAsync<PermanentException>(() => new Store(database.Client, Source).ExecuteAsync(_acquireBook, command, TestContext.Current.CancellationToken));
+
+        Assert.Empty(await ReadIdsAsync(subject));
+    }
+
     [Fact]
     public async Task FailsOnAStoredEventTypeWithoutARule()
     {
@@ -279,6 +352,7 @@ public class ExecuteTests(DatabaseFixture database)
 
     [Theory]
     [InlineData(0, 1)]
+    [InlineData(0, 2)]
     [InlineData(1, 2)]
     [InlineData(2, 3)]
     public async Task RefusesAnEventThatIsNullAndWritesNothing(int index, int count)
@@ -335,6 +409,21 @@ public class ExecuteTests(DatabaseFixture database)
 
         Assert.Equal($"Refusing to write an event of the type '{EventTypes.Of(@event)}' to the subject '{subject}', since its data cannot be written as JSON.", exception.Message);
         Assert.NotNull(exception.InnerException);
+        Assert.Empty(await ReadIdsAsync(subject));
+    }
+
+    [Fact]
+    public async Task RefusesAnEventWhoseConverterFailsAsPermanentKeepsTheFailureAndWritesNothing()
+    {
+        var subject = UniqueNames.Subject("book");
+        var state = new State<Book>(new Book(null, null)).Ignore<BookAcquired>().Ignore<BookAppraised>();
+        var decider = Decider.For(state, (AcquireBook _, Book _) => [new BookAcquired("2001 - A Space Odyssey"), new BookAppraised(new Unwritable())]);
+
+        var exception = await Assert.ThrowsAsync<PermanentException>(() => new Store(database.Client, Source).ExecuteAsync(decider, Acquire(subject), TestContext.Current.CancellationToken));
+
+        Assert.Equal($"Refusing to write an event of the type '{BookAppraised.EventType}' to the subject '{subject}', since its data cannot be written as JSON.", exception.Message);
+        var failure = Assert.IsType<InvalidOperationException>(exception.InnerException);
+        Assert.Equal(UnwritableConverter.Refusal, failure.Message);
         Assert.Empty(await ReadIdsAsync(subject));
     }
 
@@ -568,6 +657,17 @@ public class ExecuteTests(DatabaseFixture database)
     private static BorrowBook Borrow(string subject, string reader, params Precondition[] preconditions) =>
         new(subject, reader, preconditions.Length == 0 ? [Precondition.OnStateRead()] : preconditions);
 
+    // Decides as _borrowBook does, on a state that starts from the latest acquisition.
+    private static Decider<BorrowBook, Book> BorrowBookFromTheLatestAcquisition()
+    {
+        var state = new State<Book>(new Book(null, null))
+            .Evolve<BookAcquired>((book, acquired) => book with { Title = acquired.Title })
+            .Evolve<BookBorrowed>((book, borrowed) => book with { Reader = borrowed.Reader })
+            .FromLatest<BookAcquired>();
+
+        return Decider.For(state, (BorrowBook command, Book book, CancellationToken cancellationToken) => _borrowBook.DecideAsync(command, book, cancellationToken));
+    }
+
     private static Node Cycle()
     {
         var node = new Node();
@@ -630,6 +730,11 @@ public class ExecuteTests(DatabaseFixture database)
     public sealed record BookCatalogued(string Number) : IEvent<BookCatalogued>
     {
         public static string EventType => "io.architecturekit.test.execute.book-catalogued";
+    }
+
+    internal sealed record BookAppraised(Unwritable Value) : IEvent<BookAppraised>
+    {
+        public static string EventType => "io.architecturekit.test.execute.book-appraised";
     }
 
     public sealed class Node

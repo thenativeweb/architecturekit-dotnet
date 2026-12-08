@@ -607,6 +607,19 @@ A failure that the caller can fix, such as a `MalformedRequestException` or a `D
 
 *Note that the status code says nothing about what to tell the caller. If you answer in a format of your own, leave out the text of the exception for `401`, `409`, `499`, and `500` and above, as `RespondErrorAsync` does, since it may name internals, say that nothing was found for a `NoItemsException`, tell the caller for an `OutcomeUnknownException` that the request may have succeeded, and for a `NotCaughtUpException` that it has succeeded, but that its result is not visible yet.*
 
+To answer an exception that a handler of your own does not catch the same way, register the exception handler of the kit with `AddHttpApiExceptionHandler`, and add the middleware of ASP.NET Core for it with `UseExceptionHandler`:
+
+```csharp
+builder.Services.AddHttpApiExceptionHandler();
+
+var app = builder.Build();
+app.UseExceptionHandler();
+```
+
+The commands and queries of the kit answer their failures themselves, so the handler is for handlers of your own, which then may throw an exception rather than catch it. It answers every exception, so register handlers of your own before it, which then get an exception first. It logs as `RespondErrorAsync` does, and ASP.NET Core leaves the logging of an exception that a handler answered to it, so a failure is logged once.
+
+*Note that the middleware adds `no-cache` to the `Cache-Control` of the answer, as well as the headers `Pragma: no-cache` and `Expires: -1`, once the answer starts, which keeps it out of every cache all the same.*
+
 ### Determining Users
 
 To determine who is asking, register a function with `AddHttpApi`, which receives the request and the token of `HttpContext.RequestAborted`, and returns the user, as a type of your own:

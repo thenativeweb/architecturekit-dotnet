@@ -211,6 +211,18 @@ public class ReadTests(DatabaseFixture database)
         Assert.Empty(await ReadIdsAsync(subject, new ReadOptions { LowerBound = LowerBound.FromLatestEvent(subject, BookAcquired.EventType, IfLatestEventIsMissing.ReadNothing) }));
     }
 
+    // A value that was never set is the default of the enum, and reading everything is the harmless
+    // outcome for it, since it may read more than needed, but leaves no event out.
+    [Fact]
+    public async Task ReadsEverythingIfTheLatestEventIsMissingForTheDefault()
+    {
+        var subject = UniqueNames.Subject("read");
+        var written = await WriteAsync(subject, new BookBorrowed("jane"), new BookReturned());
+
+        Assert.Equal(IfLatestEventIsMissing.ReadEverything, default);
+        Assert.Equal(Ids(written), await ReadIdsAsync(subject, new ReadOptions { LowerBound = LowerBound.FromLatestEvent(subject, BookAcquired.EventType, default) }));
+    }
+
     [Fact]
     public async Task LooksForTheLatestEventOnTheGivenSubjectAloneNotBelowIt()
     {

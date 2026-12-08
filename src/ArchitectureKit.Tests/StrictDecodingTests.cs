@@ -146,6 +146,10 @@ public class StrictDecodingTests
 
         public Dictionary<string, long>? ByName { get; init; }
 
+        public List<long>? Ranks { get; init; }
+
+        public DeliveryAddress? Shelf { get; init; }
+
         public Ratings? Ratings { get; init; }
 
         public Labels? Labels { get; init; }
@@ -755,6 +759,13 @@ public class StrictDecodingTests
     [InlineData("""{"ratings":"{\"a\":1,\"a\":2}"}""")]
     [InlineData("""{"byName":{"x":1,"X":2},"ratings":"{\"a\":1,\"a\":2}"}""")]
     [InlineData("""{"labels":["a","a"]}""")]
+
+    // So does a name that occurs twice in the JSON text of the type, whose path and position lead
+    // into a dictionary, a list, or an object of the body by chance, where System.Text.Json fails
+    // at a value inside, whose path goes on into it, at the start, or at the end only.
+    [InlineData("""{"byName":{"x":1,         "X":2},"annotations":"{\"byName\":\"1\",\"byName\":\"2\"}"}""")]
+    [InlineData("""{"ranks":[1,2,3,4,5,6,7,8],"annotations":"{\"ranks\":\"1\",\"ranks\":\"2\"}"}""")]
+    [InlineData("""{"shelf":{"address":"Main Street 1"},"annotations":"{\"shelf\":\"1\",\"shelf\":\"2\"}"}""")]
     public async Task KeepsTheExceptionOfATypeThatDecodesItselfWithSystemTextJson(string body)
     {
         var exception = await MalformedAsync<CatalogEntry>(body);

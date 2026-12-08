@@ -123,6 +123,18 @@ internal static class DecodingFailure
             return null;
         }
 
+        // System.Text.Json fails at an object or an array right after its start, where it is of
+        // the wrong kind, or at its end, where a member is missing, and anywhere in between only at
+        // a value inside, whose path goes on into it, apart from the discriminator of a polymorphic
+        // type. So any other path that ends at an object or an array, with a position in between,
+        // is one of a converter as well, whose path and position point into its own JSON text, and
+        // lead there by chance.
+        var isInside = location.Token is JsonTokenType.StartObject or JsonTokenType.StartArray && offset > location.ValueStart + 1 && offset < location.End;
+        if (isInside && value?.TypeInfo.PolymorphismOptions is null)
+        {
+            return null;
+        }
+
         return value is null ? CannotBeDecoded(names) : TextOfValue(value, location);
     }
 

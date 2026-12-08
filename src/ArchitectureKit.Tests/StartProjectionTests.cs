@@ -84,6 +84,7 @@ public class StartProjectionTests(DatabaseFixture database)
         await run.CaughtUp.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Equal([stored[1], stored[2]], projection.Commits);
+        Assert.Equal(stored[2], run.Status.Revision);
 
         var written = await WriteAsync(subject, new BookBorrowed("john"), new BookReturned());
         await Eventually.HoldsAsync(() => projection.Commits.Count == 4);
@@ -230,6 +231,7 @@ public class StartProjectionTests(DatabaseFixture database)
         Assert.Same(failure, exception.InnerException);
         Assert.Same(exception, await Assert.ThrowsAsync<ProjectionFailedException>(() => run.CaughtUp));
         Assert.Same(exception, run.Status.Error);
+        Assert.Equal(Phase.Stopped, run.Status.Phase);
     }
 
     public static TheoryData<string, string> KindsAndApplyFailures()

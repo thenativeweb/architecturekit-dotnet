@@ -21,11 +21,15 @@ internal static class JsonSyntax
         // on top.
         var names = new Stack<HashSet<string>>();
         var isComplete = false;
+
+        // A name that occurs twice is found by the kit, where it is, while invalid text in a string
+        // is a failure of the JSON text as a whole.
+        FoundFailure? twice = null;
         string? failure = null;
 
         try
         {
-            while (failure is null && reader.Read())
+            while (twice is null && failure is null && reader.Read())
             {
                 switch (reader.TokenType)
                 {
@@ -43,7 +47,7 @@ internal static class JsonSyntax
                         var name = reader.GetString() ?? "";
                         if (!names.Peek().Add(name))
                         {
-                            failure = $"The field {Quoted.Of(name)} occurs twice.";
+                            twice = new FoundFailure(reader.TokenStartIndex, $"The field {Quoted.Of(name)} occurs twice.");
                         }
 
                         break;
@@ -74,6 +78,11 @@ internal static class JsonSyntax
         catch (InvalidOperationException exception)
         {
             throw new MalformedRequestException(InvalidJson, exception);
+        }
+
+        if (twice is not null)
+        {
+            throw twice.ToException(body, readerOptions);
         }
 
         if (failure is not null)

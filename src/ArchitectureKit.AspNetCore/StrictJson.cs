@@ -36,7 +36,7 @@ internal static class StrictJson
         };
 
         JsonSyntax.Check(body, readerOptions);
-        var valueFailure = JsonShape.Check(body, root, readerOptions);
+        var foundFailure = JsonShape.Check(body, root, readerOptions);
         RefuseNull(body, root);
 
         TBody? value;
@@ -46,9 +46,9 @@ internal static class StrictJson
         }
         catch (JsonException exception)
         {
-            if (valueFailure is not null && valueFailure.Offset < (DecodingFailure.OffsetOf(body, exception) ?? long.MaxValue))
+            if (foundFailure is not null && foundFailure.Offset < (JsonPlaces.OffsetOf(body, exception) ?? long.MaxValue))
             {
-                throw valueFailure.ToException();
+                throw foundFailure.ToException(body, readerOptions);
             }
 
             throw DecodingFailure.Describe(exception, body, root, readerOptions);
@@ -58,14 +58,14 @@ internal static class StrictJson
         // discriminator with a NotSupportedException, which the shape of the body has found, along
         // with any failure before it. Any other such exception is a programming error, which a body
         // that does not fit is answered with first, as it is with any failure that comes before it.
-        catch (NotSupportedException) when (valueFailure is not null)
+        catch (NotSupportedException) when (foundFailure is not null)
         {
-            throw valueFailure.ToException();
+            throw foundFailure.ToException(body, readerOptions);
         }
 
-        if (valueFailure is not null)
+        if (foundFailure is not null)
         {
-            throw valueFailure.ToException();
+            throw foundFailure.ToException(body, readerOptions);
         }
 
         // A body of null is refused for every type that does not take it, so null comes back only

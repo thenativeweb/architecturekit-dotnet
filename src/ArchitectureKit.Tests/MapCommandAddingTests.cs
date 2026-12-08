@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Net.Http;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -13,12 +11,11 @@ using EventSourcingDb.Types;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Xunit;
+using static ArchitectureKit.Tests.TestRequests;
 
 namespace ArchitectureKit.Tests;
 
@@ -73,13 +70,13 @@ public class MapCommandAddingTests(DatabaseFixture database)
                 BorrowBookDecider,
                 handled => new { id = handled.Command.Subject, count = 9_007_199_254_740_993L }));
 
-        using var response = await SendAsync(application, """{"reader":"jane"}""");
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         var written = Assert.Single(await ReadAsync($"{_books}/42"));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(
             $$"""{"revision":"{{written.Id}}","id":"{{_books}}/42","count":9007199254740993}""" + "\n",
-            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            await BodyOf(response));
         Assert.Empty(Logs(application));
     }
 
@@ -101,9 +98,9 @@ public class MapCommandAddingTests(DatabaseFixture database)
                     return new { reader = handled.Command.Reader };
                 }));
 
-        using var response = await SendAsync(application, """{"reader":"jane"}""");
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
-        Assert.Equal("""{"revision":"","reader":"jane"}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"revision":"","reader":"jane"}""" + "\n", await BodyOf(response));
         Assert.True(received?.CanBeCanceled);
     }
 
@@ -121,9 +118,9 @@ public class MapCommandAddingTests(DatabaseFixture database)
                 handled => new { BorrowedBy = handled.Command.Reader }),
             services => services.ConfigureHttpJsonOptions(options => options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.KebabCaseLower));
 
-        using var response = await SendAsync(application, """{"reader":"jane"}""");
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
-        Assert.Equal("""{"revision":"","borrowed-by":"jane"}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"revision":"","borrowed-by":"jane"}""" + "\n", await BodyOf(response));
     }
 
     [Fact]
@@ -143,9 +140,9 @@ public class MapCommandAddingTests(DatabaseFixture database)
                     return null;
                 }));
 
-        using var first = await SendAsync(application, """{"reader":"jane"}""");
+        using var first = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
         isAsked = false;
-        using var second = await SendAsync(application, """{"reader":"john"}""");
+        using var second = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"john"}""");
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, second.StatusCode);
         Assert.False(isAsked);
@@ -166,10 +163,10 @@ public class MapCommandAddingTests(DatabaseFixture database)
             _ => new EncodesToNull(),
         });
 
-        using var response = await SendAsync(application, """{"reader":"jane"}""");
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("""{"revision":""}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"revision":""}""" + "\n", await BodyOf(response));
         Assert.Empty(Logs(application));
     }
 
@@ -199,10 +196,10 @@ public class MapCommandAddingTests(DatabaseFixture database)
             _ => new FailsToEncode(new InvalidOperationException("The cover cannot be encoded.")),
         });
 
-        using var response = await SendAsync(application, """{"reader":"jane"}""");
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal(InternalText, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(InternalText, await BodyOf(response));
 
         var entry = Assert.Single(Logs(application));
         Assert.Equal(100, entry.Id.Id);
@@ -219,10 +216,10 @@ public class MapCommandAddingTests(DatabaseFixture database)
         var failure = new TransientException("The files are gone.");
         await using var application = await AddingAsync(_ => throw failure);
 
-        using var response = await SendAsync(application, """{"reader":"jane"}""");
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("""{"revision":""}""" + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"revision":""}""" + "\n", await BodyOf(response));
 
         var entry = Assert.Single(Logs(application));
         Assert.Equal(102, entry.Id.Id);
@@ -239,10 +236,10 @@ public class MapCommandAddingTests(DatabaseFixture database)
         var failure = new InvalidOperationException("The cover is not loaded.");
         await using var application = await AddingAsync(_ => throw failure);
 
-        using var response = await SendAsync(application, """{"reader":"jane"}""");
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal(InternalText, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(InternalText, await BodyOf(response));
 
         var entry = Assert.Single(Logs(application));
         Assert.Equal(100, entry.Id.Id);
@@ -280,10 +277,10 @@ public class MapCommandAddingTests(DatabaseFixture database)
         await using var application = await AddingAsync(_ => value);
         var encoded = JsonSerializer.Serialize(value, value.GetType(), application.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions);
 
-        using var response = await SendAsync(application, """{"reader":"jane"}""");
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("""{"revision":"",""" + encoded[1..] + "\n", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("""{"revision":"",""" + encoded[1..] + "\n", await BodyOf(response));
     }
 
     // The null-forgiving operator passes what a caller without nullable reference types can pass.
@@ -325,23 +322,12 @@ public class MapCommandAddingTests(DatabaseFixture database)
             configureServices?.Invoke(services);
         });
 
-    private static async Task<HttpResponseMessage> SendAsync(WebApplication application, string body)
-    {
-        using var client = application.GetTestClient();
-        using var content = new StringContent(body, Encoding.UTF8, "application/json");
-
-        return await client.PostAsync(new Uri("/books/42/borrow", UriKind.Relative), content, TestContext.Current.CancellationToken);
-    }
-
     private async Task<List<Event>> ReadAsync(string subject)
     {
         return await database.Client
             .ReadEventsAsync(subject, new ReadEventsOptions(Recursive: false), TestContext.Current.CancellationToken)
             .ToListAsync(TestContext.Current.CancellationToken);
     }
-
-    private static IReadOnlyList<FakeLogRecord> Logs(WebApplication application) =>
-        application.Services.GetFakeLogCollector().GetSnapshot().Where(log => log.Category == "ArchitectureKit.AspNetCore.HttpApi").ToList();
 
     [JsonConverter(typeof(EncodesToNullConverter))]
     public sealed class EncodesToNull;

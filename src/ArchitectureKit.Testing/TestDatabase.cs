@@ -158,14 +158,7 @@ public sealed class TestDatabase : IAsyncDisposable
             return;
         }
 
-        try
-        {
-            await _container.StopAsync(CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception exception)
-        {
-            throw new InvalidOperationException($"Stopping the database failed: {exception.Message}", exception);
-        }
+        await StopAsync(_container.StopAsync).ConfigureAwait(false);
     }
 
     // Starts a database with the given function, which the tests replace to make starting fail
@@ -186,6 +179,20 @@ public sealed class TestDatabase : IAsyncDisposable
         }
 
         return new TestDatabase(container, isShared);
+    }
+
+    // Stops a database with the given function, which the tests replace to make stopping fail
+    // without Docker, as for StartAsync. Every failure says that the database could not be stopped.
+    internal static async Task StopAsync(Func<CancellationToken, Task> stopContainer)
+    {
+        try
+        {
+            await stopContainer(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            throw new InvalidOperationException($"Stopping the database failed: {exception.Message}", exception);
+        }
     }
 
     // Returns the tag of the image the container runs, as the environment names it, or null, which

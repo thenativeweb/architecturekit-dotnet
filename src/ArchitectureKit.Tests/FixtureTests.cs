@@ -64,6 +64,18 @@ public class FixtureTests
         Assert.IsType<PermanentException>(exception.InnerException);
     }
 
+    // Building the state writes every event of the history as JSON, as the store would have
+    // written it, so an event that cannot be written fails the test even if the state ignores it.
+    [Fact]
+    public void FailsOnAHistoryWithAnEventThatCannotBeWrittenAsJson()
+    {
+        var exception = Assert.Throws<ExpectationFailedException>(() => Given(Emit.MeasuringDecider, new Measured(double.NaN)));
+
+        Assert.Equal("Given cannot build the state from the history: The data of an event of the type 'test.account.measured' cannot be written as JSON.", exception.Message);
+        var refusal = Assert.IsType<PermanentException>(exception.InnerException);
+        Assert.NotNull(refusal.InnerException);
+    }
+
     // A rule that throws is a mistake in the code of the state, which the test sees as it is.
     [Fact]
     public void PassesOnAnExceptionThatARuleThrows()
@@ -249,6 +261,20 @@ public class FixtureTests
 
         Assert.StartsWith("GivenStored cannot build the state from the history: ", exception.Message, StringComparison.Ordinal);
         Assert.IsType<PermanentException>(exception.InnerException);
+    }
+
+    // The first version kept the owner in the subject alone, so only an upcaster that sees the
+    // subject of the event can tell who it is.
+    [Fact]
+    public async Task HandsTheSubjectOfAStoredEventToTheUpcasters()
+    {
+        var old = Stored.Event("/account/jane", "0", "test.account.opened.v0", new JsonObject());
+
+        var decision = await GivenStored(Account.Decider, old).WhenAsync(new Open("golo"), TestContext.Current.CancellationToken);
+
+        decision
+            .ThenState(state => Assert.Equal("jane", state.Owner))
+            .ThenFailed<AccountAlreadyOpenException>(exception => exception.Owner == "jane");
     }
 
     [Fact]
@@ -925,10 +951,18 @@ public class FixtureTests
             new State<Account>(Initial)
                 .Evolve<Opened>((_, opened) => new Account(true, opened.Owner))
                 .Evolve<Closed>((account, _) => account with { IsOpen = false })
-                .UpcastWith(new Upcasters().Upcast("test.account.opened.v1", @event =>
-                [
-                    @event with { Type = Opened.EventType, Data = JsonNode.Parse("""{"owner":"from the old shape"}""")! },
-                ]));
+                .UpcastWith(new Upcasters()
+                    .Upcast("test.account.opened.v1", @event =>
+                    [
+                        @event with { Type = Opened.EventType, Data = JsonNode.Parse("""{"owner":"from the old shape"}""")! },
+                    ])
+
+                    // The first version named no owner, since the ID of an account was its owner, as
+                    // in /account/jane.
+                    .Upcast("test.account.opened.v0", @event =>
+                    [
+                        @event with { Type = Opened.EventType, Data = new JsonObject { ["owner"] = @event.Subject["/account/".Length..] } },
+                    ]));
 
         public static IReadOnlyList<IEvent> Decide(Open command, Account account)
         {

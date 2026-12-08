@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using EventSourcingDb;
@@ -63,6 +64,55 @@ public class FailedWriteTests(DatabaseFixture database)
         Assert.Equal("refused", answer.Description);
     }
 
+    // A database that offers just the v1 API refuses a write with a status, which the client takes
+    // for a refusal for more statuses than it does for a database that offers the v2 API.
+    public static TheoryData<string, HttpStatusCode, string, Type> RefusalsOfADatabaseThatOffersJustTheV1Api
+    {
+        get
+        {
+            (HttpStatusCode Status, string Reason, Type Category)[] refusals =
+            [
+                (HttpStatusCode.BadRequest, "bad request", typeof(PermanentException)),
+                (HttpStatusCode.Unauthorized, "unauthorized", typeof(PermanentException)),
+                (HttpStatusCode.Forbidden, "forbidden", typeof(PermanentException)),
+                (HttpStatusCode.NotFound, "not found", typeof(PermanentException)),
+                (HttpStatusCode.Conflict, "state conflict: precondition failed", typeof(ConflictException)),
+                (HttpStatusCode.Conflict, "schema conflict: event does not match", typeof(PermanentException)),
+                (HttpStatusCode.RequestEntityTooLarge, "too large", typeof(PermanentException)),
+                (HttpStatusCode.UnsupportedMediaType, "unsupported", typeof(PermanentException)),
+                (HttpStatusCode.UnprocessableEntity, "unprocessable", typeof(PermanentException)),
+                (HttpStatusCode.TooManyRequests, "slow down", typeof(TransientException)),
+                (HttpStatusCode.ServiceUnavailable, "server is shutting down", typeof(TransientException)),
+                (HttpStatusCode.InsufficientStorage, "insufficient storage", typeof(TransientException)),
+            ];
+
+            var data = new TheoryData<string, HttpStatusCode, string, Type>();
+            foreach (var write in Writes)
+            {
+                foreach (var (status, reason, category) in refusals)
+                {
+                    data.Add(write, status, reason, category);
+                }
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(RefusalsOfADatabaseThatOffersJustTheV1Api))]
+    public async Task KeepsItsCategoryIfADatabaseThatOffersJustTheV1ApiRefusedItWithAStatus(string write, HttpStatusCode status, string reason, Type category)
+    {
+        var fakeDatabase = new FakeDatabase("v1", Answer("v1", _ => FakeDatabase.Status(status, reason)));
+
+        var exception = await Assert.ThrowsAnyAsync<Exception>(() => WriteAsync(write, fakeDatabase.CreateClient()));
+
+        Assert.IsType(category, exception);
+        var answer = Assert.IsType<DbApiException>(exception.InnerException);
+        Assert.Equal(status, answer.Status);
+        Assert.Equal(reason, answer.Description);
+    }
+
     [Theory]
     [InlineData(ErrorCodes.PreconditionViolated, typeof(ConflictException))]
     [InlineData(ErrorCodes.EventSchemaViolated, typeof(PermanentException))]
@@ -104,6 +154,48 @@ public class FailedWriteTests(DatabaseFixture database)
         Assert.IsType<ClientOutcomeUnknownException>(exception.InnerException);
     }
 
+    // A database that offers just the v1 API answers a write with the written events as an array,
+    // as in the Go and Rust ports.
+    [Theory]
+    [MemberData(nameof(WritesData))]
+    public async Task LeavesTheOutcomeUnknownIfTheAnswerCannotBeDecoded(string write)
+    {
+        var fakeDatabase = new FakeDatabase("v1", Answer("v1", _ => FakeDatabase.Stream("""{"these are":"no events"}""")));
+
+        var exception = await Assert.ThrowsAsync<OutcomeUnknownException>(() => WriteAsync(write, fakeDatabase.CreateClient()));
+
+        Assert.Equal("The outcome of writing to the subject '/books/42' is unknown, since its events may have been stored.", exception.Message);
+        var clientOutcomeUnknown = Assert.IsType<ClientOutcomeUnknownException>(exception.InnerException);
+        Assert.IsType<JsonException>(clientOutcomeUnknown.InnerException);
+    }
+
+    // The client reports a write as certainly not stored only if it could not connect, by the same
+    // rule in every SDK of EventSourcingDB, so a request that was cut off after connecting, but
+    // before all of it was sent, leaves the outcome open, although the database cannot have stored
+    // it. The event is too large to be sent completely before the database hangs up.
+    [Theory]
+    [MemberData(nameof(WritesData))]
+    public async Task LeavesTheOutcomeUnknownIfTheDatabaseHungUpWhileTheWriteWasSent(string write)
+    {
+        await using var servedDatabase = await ServedDatabase.StartAsync(
+            new FakeDatabase(Answer(_ => throw new InvalidOperationException("The write must not arrive."))),
+            context =>
+            {
+                if (context.Request.Path != FakeDatabase.WriteEventsPath)
+                {
+                    return Task.FromResult(false);
+                }
+
+                context.Abort();
+                return Task.FromResult(true);
+            });
+
+        var exception = await Assert.ThrowsAsync<OutcomeUnknownException>(() => WriteAsync(write, ServedDatabase.CreateClient(servedDatabase), title: new string('x', 16 << 20)));
+
+        Assert.Equal("The outcome of writing to the subject '/books/42' is unknown, since its events may have been stored.", exception.Message);
+        Assert.IsType<ClientOutcomeUnknownException>(exception.InnerException);
+    }
+
     // A proxy in front of the database may answer so after the database has stored the events.
     [Theory]
     [InlineData(HttpStatusCode.BadGateway)]
@@ -129,6 +221,112 @@ public class FailedWriteTests(DatabaseFixture database)
         var answer = Assert.IsType<DbApiException>(exception.InnerException?.InnerException);
         Assert.Equal(HttpStatusCode.InternalServerError, answer.Status);
         Assert.Equal("internal server error", answer.Description);
+    }
+
+    public static TheoryData<string, HttpStatusCode> WritesThatAProxyAnswers
+    {
+        get
+        {
+            var data = new TheoryData<string, HttpStatusCode>();
+            foreach (var write in Writes)
+            {
+                // A proxy that reports success is no EventSourcingDB to the client either.
+                foreach (var status in new[] { HttpStatusCode.BadGateway, HttpStatusCode.OK })
+                {
+                    data.Add(write, status);
+                }
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(WritesThatAProxyAnswers))]
+    public async Task KeepsTheFailureOfTheClientReachableWhenAnAnswerThatDoesNotComeFromAnEventSourcingDbLeavesTheOutcomeUnknown(string write, HttpStatusCode status)
+    {
+        var fakeDatabase = new FakeDatabase(Answer(_ => FakeDatabase.Status(status, "proxy", isFromEventSourcingDb: false)));
+
+        var exception = await Assert.ThrowsAsync<OutcomeUnknownException>(() => WriteAsync(write, fakeDatabase.CreateClient()));
+
+        var clientOutcomeUnknown = Assert.IsType<ClientOutcomeUnknownException>(exception.InnerException);
+        var notEventSourcingDb = Assert.IsType<InvalidOperationException>(clientOutcomeUnknown.InnerException);
+        Assert.Equal("Server must be EventSourcingDB.", notEventSourcingDb.Message);
+    }
+
+    public static TheoryData<string, HttpStatusCode> WritesThatAProxyRedirects
+    {
+        get
+        {
+            var data = new TheoryData<string, HttpStatusCode>();
+            foreach (var write in Writes)
+            {
+                foreach (var status in new[] { HttpStatusCode.MovedPermanently, HttpStatusCode.Found, HttpStatusCode.SeeOther })
+                {
+                    data.Add(write, status);
+                }
+            }
+
+            return data;
+        }
+    }
+
+    // The HttpClient follows 301, 302, and 303 with a GET, which the database refuses before
+    // writing. A database that offers just the v1 API answers so, as in the Go and Rust ports,
+    // since the client takes every 4xx of it for a refusal.
+    [Theory]
+    [MemberData(nameof(WritesThatAProxyRedirects))]
+    public async Task FollowsARedirectOfAProxyAsTheClientDoes(string write, HttpStatusCode status)
+    {
+        const string movedPath = "/moved/write-events";
+        await using var servedDatabase = await ServedDatabase.StartAsync(new FakeDatabase("v1", Answer("v1", request => request.Path switch
+        {
+            "/api/v1/write-events" => Redirect(status, movedPath),
+            movedPath when request.Method == "POST" => FakeDatabase.Status(HttpStatusCode.InternalServerError, "internal server error"),
+            movedPath => FakeDatabase.Status(HttpStatusCode.MethodNotAllowed, "method not allowed"),
+            _ => throw new InvalidOperationException($"There is nothing at '{request.Path}'."),
+        })));
+
+        var exception = await Assert.ThrowsAsync<PermanentException>(() => WriteAsync(write, ServedDatabase.CreateClient(servedDatabase)));
+
+        Assert.Equal("Writing to the subject '/books/42' failed.", exception.Message);
+        var answer = Assert.IsType<DbApiException>(exception.InnerException);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, answer.Status);
+    }
+
+    // The client ends a request on which nothing has arrived for its stall timeout. A write that
+    // waits that long for its answer has left, so whether the database stored the events is
+    // unknown.
+    [Theory]
+    [MemberData(nameof(WritesData))]
+    public async Task LeavesTheOutcomeUnknownIfTheAnswerStalls(string write)
+    {
+        await using var servedDatabase = await ServedDatabase.StartAsync(
+            new FakeDatabase(Answer(_ => throw new InvalidOperationException("The write must not arrive."))),
+            async context =>
+            {
+                if (context.Request.Path != FakeDatabase.WriteEventsPath)
+                {
+                    return false;
+                }
+
+                // The client goes away once its stall timeout has run out.
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(5), context.RequestAborted);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+
+                return true;
+            });
+        var client = ServedDatabase.CreateClient(servedDatabase, new ClientOptions { StallTimeout = TimeSpan.FromMilliseconds(200) });
+
+        var exception = await Assert.ThrowsAsync<OutcomeUnknownException>(() => WriteAsync(write, client));
+
+        var clientOutcomeUnknown = Assert.IsType<ClientOutcomeUnknownException>(exception.InnerException);
+        Assert.IsType<ConnectionStalledException>(clientOutcomeUnknown.InnerException);
     }
 
     // A write that has begun is finished, and its result counts, since the events may be stored
@@ -186,21 +384,89 @@ public class FailedWriteTests(DatabaseFixture database)
         Assert.Equal(["/api/v1/read-events"], fakeDatabase.Requests.Select(request => request.Path));
     }
 
-    [Fact]
-    public async Task WritesWithARecursivePreconditionIfTheDatabaseSupportsIt()
+    // The database the tests run against decides which way this goes, as in the Go and Rust ports:
+    // one that offers the v2 API writes, and one that offers just the v1 API, such as
+    // EventSourcingDB 1.2.0, fails permanently without the write being sent, since the client
+    // cannot hand it the recursive precondition.
+    [Theory]
+    [MemberData(nameof(WritesData))]
+    public async Task WritesWithARecursivePreconditionOnlyIfTheDatabaseSupportsIt(string write)
     {
         var root = UniqueNames.Subject("books");
-        var command = new AcquireBook($"{root}/42", "2001", [Precondition.Require(DatabasePrecondition.IsSubjectPristinePrecondition(root, new PreconditionOptions(Recursive: true)))]);
+        var subject = $"{root}/42";
+        var recursivelyPristine = Precondition.Require(DatabasePrecondition.IsSubjectPristinePrecondition(root, new PreconditionOptions(Recursive: true)));
 
-        var written = await new Store(database.Client, Source).ExecuteAsync(_acquireBook, command, TestContext.Current.CancellationToken);
+        if (await OffersJustTheV1ApiAsync())
+        {
+            var exception = await Assert.ThrowsAsync<PermanentException>(() => WriteAsync(write, database.Client, subject, recursivelyPristine));
 
-        Assert.Single(written);
+            Assert.Equal($"Writing to the subject '{subject}' failed, since the database does not support what the request needs, and has to be upgraded.", exception.Message);
+            Assert.IsType<IncompatibleServerException>(exception.InnerException);
+            Assert.Empty(await ReadAsync(subject));
+
+            return;
+        }
+
+        Assert.Single(await WriteAsync(write, database.Client, subject, recursivelyPristine));
+        Assert.Single(await ReadAsync(subject));
     }
 
+    // The two ways the kit writes, which fail alike.
+    private static readonly string[] Writes = ["Execute", "Write"];
+
+    public static TheoryData<string> WritesData => new(Writes);
+
     // Reads a pristine subject, and answers the write as given.
-    private static Func<FakeRequest, HttpResponseMessage> Answer(Func<FakeRequest, HttpResponseMessage> answerWrite)
+    private static Func<FakeRequest, HttpResponseMessage> Answer(Func<FakeRequest, HttpResponseMessage> answerWrite) => Answer("v2", answerWrite);
+
+    private static Func<FakeRequest, HttpResponseMessage> Answer(string apiVersion, Func<FakeRequest, HttpResponseMessage> answerWrite)
     {
-        return request => request.Path == FakeDatabase.ReadEventsPath ? FakeDatabase.Events([]) : answerWrite(request);
+        var readEventsPath = apiVersion == "v1" ? "/api/v1/read-events" : FakeDatabase.ReadEventsPath;
+
+        return request => request.Path == readEventsPath ? FakeDatabase.Events(apiVersion, []) : answerWrite(request);
+    }
+
+    private static HttpResponseMessage Redirect(HttpStatusCode status, string location)
+    {
+        var response = new HttpResponseMessage(status);
+        response.Headers.Location = new Uri(location, UriKind.Relative);
+
+        return response;
+    }
+
+    // Writes one event to the subject in one of the two ways the kit writes: Execute, with a
+    // decider that decides on it, or Write.
+    private static Task<IReadOnlyList<Event>> WriteAsync(string write, IClient client, string subject = Subject, Precondition? precondition = null, string title = "2001")
+    {
+        var store = new Store(client, Source);
+        Precondition[] preconditions = [precondition ?? Precondition.Unconditionally()];
+
+        return write switch
+        {
+            "Execute" => store.ExecuteAsync(_acquireBook, new AcquireBook(subject, title, preconditions), TestContext.Current.CancellationToken),
+            "Write" => store.WriteAsync([new EventOn(subject, new BookAcquired(title))], preconditions, TestContext.Current.CancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(write), write, "There is no such way to write."),
+        };
+    }
+
+    // Tells the APIs apart by how the database refuses an event for a malformed subject, as the Go
+    // and Rust ports do: one that offers the v2 API names every error with a code, while one that
+    // offers just the v1 API reports this one without a code. The event is written past the
+    // store, so that nothing of the kit decides.
+    private async Task<bool> OffersJustTheV1ApiAsync()
+    {
+        var exception = await Assert.ThrowsAsync<DbApiException>(() => database.Client.WriteEventsAsync(
+            [new EventCandidate(Source, "malformed", BookAcquired.EventType, JsonSerializer.SerializeToElement(new BookAcquired("2001"), JsonFormat.Options))],
+            token: TestContext.Current.CancellationToken));
+
+        return string.IsNullOrEmpty(exception.Code);
+    }
+
+    private async Task<IReadOnlyList<Event>> ReadAsync(string subject)
+    {
+        return await database.Client
+            .ReadEventsAsync(subject, new ReadEventsOptions(Recursive: false), TestContext.Current.CancellationToken)
+            .ToListAsync(TestContext.Current.CancellationToken);
     }
 
     private static Task<IReadOnlyList<Event>> ExecuteAsync(FakeDatabase fakeDatabase)

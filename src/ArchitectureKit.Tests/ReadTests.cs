@@ -165,6 +165,21 @@ public class ReadTests(DatabaseFixture database)
         Assert.Empty(await ReadIdsAsync(subject, new ReadOptions { LowerBound = LowerBound.FromEvent(Largest) }));
     }
 
+    // A range after the last event is empty only for now, since events can still come there, so it
+    // is no empty range, and a read of it hands out the events that are written into it later.
+    [Fact]
+    public async Task HandsOutNoEventForARangeThatIsEmptyOnlyForNowButTheEventsThatComeThereLater()
+    {
+        var (subject, ids) = await WriteBooksAsync();
+        var afterTheLast = new ReadOptions { LowerBound = LowerBound.AfterEvent(ids[^1]) };
+
+        Assert.Empty(await ReadIdsAsync(subject, afterTheLast));
+
+        var later = await WriteAsync(subject, new BookAcquired("2061"));
+
+        Assert.Equal(Ids(later), await ReadIdsAsync(subject, afterTheLast));
+    }
+
     [Fact]
     public async Task HandsOutTheNewestEventFirstWithinTheBounds()
     {
@@ -310,6 +325,63 @@ public class ReadTests(DatabaseFixture database)
             Assert.NotNull(expected);
             Assert.IsType(expected.GetType(), exception);
             Assert.Equal(expected.Message, exception.Message);
+        }
+    }
+
+    // Without the check of the kit, the database refuses bounds that leave no room for an event, so
+    // the kit has to refuse the same bounds, and no others. The database is handed the bounds
+    // directly rather than through the kit, so that the kit is compared with the database, not
+    // with itself. The subject holds no event of the type to read from the latest event of, so
+    // that the database reads everything for it.
+    [Fact]
+    public async Task RefusesExactlyTheBoundsTheDatabaseRefuses()
+    {
+        var (subject, _) = await WriteBooksAsync();
+        const string MissingType = "io.architecturekit.test.read.shelf-reset";
+
+        var lowerBounds = new List<(LowerBound? Kit, Bound? Database, ReadFromLatestEvent? FromLatestEvent)>
+        {
+            (null, null, null),
+            (
+                LowerBound.FromLatestEvent(subject, MissingType, IfLatestEventIsMissing.ReadEverything),
+                null,
+                new ReadFromLatestEvent(subject, MissingType, ReadIfEventIsMissing.ReadEverything)
+            ),
+        };
+        var upperBounds = new List<(UpperBound? Kit, Bound? Database)> { (null, null) };
+        foreach (var id in new[] { "0", "1", "2", "3" })
+        {
+            lowerBounds.Add((LowerBound.FromEvent(id), new Bound(id, BoundType.Inclusive), null));
+            lowerBounds.Add((LowerBound.AfterEvent(id), new Bound(id, BoundType.Exclusive), null));
+            upperBounds.Add((UpperBound.UpToEvent(id), new Bound(id, BoundType.Inclusive)));
+            upperBounds.Add((UpperBound.BeforeEvent(id), new Bound(id, BoundType.Exclusive)));
+        }
+
+        foreach (var lower in lowerBounds)
+        {
+            foreach (var upper in upperBounds)
+            {
+                var databaseOptions = new ReadEventsOptions(Recursive: false, LowerBound: lower.Database, UpperBound: upper.Database, FromLatestEvent: lower.FromLatestEvent);
+                var options = new ReadOptions { LowerBound = lower.Kit, UpperBound = upper.Kit };
+                var bounds = $"{(object?)lower.Kit ?? "no lower bound"} and {(object?)upper.Kit ?? "no upper bound"}";
+
+                var databaseRefusal = await Record.ExceptionAsync(async () =>
+                {
+                    await foreach (var _ in database.Client.ReadEventsAsync(subject, databaseOptions, TestContext.Current.CancellationToken))
+                    {
+                    }
+                });
+                var refusal = Record.Exception(() => Store().ReadAsync(Subjects.Exact(subject), options, TestContext.Current.CancellationToken));
+                var isRefusedByTheDatabase = databaseRefusal is not null;
+                var isRefused = refusal is not null;
+
+                Assert.True(refusal is null or EmptyRangeException, $"The kit refuses {bounds} with {refusal}.");
+                Assert.True(isRefused == isRefusedByTheDatabase, $"The kit and the database disagree on {bounds}: the database refuses them with {databaseRefusal}, the kit with {refusal}.");
+                if (!isRefused)
+                {
+                    await ReadAllAsync(Store(), Subjects.Exact(subject), options);
+                }
+            }
         }
     }
 

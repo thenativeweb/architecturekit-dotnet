@@ -42,6 +42,24 @@ internal sealed class SecretConverter : JsonConverter<Secret>
         writer.WriteStringValue("***");
 }
 
+// Unwritable has a schema of its own, but is written by a converter of its own that fails, as a
+// converter of an application may.
+[JsonConverter(typeof(UnwritableConverter))]
+internal sealed class Unwritable : IDescribesSchema
+{
+    public static JsonObject Schema => new() { ["type"] = "string" };
+}
+
+internal sealed class UnwritableConverter : JsonConverter<Unwritable>
+{
+    public const string Refusal = "Refusing to be written.";
+
+    public override Unwritable Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => new();
+
+    public override void Write(Utf8JsonWriter writer, Unwritable value, JsonSerializerOptions options) =>
+        throw new InvalidOperationException(Refusal);
+}
+
 // Money describes itself with a schema of its own, which the classes deriving from it inherit,
 // although it describes Money alone.
 internal class Money : IDescribesSchema

@@ -81,6 +81,26 @@ public class PreconditionTests
             Precondition.Require(DatabasePrecondition.IsEventQlQueryTruePrecondition("FROM e IN events PROJECT INTO COUNT() == 1")));
     }
 
+    [Fact]
+    public void TellsTheKindsOfTheKitApart()
+    {
+        Precondition[] kinds =
+        [
+            Precondition.OnStateRead(),
+            Precondition.Unconditionally(),
+            Precondition.OnPristineSubject("/books/42"),
+            Precondition.OnEventId("/books/42", "7"),
+        ];
+
+        for (var left = 0; left < kinds.Length; left++)
+        {
+            for (var right = 0; right < kinds.Length; right++)
+            {
+                Assert.Equal(left == right, kinds[left].Equals(kinds[right]));
+            }
+        }
+    }
+
     // Options that leave a check to the subject alone are what no options mean to the database.
     [Fact]
     public void TakesOptionsThatChangeNothingForNone()

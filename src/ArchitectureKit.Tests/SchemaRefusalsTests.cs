@@ -186,8 +186,34 @@ public class SchemaRefusalsTests
             Assert.Throws<InvalidOperationException>(Schemas.Derive<HasFee>).Message);
         Assert.Contains("its property 'fee' uses the type 'ArchitectureKit.Tests.FeePaid', which inherits its own schema",
             Assert.Throws<InvalidOperationException>(Schemas.Derive<HasOptionalFee>).Message);
+        Assert.Contains("its property 'fee' uses the type 'ArchitectureKit.Tests.FeePaid', which inherits its own schema",
+            Assert.Throws<InvalidOperationException>(Schemas.Derive<HasNullableFee>).Message);
         Assert.Contains("its property 'fees' uses the type 'ArchitectureKit.Tests.FeePaid', which inherits its own schema",
             Assert.Throws<InvalidOperationException>(Schemas.Derive<HasFees>).Message);
+    }
+
+    // A class that implements the schema again hides the one of its base class, and so is the one
+    // whose schema a class deriving from it inherits.
+    [Fact]
+    public void NamesTheNearestClassThatImplementsTheOwnSchemaThatIsInherited()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(Schemas.Derive<NotedRefund>);
+
+        Assert.Contains(
+            "since 'ArchitectureKit.Tests.SchemaRefusalsTests.NotedRefund' inherits its own schema from 'ArchitectureKit.Tests.SchemaRefusalsTests.Refund',",
+            exception.Message);
+    }
+
+    // An interface that implements the schema for every type that implements it describes none of
+    // them, as a base class does not.
+    [Fact]
+    public void RefusesAnOwnSchemaThatComesFromAnInterface()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(Schemas.Derive<Square>);
+
+        Assert.Contains(
+            "since 'ArchitectureKit.Tests.SchemaRefusalsTests.Square' inherits its own schema from 'ArchitectureKit.Tests.SchemaRefusalsTests.IDescribedAsSquare',",
+            exception.Message);
     }
 
     [Fact]
@@ -402,9 +428,47 @@ public class SchemaRefusalsTests
         public FeePaid? Fee { get; init; }
     }
 
+    private sealed class HasNullableFee
+    {
+        public FeePaid? Fee { get; init; }
+    }
+
     private sealed class HasFees
     {
         public List<FeePaid> Fees { get; init; } = [];
+    }
+
+    // Refund implements the schema again, hiding the one of Money.
+    private class Refund : Money, IDescribesSchema
+    {
+        public string Reason { get; init; } = "";
+
+        static JsonObject IDescribesSchema.Schema => new()
+        {
+            ["type"] = "object",
+            ["additionalProperties"] = false,
+            ["properties"] = new JsonObject
+            {
+                ["amount"] = new JsonObject { ["type"] = "number" },
+                ["reason"] = new JsonObject { ["type"] = "string" },
+            },
+            ["required"] = new JsonArray("amount", "reason"),
+        };
+    }
+
+    private sealed class NotedRefund : Refund
+    {
+        public string Note { get; init; } = "";
+    }
+
+    private interface IDescribedAsSquare : IDescribesSchema
+    {
+        static JsonObject IDescribesSchema.Schema => new() { ["type"] = "object", ["required"] = new JsonArray("side") };
+    }
+
+    private sealed class Square : IDescribedAsSquare
+    {
+        public double Side { get; init; }
     }
 
     private sealed class HasFeeWithSchema

@@ -136,6 +136,17 @@ public class StateTests
         Assert.Equal(message, Assert.Throws<InvalidOperationException>(() => ignored.Ignore<BookAcquired>()).Message);
     }
 
+    // Two types with the same event type would read the same stored events in two ways.
+    [Fact]
+    public void RefusesARuleForAnotherTypeWithTheSameEventType()
+    {
+        var message = $"The event type '{BookBorrowed.EventType}' already has a rule on this state.";
+        var state = new State<int>(0).Evolve<BookBorrowed>((count, _) => count + 1);
+
+        Assert.Equal(message, Assert.Throws<InvalidOperationException>(() => state.Evolve<MisshapenBorrowed>((count, _) => count)).Message);
+        Assert.Equal(message, Assert.Throws<InvalidOperationException>(() => state.Ignore<MisshapenBorrowed>()).Message);
+    }
+
     [Fact]
     public void CollectsTheSchemaOfEveryEventInTheOrderOfTheRules()
     {
@@ -432,6 +443,17 @@ public class StateTests
     }
 
     [Fact]
+    public void RefusesToStepByAnEventThatCannotBeWrittenAsJson()
+    {
+        var state = new State<double>(0).Evolve<Measured>((total, measured) => total + measured.Value);
+
+        var exception = Assert.Throws<PermanentException>(() => state.Step(1, new Measured(double.NaN)));
+
+        Assert.Equal($"The data of an event of the type '{Measured.EventType}' cannot be written as JSON.", exception.Message);
+        Assert.NotNull(exception.InnerException);
+    }
+
+    [Fact]
     public void RefusesToStepAStateThatItCannotCopy()
     {
         var state = new State<Shelf>(new Shelf([])).Evolve<BookAcquired>((shelf, acquired) => new Shelf([acquired.Title]));
@@ -441,6 +463,26 @@ public class StateTests
         Assert.Equal(
             "The state 'ArchitectureKit.Tests.StateTests.Shelf' can hold data that can be changed, so it needs a Clone function to be stepped without changing the given state.",
             exception.Message);
+    }
+
+    // The rule changes the shelf in place, which a step without a copy would do to the given one.
+    [Fact]
+    public void RefusesToStepAStateThatItCannotCopyByAStoredEventAndLeavesItUnchanged()
+    {
+        var state = new State<Shelf>(new Shelf([])).Evolve<BookAcquired>((shelf, acquired) =>
+        {
+            shelf.Titles.Add(acquired.Title);
+
+            return shelf;
+        });
+        var before = new Shelf(["2001"]);
+
+        var exception = Assert.Throws<PermanentException>(() => state.StepStored(before, Stored(BookAcquired.EventType, """{"title":"2010"}""")));
+
+        Assert.Equal(
+            "The state 'ArchitectureKit.Tests.StateTests.Shelf' can hold data that can be changed, so it needs a Clone function to be stepped without changing the given state.",
+            exception.Message);
+        Assert.Equal(["2001"], before.Titles);
     }
 
     [Fact]
@@ -466,6 +508,20 @@ public class StateTests
 
         Assert.Equal(["2001"], before.Titles);
         Assert.Equal(["2001", "2010"], after.Titles);
+    }
+
+    [Fact]
+    public void LeavesTheStateItStepsFromByAStoredEventUnchangedIfTheEventFails()
+    {
+        var state = ShelfState();
+        var before = state.Replay(new BookAcquired("2001"));
+
+        var withoutRule = Assert.Throws<PermanentException>(() => state.StepStored(before, Stored(BookLost.EventType, "{}")));
+        var unreadable = Assert.Throws<PermanentException>(() => state.StepStored(before, Stored(BookAcquired.EventType, """{"title":42}""")));
+
+        Assert.Equal($"The state 'ArchitectureKit.Tests.StateTests.Shelf' has no rule for the event type '{BookLost.EventType}'.", withoutRule.Message);
+        Assert.Equal($"The data of an event of the type '{BookAcquired.EventType}' cannot be read.", unreadable.Message);
+        Assert.Equal(["2001"], before.Titles);
     }
 
     // The null-forgiving operator passes what a caller without nullable reference types can pass.

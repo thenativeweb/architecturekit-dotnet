@@ -171,6 +171,16 @@ public class TestDatabaseTests
     }
 
     [Fact]
+    public async Task ReportsADatabaseThatCouldNotBeStopped()
+    {
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            TestDatabase.StopAsync(_ => throw new HttpRequestException("The container is stuck.")));
+
+        Assert.Equal("Stopping the database failed: The container is stuck.", exception.Message);
+        Assert.IsType<HttpRequestException>(exception.InnerException);
+    }
+
+    [Fact]
     public async Task EndsWhenTheTokenIsCanceledWhileStarting()
     {
         using var source = new CancellationTokenSource();

@@ -25,11 +25,12 @@ public static class Schemas
     /// properties of a type changes the order of the required properties, and so the schema.
     /// </para>
     /// <para>
-    /// EventSourcingDB currently reads every number in the data of an event as a double, which
-    /// holds an integer exactly only if its magnitude is at most 2^53-1, and a decimal only
+    /// EventSourcingDB up to version 1.2 reads every number in the data of an event as a double,
+    /// which holds an integer exactly only if its magnitude is at most 2^53-1, and a decimal only
     /// approximately. A larger integer is stored changed, without an error, and one close to the
     /// largest long or ulong may end up beyond the range of its type, so that the event cannot be
-    /// read back any more. To keep such a number exact, write it as text with
+    /// read back any more. EventSourcingDB 1.3 keeps numbers exact, but events written before stay
+    /// as they are. To keep such a number exact with an older database, write it as text with
     /// <see cref="System.Text.Json.Serialization.JsonNumberHandlingAttribute"/>.
     /// </para>
     /// <para>

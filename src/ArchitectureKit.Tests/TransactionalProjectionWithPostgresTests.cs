@@ -10,8 +10,9 @@ using Xunit;
 
 namespace ArchitectureKit.Tests;
 
-// These tests run a transactional projection against a real PostgreSQL, built the way the README
-// shows: BeginAsync starts a database transaction and builds the handlers on it, and CommitAsync
+// These tests run a transactional projection against a real PostgreSQL, built the way the
+// documentation of projections shows: BeginAsync starts a database transaction and builds the
+// handlers on it, and CommitAsync
 // writes the checkpoint into the same transaction. The primary key of the table refuses an event
 // that is applied twice, so that a repetition does not go unnoticed.
 public class TransactionalProjectionWithPostgresTests(DatabaseFixture database, PostgresFixture postgres) : IClassFixture<PostgresFixture>

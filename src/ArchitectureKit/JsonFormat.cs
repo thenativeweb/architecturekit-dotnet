@@ -28,9 +28,11 @@ internal static class JsonFormat
             // property from one without a value.
             DefaultIgnoreCondition = JsonIgnoreCondition.Never,
 
-            // Reading follows the Go and Rust ports: the case of a property name does not matter,
-            // an unknown property is skipped, and a missing one keeps its default value, so that
-            // an older event can still be read after a property was added.
+            // Reading follows the Go port: the case of a property name does not matter, an unknown
+            // property is skipped, and a missing one keeps its default value, so that an older
+            // event can still be read after a property was added. The Rust port differs, since
+            // serde matches names exactly, and fails on a missing field unless it is an Option or
+            // has a default.
             PropertyNameCaseInsensitive = true,
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
 

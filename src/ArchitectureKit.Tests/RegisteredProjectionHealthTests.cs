@@ -184,6 +184,28 @@ public class RegisteredProjectionHealthTests(DatabaseFixture database)
         Assert.Equal("Two projections that are registered with the container are named 'catalog'.", exception.Message);
     }
 
+    // The runs of the registered projections exist only once the application starts, so an
+    // endpoint that kept a list of its own would watch none of them, and would answer that the
+    // application is ready while its projections still catch up.
+    [Theory]
+    [InlineData(true, "MapReadiness")]
+    [InlineData(false, "MapLiveness")]
+    public async Task RefusesTheRunsOfTheRegisteredProjections(bool isReadiness, string method)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        Register(builder.Services, "projection", "catalog");
+        await using var application = builder.Build();
+        var runs = application.Services.GetRequiredService<ProjectionRuns>();
+
+        var exception = Assert.Throws<ArgumentException>(() => isReadiness ? application.MapReadiness(ReadyPath, runs) : application.MapLiveness(AlivePath, runs));
+
+        Assert.Equal("runs", exception.ParamName);
+        Assert.StartsWith(
+            $"The runs of the projections that are registered with the container are started only once the application starts, so the endpoint would watch none of them; use the overload of {method} without runs instead.",
+            exception.Message,
+            StringComparison.Ordinal);
+    }
+
     private static void MapBoth(WebApplication application)
     {
         application.MapReadiness(ReadyPath);

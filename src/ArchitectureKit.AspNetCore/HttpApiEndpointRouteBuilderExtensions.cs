@@ -383,8 +383,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="runs"/> hold <see langword="null"/>, a run without a name, or two runs of
-    /// the same name.
+    /// <paramref name="runs"/> are the runs of the projections that are registered with the
+    /// container (see <see cref="DependencyInjection.ProjectionRuns"/>), or hold
+    /// <see langword="null"/>, a run without a name, or two runs of the same name.
     /// </exception>
     public static IEndpointConventionBuilder MapReadiness(this IEndpointRouteBuilder endpoints, [StringSyntax("Route")] string pattern, IEnumerable<ProjectionRun> runs)
     {
@@ -450,8 +451,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="runs"/> hold <see langword="null"/>, a run without a name, or two runs of
-    /// the same name.
+    /// <paramref name="runs"/> are the runs of the projections that are registered with the
+    /// container (see <see cref="DependencyInjection.ProjectionRuns"/>), or hold
+    /// <see langword="null"/>, a run without a name, or two runs of the same name.
     /// </exception>
     public static IEndpointConventionBuilder MapLiveness(this IEndpointRouteBuilder endpoints, [StringSyntax("Route")] string pattern, IEnumerable<ProjectionRun> runs)
     {

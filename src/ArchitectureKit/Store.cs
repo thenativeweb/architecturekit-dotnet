@@ -819,12 +819,16 @@ public sealed class Store
     // them. The client gets no token, so that a write that has begun is finished, whatever happens
     // to the token of the caller: the events may be stored anyway, and only the answer tells. What
     // bounds the wait for the answer is the stall timeout of the client, which ends the request once
-    // the database stops answering.
+    // the database stops answering. The client is fetched before the write, since a container
+    // without one is a mistake of the application rather than a failure of the database, which
+    // fails as it does for a read, instead of being sorted into a category.
     private async Task<IReadOnlyList<Event>> WriteCoreAsync(IReadOnlyList<EventCandidate> candidates, IReadOnlyList<DatabasePrecondition> preconditions, string doing)
     {
+        var client = _getClient();
+
         try
         {
-            return await _getClient().WriteEventsAsync(candidates, preconditions, CancellationToken.None).ConfigureAwait(false);
+            return await client.WriteEventsAsync(candidates, preconditions, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception)
         {

@@ -11,7 +11,8 @@ namespace ArchitectureKit.DependencyInjection;
 /// </summary>
 /// <remarks>
 /// To wait until the projections have caught up, hand the runs to
-/// <see cref="ProjectionRun.WaitCaughtUpAsync"/>.
+/// <see cref="ProjectionRun.WaitCaughtUpAsync"/> once the application has started, since it
+/// completes at once while they are empty.
 /// </remarks>
 public sealed class ProjectionRuns : IReadOnlyList<ProjectionRun>
 {

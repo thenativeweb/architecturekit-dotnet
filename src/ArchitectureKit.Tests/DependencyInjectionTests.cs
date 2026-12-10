@@ -185,6 +185,24 @@ public class DependencyInjectionTests(DatabaseFixture database)
         Assert.Equal(2, clients);
     }
 
+    // A container without a client is a mistake of the application, which waiting does not mend, so
+    // a write must not report it as a transient failure of the database, and fails as a read does.
+    [Fact]
+    public async Task FailsAWriteWithoutAClientInTheContainerAsAReadDoes()
+    {
+        var services = new ServiceCollection();
+        services.AddArchitectureKit(Configuration(new() { ["ArchitectureKit:Source"] = Source }));
+        await using var provider = services.BuildServiceProvider();
+        var store = provider.GetRequiredService<Store>();
+
+        var reading = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.LoadAsync(_countState, "/books/42", TestContext.Current.CancellationToken));
+        var writing = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.WriteAsync([new EventOn("/books/42", new BookBorrowed())], [Precondition.Unconditionally()], TestContext.Current.CancellationToken));
+
+        Assert.Equal(reading.Message, writing.Message);
+    }
+
     [Fact]
     public async Task HandsTheStoreTheLoggerOfTheContainer()
     {

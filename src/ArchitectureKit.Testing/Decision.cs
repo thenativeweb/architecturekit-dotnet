@@ -139,12 +139,12 @@ public sealed class Decision<TCommand, TState>
 
         if (Exception is not TException exception)
         {
-            throw new ExpectationFailedException($"Expected the command to fail with '{expectedType}', but it failed with {Described(Exception)}");
+            throw new ExpectationFailedException($"Expected the command to fail with '{expectedType}', but it failed with {Described(Exception)}", Exception);
         }
 
         if (match is not null && !match(exception))
         {
-            throw new ExpectationFailedException($"Expected the command to fail with a matching '{expectedType}', but it failed with {Described(Exception)}");
+            throw new ExpectationFailedException($"Expected the command to fail with a matching '{expectedType}', but it failed with {Described(Exception)}", Exception);
         }
 
         return this;
@@ -303,11 +303,13 @@ public sealed class Decision<TCommand, TState>
             _ => $"{events.Count} events of the types {string.Join(", ", _encoded.Select(@event => Quoted.Of(@event.Type)))}",
         };
 
+    // The exception of the command is kept as the inner one, as Given and ProjectAsync keep theirs,
+    // so that a test runner shows where the decider failed, and not only what it said.
     private void FailIfFailed(string expectation)
     {
         if (Exception is not null)
         {
-            throw new ExpectationFailedException($"{expectation}, but the command failed with {Described(Exception)}");
+            throw new ExpectationFailedException($"{expectation}, but the command failed with {Described(Exception)}", Exception);
         }
     }
 }

@@ -140,6 +140,7 @@ public class FixtureTests
         var exception = Assert.Throws<ExpectationFailedException>(() => decision.ThenNothing());
 
         Assert.Equal("Expected nothing to happen, but the command failed with 'ArchitectureKit.PermanentException': No owner was given.", exception.Message);
+        Assert.Same(decision.Exception, exception.InnerException);
     }
 
     [Fact]
@@ -180,6 +181,7 @@ public class FixtureTests
         Assert.Equal(
             "Expected the command to fail with 'ArchitectureKit.Tests.FixtureTests.OwnerBannedException', but it failed with 'ArchitectureKit.Tests.FixtureTests.AccountAlreadyOpenException': The account is already open, owned by golo.",
             exception.Message);
+        Assert.Same(decision.Exception, exception.InnerException);
     }
 
     [Fact]
@@ -190,6 +192,7 @@ public class FixtureTests
         var exception = Assert.Throws<ExpectationFailedException>(() => decision.ThenFailed<DomainException>());
 
         Assert.Equal("Expected the command to fail with 'ArchitectureKit.DomainException', got 1 event of the type 'test.account.opened'.", exception.Message);
+        Assert.Null(exception.InnerException);
     }
 
     [Fact]
@@ -212,6 +215,7 @@ public class FixtureTests
         Assert.Equal(
             "Expected the command to fail with a matching 'ArchitectureKit.Tests.FixtureTests.AccountAlreadyOpenException', but it failed with 'ArchitectureKit.Tests.FixtureTests.AccountAlreadyOpenException': The account is already open, owned by golo.",
             exception.Message);
+        Assert.Same(decision.Exception, exception.InnerException);
     }
 
     [Fact]

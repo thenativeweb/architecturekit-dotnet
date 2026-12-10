@@ -35,7 +35,7 @@ public sealed class TypedProjection : IProjection
     /// Registers the handler for the events of the given type.
     /// </summary>
     /// <typeparam name="TEvent">The type of the event.</typeparam>
-    /// <param name="handle">The handler, which must not be asynchronous; for an asynchronous one, use the overload that takes a <see cref="CancellationToken"/>.</param>
+    /// <param name="handle">The handler, which must not be asynchronous; for an asynchronous one, use an overload whose handler returns a task.</param>
     /// <returns>The projection, so that handlers can be chained.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="handle"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="handle"/> is asynchronous.</exception>
@@ -44,13 +44,15 @@ public sealed class TypedProjection : IProjection
     {
         ArgumentNullException.ThrowIfNull(handle);
 
-        // An asynchronous lambda is async void here, whose task nobody waits for, so that the
+        // An asynchronous handler is async void here, whose task nobody waits for, so that the
         // projection would go on before the handler is done, and lose what it throws. The compiler
-        // marks such a lambda with this attribute.
+        // marks such a handler with this attribute. An asynchronous lambda binds to an overload
+        // whose handler returns a task, so only an async void method, or a lambda that is typed as
+        // an action, gets here, which returning a task instead fixes.
         if (handle.Method.IsDefined(typeof(AsyncStateMachineAttribute), inherit: false))
         {
             throw new ArgumentException(
-                $"The handler for the event type {Quoted.Of(TEvent.EventType)} is asynchronous, but this overload does not wait for it; use the overload that takes a CancellationToken.",
+                $"The handler for the event type {Quoted.Of(TEvent.EventType)} is asynchronous, but this overload does not wait for it; make it return a task instead.",
                 nameof(handle));
         }
 
@@ -60,6 +62,24 @@ public sealed class TypedProjection : IProjection
 
             return Task.CompletedTask;
         });
+    }
+
+    /// <summary>
+    /// Registers the asynchronous handler for the events of the given type, without the token with
+    /// which the projection is stopped.
+    /// </summary>
+    /// <typeparam name="TEvent">The type of the event.</typeparam>
+    /// <param name="handle">The handler. To stop it together with the projection, use the overload that takes a <see cref="CancellationToken"/>.</param>
+    /// <returns>The projection, so that handlers can be chained.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handle"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The event type already has a handler.</exception>
+    public TypedProjection On<TEvent>(Func<Envelope<TEvent>, Task> handle) where TEvent : IEvent<TEvent>
+    {
+        ArgumentNullException.ThrowIfNull(handle);
+
+        // Without this overload, a lambda that returns a task without being asynchronous, such as
+        // envelope => SaveAsync(envelope), would bind to the synchronous one, which drops the task.
+        return Add<TEvent>((envelope, _) => handle(envelope));
     }
 
     /// <summary>

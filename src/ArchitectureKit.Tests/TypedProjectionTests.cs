@@ -139,16 +139,59 @@ public class TypedProjectionTests(DatabaseFixture database)
         Assert.Equal(cancellation.Token, handed);
     }
 
-    // An asynchronous lambda in the synchronous overload is async void, whose task nobody waits
-    // for, so that a projection would go on before the handler is done, and lose what it throws.
+    // A lambda that returns a task without being asynchronous binds to the overload without a
+    // token rather than the synchronous one, which would drop the task, so that the projection
+    // went on before the handler is done, and lost what it throws.
+    [Fact]
+    public async Task AwaitsAHandlerThatReturnsATask()
+    {
+        var applied = new List<int>();
+        var projection = new TypedProjection().On<Credited>(envelope => AddLaterAsync(applied, envelope.Data.Amount));
+
+        await ApplyAsync(projection, Stored.Event("/accounts/1", "0", new Credited(1, "EUR")), Stored.Event("/accounts/1", "1", new Credited(2, "EUR")));
+
+        Assert.Equal([1, 2], applied);
+    }
+
+    [Fact]
+    public async Task AwaitsAnAsynchronousHandlerWithoutAToken()
+    {
+        var applied = new List<int>();
+        var projection = new TypedProjection().On<Credited>(async envelope =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
+            applied.Add(envelope.Data.Amount);
+        });
+
+        await ApplyAsync(projection, Stored.Event("/accounts/1", "0", new Credited(1, "EUR")));
+
+        Assert.Equal([1], applied);
+    }
+
+    [Fact]
+    public async Task HandsOnTheExceptionOfAHandlerThatReturnsATask()
+    {
+        var failure = new InvalidOperationException("The view is not reachable.");
+        var projection = new TypedProjection().On<Credited>(_ => FailLaterAsync(failure));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => ApplyAsync(projection, Stored.Event("/accounts/1", "0", new Credited(1, "EUR"))));
+
+        Assert.Same(failure, exception);
+    }
+
+    // An asynchronous lambda that is typed as an action, like an async void method, is one whose
+    // task nobody waits for, so that a projection would go on before the handler is done, and lose
+    // what it throws.
     [Fact]
     public void RefusesAnAsynchronousHandlerInTheSynchronousOverload()
     {
-        var exception = Assert.Throws<ArgumentException>(() => new TypedProjection().On<Credited>(async _ => await Task.Yield()));
+        Action<Envelope<Credited>> handle = async _ => await Task.Yield();
+
+        var exception = Assert.Throws<ArgumentException>(() => new TypedProjection().On(handle));
 
         Assert.Equal("handle", exception.ParamName);
         Assert.StartsWith(
-            $"The handler for the event type '{Credited.EventType}' is asynchronous, but this overload does not wait for it; use the overload that takes a CancellationToken.",
+            $"The handler for the event type '{Credited.EventType}' is asynchronous, but this overload does not wait for it; make it return a task instead.",
             exception.Message,
             StringComparison.Ordinal);
     }
@@ -280,6 +323,7 @@ public class TypedProjectionTests(DatabaseFixture database)
     public async Task RefusesNull()
     {
         Assert.Throws<ArgumentNullException>(() => new TypedProjection().On((Action<Envelope<Credited>>)null!));
+        Assert.Throws<ArgumentNullException>(() => new TypedProjection().On((Func<Envelope<Credited>, Task>)null!));
         Assert.Throws<ArgumentNullException>(() => new TypedProjection().On((Func<Envelope<Credited>, CancellationToken, Task>)null!));
         Assert.Throws<ArgumentNullException>(() => new TypedProjection().UpcastWith(null!));
         await Assert.ThrowsAsync<ArgumentNullException>(() => new TypedProjection().ApplyAsync(null!, TestContext.Current.CancellationToken));
@@ -306,6 +350,21 @@ public class TypedProjectionTests(DatabaseFixture database)
         {
             await projection.ApplyAsync(@event, TestContext.Current.CancellationToken);
         }
+    }
+
+    // Adds the amount only after a while, so that a projection that does not wait for the task has
+    // gone on before.
+    private static async Task AddLaterAsync(List<int> applied, int amount)
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
+        applied.Add(amount);
+    }
+
+    private static async Task FailLaterAsync(Exception failure)
+    {
+        await Task.Yield();
+
+        throw failure;
     }
 
     private sealed class Ledger : IResumableProjection

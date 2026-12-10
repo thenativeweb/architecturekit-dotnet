@@ -95,9 +95,10 @@ public static class ServiceCollectionExtensions
     /// <remarks>
     /// <para>
     /// The application does not wait for the projection to catch up while it starts. To wait for
-    /// that, hand the <see cref="ProjectionRuns"/> of the container to
-    /// <see cref="ProjectionRun.WaitCaughtUpAsync"/>. While the application stops, it waits until
-    /// the run has ended, or until it should no longer stop gracefully.
+    /// that, start the application, and only then hand the <see cref="ProjectionRuns"/> of the
+    /// container to <see cref="ProjectionRun.WaitCaughtUpAsync"/>, since they are empty before, and
+    /// it completes at once without any run. While the application stops, it waits until the run
+    /// has ended, or until it should no longer stop gracefully.
     /// </para>
     /// <para>
     /// The projection is created once the application starts, from the root of the container,

@@ -161,6 +161,25 @@ public class DependencyInjectionTests(DatabaseFixture database)
         Assert.Equal(["The option Source needs the source of the events the store writes."], exception.Failures);
     }
 
+    // The client checks its own options when the application starts as well, so that an
+    // application without the address of the database does not start, rather than fail every
+    // request as a transient failure, which a projection would try again forever.
+    [Fact]
+    public async Task RefusesToStartWithoutTheOptionsOfTheClient()
+    {
+        var configuration = Configuration(new() { ["ArchitectureKit:Source"] = Source });
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEventSourcingDb(configuration);
+        services.AddArchitectureKit(configuration);
+
+        await using var provider = services.BuildServiceProvider();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(provider));
+
+        Assert.Equal(typeof(EventSourcingDbOptions), exception.OptionsType);
+    }
+
     // A client that the container resolves is a typed HttpClient, which must not be held on to, so
     // that the handlers below it can be renewed, for example to follow a change of DNS.
     [Fact]

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -57,8 +58,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="toCommand"/>, or <paramref name="decider"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="method"/> is empty, or a method that must not change anything, which are
-    /// <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>, whatever their case.
+    /// <paramref name="method"/> is empty, not a valid HTTP method, or a method that must not
+    /// change anything, which are <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>,
+    /// whatever their case.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
@@ -104,8 +106,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="toCommand"/>, or <paramref name="decider"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="method"/> is empty, or a method that must not change anything, which are
-    /// <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>, whatever their case.
+    /// <paramref name="method"/> is empty, not a valid HTTP method, or a method that must not
+    /// change anything, which are <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>,
+    /// whatever their case.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
@@ -147,8 +150,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="toCommand"/>, <paramref name="decider"/>, or <paramref name="adding"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="method"/> is empty, or a method that must not change anything, which are
-    /// <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>, whatever their case.
+    /// <paramref name="method"/> is empty, not a valid HTTP method, or a method that must not
+    /// change anything, which are <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>,
+    /// whatever their case.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
@@ -195,8 +199,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="toCommand"/>, <paramref name="decider"/>, or <paramref name="adding"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="method"/> is empty, or a method that must not change anything, which are
-    /// <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>, whatever their case.
+    /// <paramref name="method"/> is empty, not a valid HTTP method, or a method that must not
+    /// change anything, which are <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>,
+    /// whatever their case.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
@@ -489,11 +494,21 @@ public static class HttpApiEndpointRouteBuilderExtensions
     // ASP.NET Core matches a method whatever its case, so a safe method is refused whatever its
     // case, too. Any other method is taken as it is, including one of its own, such as ARCHIVE,
     // since HTTP allows them.
+    //
+    // A method that is not a token as HTTP defines it is refused, since no request can carry it,
+    // so its endpoint would never be reached. This is what happens when the method and the route
+    // pattern are swapped, which ASP.NET Core takes the other way round, so the message says which
+    // one comes first.
     private static void RequireMethodThatMayChangeSomething(string method)
     {
         if (string.IsNullOrWhiteSpace(method))
         {
             throw new ArgumentException("The method of a command has to be given, such as POST.", nameof(method));
+        }
+
+        if (!method.All(IsTokenCharacter))
+        {
+            throw new ArgumentException($"The method of a command has to be a valid HTTP method, such as POST, not '{method}'; it comes before the route pattern.", nameof(method));
         }
 
         string[] safeMethods = [HttpMethods.Get, HttpMethods.Head, HttpMethods.Options, HttpMethods.Query];
@@ -505,4 +520,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
                 nameof(method));
         }
     }
+
+    // The characters of a token, as RFC 9110 defines them in section 5.6.2 (tchar): letters and
+    // digits of ASCII, and a few marks, but no separators, such as slashes, braces, or spaces.
+    private static bool IsTokenCharacter(char character) =>
+        char.IsAsciiLetterOrDigit(character) || "!#$%&'*+-.^_`|~".Contains(character, StringComparison.Ordinal);
 }

@@ -29,8 +29,17 @@
         <None Include="..\..\README.md" Pack="true" PackagePath="" />
     </ItemGroup>
 
+    <!--
+        Some types of the client SDK are part of the API of the kit, such as IClient and Event, so
+        a new major version of the client SDK comes with a new major version of the kit. The range
+        ends before the next major version, so that NuGet warns an application that references a
+        newer client itself, rather than letting the kit fail where the client has changed.
+    -->
     <ItemGroup>
-        <PackageReference Include="EventSourcingDb" Version="3.1.1" />
+        <PackageReference Include="EventSourcingDb" Version="[3.1.2, 4.0.0)" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.15" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
         <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.15" />

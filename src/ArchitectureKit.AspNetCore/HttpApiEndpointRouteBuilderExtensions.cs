@@ -49,7 +49,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <param name="decider">Decides on the command.</param>
     /// <param name="adding">
     /// Adds fields to the answer, next to the revision, once the command succeeded, or
-    /// <see langword="null"/> for none.
+    /// <see langword="null"/> for none. It must not return a task; for an asynchronous one, use the
+    /// overload that takes a <see cref="CancellationToken"/>.
     /// </param>
     /// <returns>A builder to configure the endpoint further.</returns>
     /// <exception cref="ArgumentNullException">
@@ -96,7 +97,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <param name="decider">Decides on the command.</param>
     /// <param name="adding">
     /// Adds fields to the answer, next to the revision, once the command succeeded, or
-    /// <see langword="null"/> for none.
+    /// <see langword="null"/> for none. It must not return a task; for an asynchronous one, use the
+    /// overload that takes a <see cref="CancellationToken"/>.
     /// </param>
     /// <returns>A builder to configure the endpoint further.</returns>
     /// <exception cref="ArgumentNullException">

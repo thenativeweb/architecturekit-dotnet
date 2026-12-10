@@ -208,6 +208,38 @@ public class MapCommandAddingTests(DatabaseFixture database)
         Assert.Equal(hasInnerException, entry.Exception?.InnerException is not null);
     }
 
+    // A function that returns a task without being asynchronous binds to the synchronous adding,
+    // which would encode the task rather than wait for it, and send its internals to the caller, so
+    // a task is refused as fields that cannot be used.
+    [Theory]
+    [InlineData("a task")]
+    [InlineData("a task without a result")]
+    [InlineData("a task that is still running")]
+    [InlineData("a value task")]
+    [InlineData("a value task without a result")]
+    public async Task AnswersATaskAsTheFieldsWith500(string fields)
+    {
+        var running = new TaskCompletionSource<object?>();
+        await using var application = await AddingAsync(_ => fields switch
+        {
+            "a task" => Task.FromResult(new { id = 1 }),
+            "a task without a result" => Task.CompletedTask,
+            "a task that is still running" => running.Task,
+            "a value task" => new ValueTask<int>(1),
+            _ => ValueTask.CompletedTask,
+        });
+
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(InternalText, await BodyOf(response));
+
+        var entry = Assert.Single(Logs(application));
+        Assert.Equal(100, entry.Id.Id);
+        Assert.Equal("The fields of the answer to a command must not be a task, which would not be awaited; use the overload that takes a CancellationToken instead.", entry.Exception?.Message);
+        Assert.Null(entry.Exception?.InnerException);
+    }
+
     // The command has succeeded, so the caller learns that it has, and gets the revision to read
     // its own write with, while the failure of the fields is logged.
     [Fact]

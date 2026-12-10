@@ -124,10 +124,10 @@ public sealed class Decision<TCommand, TState>
     /// example by their message.
     /// </summary>
     /// <typeparam name="TException">The type of the exception to expect.</typeparam>
-    /// <param name="matches">A function that tells whether the exception is the one to expect, or <see langword="null"/> to expect any exception of the type.</param>
+    /// <param name="match">A function that tells whether the exception is the one to expect, or <see langword="null"/> to expect any exception of the type.</param>
     /// <returns>The decision, to chain further assertions.</returns>
-    /// <exception cref="ExpectationFailedException">The command did not fail, failed with an exception of another type, or with one that <paramref name="matches"/> does not accept.</exception>
-    public Decision<TCommand, TState> ThenFailed<TException>(Func<TException, bool>? matches = null)
+    /// <exception cref="ExpectationFailedException">The command did not fail, failed with an exception of another type, or with one that <paramref name="match"/> does not accept.</exception>
+    public Decision<TCommand, TState> ThenFailed<TException>(Func<TException, bool>? match = null)
         where TException : Exception
     {
         var expectedType = TypeNames.Of(typeof(TException));
@@ -142,7 +142,7 @@ public sealed class Decision<TCommand, TState>
             throw new ExpectationFailedException($"Expected the command to fail with '{expectedType}', but it failed with {Described(Exception)}");
         }
 
-        if (matches is not null && !matches(exception))
+        if (match is not null && !match(exception))
         {
             throw new ExpectationFailedException($"Expected the command to fail with a matching '{expectedType}', but it failed with {Described(Exception)}");
         }
@@ -153,17 +153,17 @@ public sealed class Decision<TCommand, TState>
     /// <summary>
     /// Expects at least one event to match.
     /// </summary>
-    /// <param name="matches">A function that tells whether an event matches.</param>
+    /// <param name="match">A function that tells whether an event matches.</param>
     /// <returns>The decision, to chain further assertions.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="matches"/> is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="match"/> is null.</exception>
     /// <exception cref="ExpectationFailedException">The command failed, or no event matched.</exception>
-    public Decision<TCommand, TState> ThenSomeEvent(Func<IEvent, bool> matches)
+    public Decision<TCommand, TState> ThenSomeEvent(Func<IEvent, bool> match)
     {
-        ArgumentNullException.ThrowIfNull(matches);
+        ArgumentNullException.ThrowIfNull(match);
 
         FailIfFailed("Expected events");
 
-        if (!Events.Any(matches))
+        if (!Events.Any(match))
         {
             throw new ExpectationFailedException($"No event matched, got {Described(Events)}.");
         }
@@ -174,13 +174,13 @@ public sealed class Decision<TCommand, TState>
     /// <summary>
     /// Expects every event to match, and at least one event to be there.
     /// </summary>
-    /// <param name="matches">A function that tells whether an event matches.</param>
+    /// <param name="match">A function that tells whether an event matches.</param>
     /// <returns>The decision, to chain further assertions.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="matches"/> is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="match"/> is null.</exception>
     /// <exception cref="ExpectationFailedException">The command failed, decided on no events, or an event did not match.</exception>
-    public Decision<TCommand, TState> ThenEveryEvent(Func<IEvent, bool> matches)
+    public Decision<TCommand, TState> ThenEveryEvent(Func<IEvent, bool> match)
     {
-        ArgumentNullException.ThrowIfNull(matches);
+        ArgumentNullException.ThrowIfNull(match);
 
         FailIfFailed("Expected events");
 
@@ -191,7 +191,7 @@ public sealed class Decision<TCommand, TState>
 
         for (var index = 0; index < Events.Count; index++)
         {
-            if (!matches(Events[index]))
+            if (!match(Events[index]))
             {
                 throw new ExpectationFailedException($"The event at index {index} did not match; got {Described(Events)}.");
             }
@@ -204,19 +204,19 @@ public sealed class Decision<TCommand, TState>
     /// Expects no event to match, which is how a test says that a command did not do something in
     /// particular.
     /// </summary>
-    /// <param name="matches">A function that tells whether an event matches.</param>
+    /// <param name="match">A function that tells whether an event matches.</param>
     /// <returns>The decision, to chain further assertions.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="matches"/> is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="match"/> is null.</exception>
     /// <exception cref="ExpectationFailedException">The command failed, or an event matched.</exception>
-    public Decision<TCommand, TState> ThenNoEvent(Func<IEvent, bool> matches)
+    public Decision<TCommand, TState> ThenNoEvent(Func<IEvent, bool> match)
     {
-        ArgumentNullException.ThrowIfNull(matches);
+        ArgumentNullException.ThrowIfNull(match);
 
         FailIfFailed("Expected events");
 
         for (var index = 0; index < Events.Count; index++)
         {
-            if (matches(Events[index]))
+            if (match(Events[index]))
             {
                 throw new ExpectationFailedException($"The event at index {index} matched, although no event should have; got {Described(Events)}.");
             }

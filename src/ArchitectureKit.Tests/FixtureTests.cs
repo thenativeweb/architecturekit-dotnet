@@ -158,7 +158,7 @@ public class FixtureTests
         decision
             .ThenFailed<AccountAlreadyOpenException>()
             .ThenFailed<DomainException>()
-            .ThenFailed<AccountAlreadyOpenException>(exception => exception.Owner == "golo");
+            .ThenFailed<AccountAlreadyOpenException>(match: exception => exception.Owner == "golo");
     }
 
     [Fact]
@@ -341,7 +341,7 @@ public class FixtureTests
         // The null-forgiving operator passes what a caller without nullable reference types can pass.
         var exception = Assert.Throws<ArgumentNullException>(() => Check(decision, assertion, null!));
 
-        Assert.Equal("matches", exception.ParamName);
+        Assert.Equal("match", exception.ParamName);
     }
 
     [Fact]

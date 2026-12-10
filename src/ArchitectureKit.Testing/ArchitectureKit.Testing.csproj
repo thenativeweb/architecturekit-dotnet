@@ -31,12 +31,14 @@
 
     <!--
         The package uses internals of ArchitectureKit, such as how the store writes the data of an
-        event, so it references the project, which makes the package depend on ArchitectureKit of
-        the same version or a later one. Both packages are released together from the same tag.
+        event, so it references the project, and depends on exactly the same version of it (see
+        PinTheCoreExactly.targets).
     -->
     <ItemGroup>
         <ProjectReference Include="..\ArchitectureKit\ArchitectureKit.csproj" />
     </ItemGroup>
+
+    <Import Project="..\PinTheCoreExactly.targets" />
 
     <ItemGroup>
         <InternalsVisibleTo Include="ArchitectureKit.Tests" />

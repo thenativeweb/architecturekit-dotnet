@@ -34,12 +34,14 @@
     </ItemGroup>
 
     <!--
-        The package depends on ArchitectureKit of the same version or a later one, as the testing
-        package does, since both packages are released together from the same tag.
+        The package uses internals of ArchitectureKit, as the testing package does, so it depends on
+        exactly the same version of it (see PinTheCoreExactly.targets).
     -->
     <ItemGroup>
         <ProjectReference Include="..\ArchitectureKit\ArchitectureKit.csproj" />
     </ItemGroup>
+
+    <Import Project="..\PinTheCoreExactly.targets" />
 
     <ItemGroup>
         <InternalsVisibleTo Include="ArchitectureKit.Tests" />

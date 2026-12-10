@@ -41,6 +41,19 @@ build: clean
 	@dotnet pack $(TESTING) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/
 	@dotnet pack $(ASPNETCORE) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/
 
+# The testing and the HTTP package use internals of the core, so they depend on exactly the
+# version of the core they were packed with. Their projects write that with a target that hooks
+# into internals of NuGet, which silently stops working once NuGet renames them, so the packages
+# themselves are checked, before anything is published.
+	@for package in ArchitectureKit.Testing ArchitectureKit.AspNetCore; do \
+		dependencies=$$(unzip -p ./build/$$package.${VERSION}.nupkg $$package.nuspec | grep '<dependency id="ArchitectureKit"'); \
+		if [ -z "$$dependencies" ] || echo "$$dependencies" | grep -qvF 'version="[${VERSION}]"'; then \
+			echo "The package $$package does not depend on exactly version ${VERSION} of ArchitectureKit:"; \
+			echo "$$dependencies"; \
+			exit 1; \
+		fi; \
+	done
+
 .PHONY: analyze \
 		build \
 		clean \

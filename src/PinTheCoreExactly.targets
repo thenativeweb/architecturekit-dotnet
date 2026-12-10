@@ -1,0 +1,23 @@
+<Project>
+
+    <!--
+        The testing and the HTTP package use internals of ArchitectureKit, such as how the store
+        writes the data of an event, so they reference the project, and depend on exactly the version
+        of ArchitectureKit they were packed with. All three packages are released together from the
+        same tag, and mixing versions would fail only when the application runs, while an exact
+        dependency lets NuGet warn about it when the application is restored.
+
+        NuGet writes a project reference as the same version or a later one, and has no setting for
+        an exact one, so this target encloses the version in brackets, after NuGet has collected the
+        versions of the referenced projects. It hooks into internals of NuGet, which may be renamed,
+        so make build checks the packages themselves, before anything is published.
+    -->
+    <Target Name="PinTheCoreExactly" AfterTargets="_GetProjectReferenceVersions">
+        <ItemGroup>
+            <_ProjectReferencesWithVersions>
+                <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>
+            </_ProjectReferencesWithVersions>
+        </ItemGroup>
+    </Target>
+
+</Project>

@@ -14,9 +14,9 @@ namespace ArchitectureKit.AspNetCore;
 // refused while the endpoints are mapped rather than with the first request.
 internal static class Health
 {
-    public static readonly Verdict Readiness = new("isReady", IsReady);
+    public static readonly Verdict Readiness = new("isReady", IsReady, nameof(HttpApiEndpointRouteBuilderExtensions.MapReadiness));
 
-    public static readonly Verdict Liveness = new("isAlive", IsAlive);
+    public static readonly Verdict Liveness = new("isAlive", IsAlive, nameof(HttpApiEndpointRouteBuilderExtensions.MapLiveness));
 
     // Where a projection stands before its run has been started: it has not caught up for the first
     // time. Only the verdict looks at it, so when it began does not matter.
@@ -35,8 +35,19 @@ internal static class Health
     // Answers about the given runs. It keeps a list of its own, so that changing the given one later
     // does not change what it watches. A run that is missing is checked at its position, together
     // with the names, so that the first mistake in the list is the one that is named.
+    //
+    // The runs of the projections that are registered with the container are refused rather than
+    // read with every request, since they are empty while the endpoints are mapped, so a list of
+    // its own would watch none of them, and the endpoint without runs already judges by them.
     public static RequestDelegate Given(IEnumerable<ProjectionRun> runs, Verdict verdict)
     {
+        if (runs is ProjectionRuns)
+        {
+            throw new ArgumentException(
+                $"The runs of the projections that are registered with the container are started only once the application starts, so the endpoint would watch none of them; use the overload of {verdict.Method} without runs instead.",
+                nameof(runs));
+        }
+
         ProjectionRun?[] given = [.. runs];
 
         var names = NamesOf(
@@ -164,6 +175,7 @@ internal static class Health
         _ => throw new ArgumentOutOfRangeException(nameof(phase), phase, "The phase is unknown."),
     };
 
-    // What a probe asks: the key that the answer tells it by, and how a projection is judged.
-    public sealed record Verdict(string Key, Func<ProjectionStatus, bool> IsHealthy);
+    // What a probe asks: the key that the answer tells it by, how a projection is judged, and the
+    // method that maps the endpoint for it, which a refusal names.
+    public sealed record Verdict(string Key, Func<ProjectionStatus, bool> IsHealthy, string Method);
 }

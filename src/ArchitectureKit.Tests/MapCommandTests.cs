@@ -196,6 +196,7 @@ public class MapCommandTests(DatabaseFixture database)
     [InlineData("PATCH")]
     [InlineData("DELETE")]
     [InlineData("ARCHIVE")]
+    [InlineData("M-SEARCH")]
     public async Task ExecutesACommandWithAMethodThatMayChangeSomething(string method)
     {
         await using var application = await StartAsync(endpoints =>
@@ -225,6 +226,26 @@ public class MapCommandTests(DatabaseFixture database)
 
         Assert.Equal("method", exception.ParamName);
         Assert.Equal($"The method of a command has to be one that may change something, such as POST, not '{method}', since {canonicalMethod} must not change anything. (Parameter 'method')", exception.Message);
+    }
+
+    // A route pattern that is given as the method, as when the two strings are swapped, would map
+    // an endpoint that no request reaches, so a method that is not a token as HTTP defines it is
+    // refused, while one of its own, such as ARCHIVE, is not.
+    [Theory]
+    [InlineData("/books/{id}/borrow")]
+    [InlineData("POST ")]
+    [InlineData("PO ST")]
+    [InlineData("BORROW{id}")]
+    [InlineData("B\u00dcCHER")]
+    public async Task RefusesAMethodThatIsNotAnHttpMethod(string method)
+    {
+        await using var application = await StartAsync(_ => { });
+
+        var exception = Assert.Throws<ArgumentException>(() =>
+            application.MapCommand(method, "/books/{id}/borrow", (HttpContext httpContext, BorrowRequest request, NoUser _) => new BorrowBook(BookOf(httpContext), request.Reader), BorrowBookDecider));
+
+        Assert.Equal("method", exception.ParamName);
+        Assert.Equal($"The method of a command has to be a valid HTTP method, such as POST, not '{method}'; it comes before the route pattern. (Parameter 'method')", exception.Message);
     }
 
     [Theory]

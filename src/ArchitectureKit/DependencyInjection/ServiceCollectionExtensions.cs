@@ -104,7 +104,9 @@ public static class ServiceCollectionExtensions
     /// The projection is created once the application starts, from the root of the container,
     /// since it runs as long as the application does. It needs a scope of its own to use services
     /// that live for a scope only. A projection that is transactional as well fails the start of
-    /// the application, since <see cref="Store.StartProjection"/> refuses it.
+    /// the application, since <see cref="Store.StartProjection"/> refuses it. If the container
+    /// holds none, the projection that is created for it is disposed of once its run has ended, if
+    /// it is disposable, while one that the container holds is disposed of by the container.
     /// </para>
     /// <para>
     /// If the run fails for good, the application stops, as it does when a <c>BackgroundService</c>
@@ -121,15 +123,23 @@ public static class ServiceCollectionExtensions
     /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="subjects"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
     public static IServiceCollection AddProjection<TProjection>(this IServiceCollection services, Subjects subjects, ProjectionOptions? options = null)
-        where TProjection : class, IProjection =>
-        services.AddProjection(subjects, ActivatorUtilities.GetServiceOrCreateInstance<TProjection>, options);
+        where TProjection : class, IProjection
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(subjects);
+
+        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
+            StartHeldOrCreated<TProjection>(serviceProvider, projection => store.StartProjection(subjects, projection, options, cancellationToken)));
+    }
 
     /// <summary>
     /// Registers a projection that runs as long as the application does, as
     /// <see cref="AddProjection{TProjection}"/> does, but creates it with the given function.
     /// </summary>
     /// <remarks>
-    /// The function is called once the application starts, with the root of the container.
+    /// The function is called once the application starts, with the root of the container. The
+    /// projection it returns is not disposed of, since it may be one that the container holds,
+    /// which disposes of it itself.
     /// </remarks>
     /// <param name="services">The services to add the projection to.</param>
     /// <param name="subjects">The subjects whose events to apply.</param>
@@ -144,7 +154,8 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(subjects);
         ArgumentNullException.ThrowIfNull(create);
 
-        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) => store.StartProjection(subjects, create(serviceProvider), options, cancellationToken));
+        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
+            new StartedProjection(store.StartProjection(subjects, create(serviceProvider), options, cancellationToken), Created: null));
     }
 
     /// <summary>
@@ -160,14 +171,24 @@ public static class ServiceCollectionExtensions
     /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="subjects"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
     public static IServiceCollection AddResumableProjection<TProjection>(this IServiceCollection services, Subjects subjects, ProjectionOptions? options = null)
-        where TProjection : class, IResumableProjection =>
-        services.AddResumableProjection(subjects, ActivatorUtilities.GetServiceOrCreateInstance<TProjection>, options);
+        where TProjection : class, IResumableProjection
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(subjects);
+
+        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
+            StartHeldOrCreated<TProjection>(serviceProvider, projection => store.StartResumableProjection(subjects, projection, options, cancellationToken)));
+    }
 
     /// <summary>
     /// Registers a resumable projection that runs as long as the application does, as
     /// <see cref="AddResumableProjection{TProjection}"/> does, but creates it with the given
     /// function, which is called once the application starts, with the root of the container.
     /// </summary>
+    /// <remarks>
+    /// The projection it returns is not disposed of, since it may be one that the container holds,
+    /// which disposes of it itself.
+    /// </remarks>
     /// <param name="services">The services to add the projection to.</param>
     /// <param name="subjects">The subjects whose events to apply.</param>
     /// <param name="create">The function that creates the projection.</param>
@@ -181,7 +202,8 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(subjects);
         ArgumentNullException.ThrowIfNull(create);
 
-        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) => store.StartResumableProjection(subjects, create(serviceProvider), options, cancellationToken));
+        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
+            new StartedProjection(store.StartResumableProjection(subjects, create(serviceProvider), options, cancellationToken), Created: null));
     }
 
     /// <summary>
@@ -197,14 +219,24 @@ public static class ServiceCollectionExtensions
     /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="subjects"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="options"/> hold a name that is empty.</exception>
     public static IServiceCollection AddTransactionalProjection<TProjection>(this IServiceCollection services, Subjects subjects, ProjectionOptions? options = null)
-        where TProjection : class, ITransactionalProjection =>
-        services.AddTransactionalProjection(subjects, ActivatorUtilities.GetServiceOrCreateInstance<TProjection>, options);
+        where TProjection : class, ITransactionalProjection
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(subjects);
+
+        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
+            StartHeldOrCreated<TProjection>(serviceProvider, projection => store.StartTransactionalProjection(subjects, projection, options, cancellationToken)));
+    }
 
     /// <summary>
     /// Registers a transactional projection that runs as long as the application does, as
     /// <see cref="AddTransactionalProjection{TProjection}"/> does, but creates it with the given
     /// function, which is called once the application starts, with the root of the container.
     /// </summary>
+    /// <remarks>
+    /// The projection it returns is not disposed of, since it may be one that the container holds,
+    /// which disposes of it itself.
+    /// </remarks>
     /// <param name="services">The services to add the projection to.</param>
     /// <param name="subjects">The subjects whose events to apply.</param>
     /// <param name="create">The function that creates the projection.</param>
@@ -218,11 +250,28 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(subjects);
         ArgumentNullException.ThrowIfNull(create);
 
-        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) => store.StartTransactionalProjection(subjects, create(serviceProvider), options, cancellationToken));
+        return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
+            new StartedProjection(store.StartTransactionalProjection(subjects, create(serviceProvider), options, cancellationToken), Created: null));
+    }
+
+    // The projection that the container holds, which the container disposes of, or one that is
+    // created with the services its constructor needs, which nothing but the kit knows, so the kit
+    // disposes of it once its run has ended.
+    private static StartedProjection StartHeldOrCreated<TProjection>(IServiceProvider serviceProvider, Func<TProjection, ProjectionRun> start)
+        where TProjection : class
+    {
+        if (serviceProvider.GetService<TProjection>() is { } held)
+        {
+            return new StartedProjection(start(held), Created: null);
+        }
+
+        var created = ActivatorUtilities.CreateInstance<TProjection>(serviceProvider);
+
+        return new StartedProjection(start(created), Created: created);
     }
 
     // All projections share one hosted service and one list of runs, however many are registered.
-    private static IServiceCollection AddProjectionRun(this IServiceCollection services, ProjectionOptions? options, Func<IServiceProvider, Store, CancellationToken, ProjectionRun> start)
+    private static IServiceCollection AddProjectionRun(this IServiceCollection services, ProjectionOptions? options, Func<IServiceProvider, Store, CancellationToken, StartedProjection> start)
     {
         ProjectionOptions.ThrowIfInvalid(options);
 

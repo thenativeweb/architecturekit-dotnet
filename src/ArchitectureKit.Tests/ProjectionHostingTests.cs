@@ -202,6 +202,147 @@ public class ProjectionHostingTests(DatabaseFixture database)
         await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    // The container does not know a projection that is created for the application since it holds
+    // none, so the kit disposes of it once its run has ended, asynchronously if it can.
+    [Fact]
+    public async Task DisposesOfTheProjectionsItCreatesOnceTheirRunsHaveEnded()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var disposals = new Disposals();
+        var builder = Builder();
+        builder.Services.AddSingleton(disposals);
+        builder.Services.AddProjection<DisposableProjection>(Subjects.Exact(subject));
+        builder.Services.AddResumableProjection<AsyncDisposableResumable>(Subjects.Exact(subject));
+        builder.Services.AddTransactionalProjection<DoublyDisposableTransactional>(Subjects.Exact(subject));
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Empty(disposals.Disposed);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            ["AsyncDisposableResumable.DisposeAsync", "DisposableProjection.Dispose", "DoublyDisposableTransactional.DisposeAsync"],
+            disposals.Disposed.Order());
+    }
+
+    [Fact]
+    public async Task LeavesAProjectionThatTheContainerHoldsToTheContainer()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var disposals = new Disposals();
+        var builder = Builder();
+        builder.Services.AddSingleton(disposals);
+        builder.Services.AddSingleton<DisposableProjection>();
+        builder.Services.AddProjection<DisposableProjection>(Subjects.Exact(subject));
+        var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+        await host.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(disposals.Disposed);
+
+        host.Dispose();
+
+        Assert.Equal(["DisposableProjection.Dispose"], disposals.Disposed);
+    }
+
+    [Fact]
+    public async Task LeavesAProjectionThatTheFunctionCreatesToItsOwner()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var disposals = new Disposals();
+        var projection = new DisposableProjection(disposals);
+        var builder = Builder();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => projection);
+        var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+        await host.StopAsync(TestContext.Current.CancellationToken);
+        host.Dispose();
+
+        Assert.Empty(disposals.Disposed);
+    }
+
+    // A run that has not ended once the application should no longer stop gracefully may still use
+    // its projection, so the projection is disposed of only once the run has ended, whenever that is.
+    [Fact]
+    public async Task DisposesOfAProjectionItCreatesOnlyOnceItsRunHasEnded()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var disposals = new Disposals();
+        var gate = new Gate();
+        var builder = Builder();
+        builder.Services.AddSingleton(disposals);
+        builder.Services.AddSingleton(gate);
+        builder.Services.AddProjection<GatedProjection>(Subjects.Exact(subject));
+        using var host = builder.Build();
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await gate.IsApplying.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        await Assert.Single(host.Services.GetServices<IHostedService>()).StopAsync(new CancellationToken(canceled: true));
+
+        Assert.Empty(disposals.Disposed);
+
+        gate.Opening.SetResult();
+        await disposals.FirstDisposal.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["GatedProjection.Dispose"], disposals.Disposed);
+
+        await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    // The host does not stop an application that failed to start, but disposes of its services,
+    // which stops the runs that were started before.
+    [Fact]
+    public async Task DisposesOfTheProjectionsItCreatedOnceAnApplicationThatFailedToStartIsDisposedOf()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var disposals = new Disposals();
+        var failure = new InvalidOperationException("The catalog is missing.");
+        var builder = Builder();
+        builder.Services.AddSingleton(disposals);
+        builder.Services.AddProjection<DisposableProjection>(Subjects.Exact(subject));
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => throw failure);
+        var host = builder.Build();
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => host.StartAsync(TestContext.Current.CancellationToken)));
+        Assert.Empty(disposals.Disposed);
+
+        host.Dispose();
+        await disposals.FirstDisposal.WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["DisposableProjection.Dispose"], disposals.Disposed);
+    }
+
+    // The container passes on a failure to dispose of what it holds, and so does the kit for what
+    // it created, once the application stops.
+    [Fact]
+    public async Task ThrowsTheFailureToDisposeOfAProjectionItCreatedOnceTheApplicationStops()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var failure = new InvalidOperationException("The connection is gone.");
+        var builder = Builder();
+        builder.Services.AddSingleton(failure);
+        builder.Services.AddProjection<FailingToDisposeProjection>(Subjects.Exact(subject));
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        Assert.Same(failure, await Assert.ThrowsAnyAsync<Exception>(() => host.StopAsync(TestContext.Current.CancellationToken)));
+    }
+
     // The projections share one hosted service, which starts each of them once.
     [Fact]
     public async Task HandsOutTheRunsInTheOrderTheProjectionsWereRegistered()
@@ -622,6 +763,97 @@ public class ProjectionHostingTests(DatabaseFixture database)
 
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class Disposals
+    {
+        private readonly ConcurrentQueue<string> _disposed = new();
+
+        private readonly TaskCompletionSource _firstDisposal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public IReadOnlyList<string> Disposed => [.. _disposed];
+
+        public Task FirstDisposal => _firstDisposal.Task;
+
+        public void Add(string disposal)
+        {
+            _disposed.Enqueue(disposal);
+            _firstDisposal.TrySetResult();
+        }
+    }
+
+    private sealed class DisposableProjection(Disposals disposals) : IProjection, IDisposable
+    {
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public void Dispose() => disposals.Add($"{nameof(DisposableProjection)}.{nameof(Dispose)}");
+    }
+
+    private sealed class AsyncDisposableResumable(Disposals disposals) : IResumableProjection, IAsyncDisposable
+    {
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+        public Task SaveCheckpointAsync(string eventId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync()
+        {
+            disposals.Add($"{nameof(AsyncDisposableResumable)}.{nameof(DisposeAsync)}");
+
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    // Disposable both ways, as a class that holds resources of both kinds may be, so that it shows
+    // which way it is disposed of.
+    private sealed class DoublyDisposableTransactional(Disposals disposals) : ITransactionalProjection, IAsyncDisposable, IDisposable
+    {
+        private readonly TransactionalCollecting _collecting = new();
+
+        public int CatchUpBatchSize => _collecting.CatchUpBatchSize;
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => _collecting.GetCheckpointAsync(cancellationToken);
+
+        public Task<ITransaction> BeginAsync(CancellationToken cancellationToken) => _collecting.BeginAsync(cancellationToken);
+
+        public ValueTask DisposeAsync()
+        {
+            disposals.Add($"{nameof(DoublyDisposableTransactional)}.{nameof(DisposeAsync)}");
+
+            return ValueTask.CompletedTask;
+        }
+
+        public void Dispose() => disposals.Add($"{nameof(DoublyDisposableTransactional)}.{nameof(Dispose)}");
+    }
+
+    // Fails asynchronously, since a Dispose that throws is what the analyzers forbid.
+    private sealed class FailingToDisposeProjection(InvalidOperationException failure) : IProjection, IAsyncDisposable
+    {
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.FromException(failure);
+    }
+
+    private sealed class Gate
+    {
+        public TaskCompletionSource IsApplying { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Opening { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    // Ignores its token, as a projection may, so that its run goes on after the application should
+    // no longer stop gracefully.
+    private sealed class GatedProjection(Gate gate, Disposals disposals) : IProjection, IDisposable
+    {
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken)
+        {
+            gate.IsApplying.TrySetResult();
+
+            return gate.Opening.Task;
+        }
+
+        public void Dispose() => disposals.Add($"{nameof(GatedProjection)}.{nameof(Dispose)}");
     }
 
     public sealed record BookAcquired(string Title) : IEvent<BookAcquired>

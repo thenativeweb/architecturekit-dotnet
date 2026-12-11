@@ -13,7 +13,13 @@ namespace ArchitectureKit.DependencyInjection;
 // the token that stops it. It carries the name of the projection, which is known once it is
 // registered, so that health can check the names while the endpoints are mapped, long before the
 // application starts the runs that carry them.
-internal sealed record ProjectionRegistration(string? Name, Func<IServiceProvider, Store, CancellationToken, ProjectionRun> Start);
+internal sealed record ProjectionRegistration(string? Name, Func<IServiceProvider, Store, CancellationToken, StartedProjection> Start);
+
+// A run, with the projection that the kit created for it, since the container holds none, or
+// null for one that the container holds or that a function of the application creates. Only the
+// kit knows a projection it created, so it disposes of it, while the others are left to their
+// owners, who would dispose of them a second time.
+internal sealed record StartedProjection(ProjectionRun Run, object? Created);
 
 // Starts the projections that are registered with the container once the application starts, and
 // stops them once it stops. It is one service for all projections, so that it hands out all their
@@ -36,13 +42,25 @@ internal sealed class ProjectionHostedService(
     // Starting does not wait for the projections to catch up, since an application that waited
     // for its read models while starting would not even answer health checks until then. The
     // projections are created now, rather than when they are registered, from the root of the
-    // container, since they run as long as the application does.
+    // container, since they run as long as the application does. Each run is watched as soon as it
+    // has started, so that the projection that the kit created for it is disposed of once the run
+    // has ended, even if a projection after it cannot be created, which fails the start.
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _started = [.. registrations.Select(registration => registration.Start(serviceProvider, store, _stopping.Token))];
+        List<ProjectionRun> started = [];
+        List<Task> watching = [];
 
+        foreach (var registration in registrations)
+        {
+            var projection = registration.Start(serviceProvider, store, _stopping.Token);
+
+            started.Add(projection.Run);
+            watching.Add(WatchAsync(projection));
+        }
+
+        _started = [.. started];
         runs.Replace(_started);
-        _watching = [.. _started.Select(WatchAsync)];
+        _watching = [.. watching];
 
         return Task.CompletedTask;
     }
@@ -57,6 +75,12 @@ internal sealed class ProjectionHostedService(
     // 10, the host throws nothing for a BackgroundService, and so the kit throws nothing either.
     // The host only knows the BackgroundServices it holds itself, so the kit throws from here,
     // which the host passes on from RunAsync, StopAsync, and WaitForShutdownAsync.
+    //
+    // The watching of a run disposes of the projection that the kit created for it, so a failure to
+    // dispose of one is thrown as well, as the container throws a failure to dispose of what it
+    // holds, unless a run failed on .NET 11, whose failure says why the application stopped. Only
+    // the watching that has ended is asked for it, since the rest ends once the application has
+    // given up waiting, and its failure is lost then, as that of a BackgroundService is.
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         await _stopping.CancelAsync().ConfigureAwait(false);
@@ -66,6 +90,8 @@ internal sealed class ProjectionHostedService(
 #if NET11_0_OR_GREATER
         ThrowFailures();
 #endif
+
+        await Task.WhenAll(_watching.Where(watching => watching.IsCompleted)).ConfigureAwait(false);
     }
 
 #if NET11_0_OR_GREATER
@@ -103,25 +129,44 @@ internal sealed class ProjectionHostedService(
     // that, the application stops, as it does when a BackgroundService fails, so that whatever
     // runs the application can start it anew. A run that ends because the application stops has no
     // failure, so it stops nothing.
-    private async Task WatchAsync(ProjectionRun run)
+    //
+    // Once the run has ended, nothing uses its projection anymore, so the projection that the kit
+    // created for it is disposed of then, after the application has been asked to stop, so that a
+    // projection that takes long to be disposed of does not hold that up.
+    private async Task WatchAsync(StartedProjection started)
     {
+        var run = started.Run;
+
         await run.Completion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
-        if (FailureOf(run) is not { } failure)
+        if (FailureOf(run) is { } failure)
         {
-            return;
+            if (run.Name is null)
+            {
+                StoreLog.UnnamedProjectionStopsTheApplication(logger, failure, run.Subject);
+            }
+            else
+            {
+                StoreLog.ProjectionStopsTheApplication(logger, failure, run.Name, run.Subject);
+            }
+
+            lifetime.StopApplication();
         }
 
-        if (run.Name is null)
-        {
-            StoreLog.UnnamedProjectionStopsTheApplication(logger, failure, run.Subject);
-        }
-        else
-        {
-            StoreLog.ProjectionStopsTheApplication(logger, failure, run.Name, run.Subject);
-        }
+        await DisposeOfCreatedAsync(started.Created).ConfigureAwait(false);
+    }
 
-        lifetime.StopApplication();
+    // Asynchronously, if it can, as the container disposes of what it holds.
+    private static async ValueTask DisposeOfCreatedAsync(object? created)
+    {
+        if (created is IAsyncDisposable asyncDisposable)
+        {
+            await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+        }
+        else if (created is IDisposable disposable)
+        {
+            disposable.Dispose();
+        }
     }
 
     // The failure that a run ended with, or null for a run that ended because the application

@@ -56,11 +56,6 @@ internal static class StatusTable
         return (StatusCodes.Status500InternalServerError, exception);
     }
 
-    // Whether a row matches anywhere in the exception, rather than the status of every other
-    // exception, which says that the application made a mistake.
-    public static bool HasStatusOfItsOwn(Exception exception) =>
-        Array.Exists(Rows, row => Find(exception, row.Matches) is not null);
-
     // Searches the exception and everything it holds, depth first and in order, as errors.Is does
     // in Go. An aggregate holds its inner exceptions, the first of which is its InnerException as
     // well, so only they are searched.

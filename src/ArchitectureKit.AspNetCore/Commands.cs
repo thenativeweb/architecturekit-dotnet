@@ -38,19 +38,17 @@ internal static class Commands
                 {
                     fields = await adding(handled, httpContext.RequestAborted).ConfigureAwait(false);
                 }
-                catch (Exception exception) when (StatusTable.HasStatusOfItsOwn(exception))
+                catch (Exception exception)
                 {
                     // The command has succeeded, which the caller has to learn, so that it does
                     // not simply try again, together with the revision to read its own write with.
-                    // A value that came with the failure cannot be told from one that did not, so
-                    // the answer has no fields at all.
+                    // This holds for every exception, as for every error in Go: one without a
+                    // status of its own may be a failure at runtime, such as a service that cannot
+                    // be reached, as well as a mistake of the application, and even a mistake does
+                    // not undo the command, while the log still shows it. A value that came with
+                    // the failure cannot be told from one that did not, so the answer has no
+                    // fields at all.
                     Failures.LogIncompleteAnswer(httpContext, exception);
-                }
-                catch (Exception exception)
-                {
-                    await Failures.AnswerAsync(httpContext, exception).ConfigureAwait(false);
-
-                    return;
                 }
             }
 

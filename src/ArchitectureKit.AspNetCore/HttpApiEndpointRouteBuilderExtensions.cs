@@ -33,10 +33,10 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// the revision, such as an ID that the command made up. They are encoded with the JSON options
     /// of the application, and have to be a JSON object without a key <c>revision</c>, which the
     /// kit adds itself, or <see langword="null"/> for none. Fields that cannot be used are a mistake
-    /// of the application, and answered with 500. If <paramref name="adding"/> fails with an
-    /// exception that has a status of its own (see <see cref="HttpApi.StatusFor"/>), the command has
-    /// succeeded nonetheless, so it is answered with the revision alone, and the failure is logged.
-    /// Any other exception is a mistake of the application, and answered with 500.
+    /// of the application, and answered with 500. If <paramref name="adding"/> throws an exception,
+    /// whichever it is, the command has succeeded nonetheless, so it is answered with the revision
+    /// alone, and the exception is logged, since a caller that took a failure for a reason to send
+    /// the command again would store its events twice.
     /// </para>
     /// </remarks>
     /// <typeparam name="TRequest">The type to read the body into.</typeparam>

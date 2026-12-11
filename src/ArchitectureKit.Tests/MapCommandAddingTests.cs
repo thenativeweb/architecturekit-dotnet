@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -305,21 +306,43 @@ public class MapCommandAddingTests(DatabaseFixture database)
         Assert.Same(failure, entry.Exception);
     }
 
-    // An exception that the status table does not know is a mistake of the application, as it is
-    // anywhere else.
-    [Fact]
-    public async Task AnswersAFailureOfAddingWithoutAStatusWith500()
+    // An exception without a status of its own is answered the same way, whether it is a failure
+    // at runtime, such as a service that cannot be reached, or a mistake of the application, since
+    // the command has succeeded either way, and a caller that took a failure for a reason to send
+    // it again would store its events twice.
+    [Theory]
+    [InlineData("a failure at runtime", false)]
+    [InlineData("a failure at runtime", true)]
+    [InlineData("a mistake of the application", false)]
+    [InlineData("a mistake of the application", true)]
+    public async Task AnswersWithTheRevisionAloneWhenAddingFailsWithoutAStatus(string kind, bool isAsynchronous)
     {
-        var failure = new InvalidOperationException("The cover is not loaded.");
-        await using var application = await AddingAsync(_ => throw failure);
+        Exception failure = kind == "a failure at runtime"
+            ? new HttpRequestException("Connection refused (catalog:8080)")
+            : new InvalidOperationException("The cover is not loaded.");
+        await using var application = isAsynchronous
+            ? await StartAsync(endpoints =>
+                endpoints.MapCommand(
+                    "POST",
+                    "/books/{id}/borrow",
+                    (HttpContext httpContext, BorrowRequest request, NoUser _) => new BorrowBook(BookOf(httpContext), request.Reader),
+                    NothingToDoDecider,
+                    async (handled, cancellationToken) =>
+                    {
+                        await Task.Delay(1, cancellationToken);
+
+                        throw failure;
+                    }))
+            : await AddingAsync(_ => throw failure);
 
         using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal(InternalText, await BodyOf(response));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("""{"revision":""}""" + "\n", await BodyOf(response));
 
         var entry = Assert.Single(Logs(application));
-        Assert.Equal(100, entry.Id.Id);
+        Assert.Equal(102, entry.Id.Id);
+        Assert.Equal(LogLevel.Error, entry.Level);
         Assert.Same(failure, entry.Exception);
     }
 

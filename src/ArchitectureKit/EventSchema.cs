@@ -7,10 +7,27 @@ namespace ArchitectureKit;
 /// The schema of an event type, for its registration with the database, which then checks every
 /// event of the type against it.
 /// </summary>
+/// <remarks>
+/// Two schemas are equal if they belong to the same event type and hold the same JSON.
+/// </remarks>
 /// <param name="EventType">The event type the schema belongs to.</param>
 /// <param name="Schema">The JSON schema of the data of the events of the type.</param>
 public sealed record EventSchema(string EventType, JsonObject Schema)
 {
+    // A record compares a JsonObject by reference, so two schemas derived alike, or the schemas of
+    // a state, which it copies whenever they are read, would never be equal. So the schemas are
+    // compared by their JSON, as an UpcastEvent compares its data.
+    /// <inheritdoc/>
+    public bool Equals(EventSchema? other) =>
+        other is not null
+        && string.Equals(EventType, other.EventType, StringComparison.Ordinal)
+        && JsonNode.DeepEquals(Schema, other.Schema);
+
+    // The schema is left out, since it can be changed, which would change the hash code of a schema
+    // that is a key of a dictionary. Equal schemas have equal hash codes all the same.
+    /// <inheritdoc/>
+    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(EventType);
+
     /// <summary>
     /// Returns the schema of the event type <typeparamref name="TEvent"/>: its own schema, if it
     /// implements <see cref="IDescribesSchema"/>, and the derived one otherwise (see

@@ -435,7 +435,7 @@ public class InMemoryViewTests(DatabaseFixture database)
 
         var exception = Assert.Throws<PermanentException>(() => view.Update(Event("2"), "42", _ => null!));
 
-        Assert.Equal("The change of the event 2 returned null.", exception.Message);
+        Assert.Equal("The change of the event '2' returned null.", exception.Message);
         Assert.Throws<PermanentException>(() => view.Upsert(Event("2"), "23", book => book!));
         Assert.Throws<PermanentException>(() => view.UpdateWhere(Event("2"), _ => true, _ => null!));
         Assert.Equal(["42"], await IdsInAsync(view));

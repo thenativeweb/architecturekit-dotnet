@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using ArchitectureKit.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -16,6 +17,8 @@ namespace ArchitectureKit.Tests;
 
 public class MapQueryTests
 {
+    private const string HttpResultText = "The result must not be an IResult, which would be encoded rather than executed; for another status code, throw the exception that stands for it, such as a NotFoundException.";
+
     private static readonly Func<FindBooks, CancellationToken, Task<IReadOnlyList<string>>> FindingBooks =
         (query, _) => Task.FromResult<IReadOnlyList<string>>([$"{query.Title} for {query.User}"]);
 
@@ -229,6 +232,52 @@ public class MapQueryTests
         var entry = Assert.Single(Logs(application));
         Assert.Equal(100, entry.Id.Id);
         Assert.Equal("The result must not be a task, which would not be awaited; await it before answering with it.", entry.Exception?.Message);
+    }
+
+    // An IResult of ASP.NET Core, such as the one of Results.NotFound, would be encoded as JSON
+    // rather than executed, so that the caller would get 200 and the internals of the result, so it
+    // fails when it is mapped, as a task does. For another status code, the kit has its exceptions.
+    [Theory]
+    [InlineData("an IResult")]
+    [InlineData("a typed result")]
+    [InlineData("a union of results")]
+    public async Task RefusesAnIResultAsTheResult(string result)
+    {
+        await using var application = await StartAsync(_ => { });
+
+        var exception = result switch
+        {
+            "an IResult" => Refuse(Results.NotFound()),
+            "a typed result" => Refuse(TypedResults.Ok("Dune")),
+            _ => Refuse<Results<Ok<string>, NotFound>>(TypedResults.NotFound()),
+        };
+
+        Assert.Equal("answer", exception.ParamName);
+        Assert.Equal($"{HttpResultText} (Parameter 'answer')", exception.Message);
+
+        ArgumentException Refuse<TResult>(TResult value) =>
+            Assert.Throws<ArgumentException>(() =>
+                application.MapQuery("/books", (HttpContext _, FindBooksRequest request, NoUser _) => new FindBooks(request.Title, "anyone"), (FindBooks _, CancellationToken _) => Task.FromResult(value)));
+    }
+
+    // An IResult behind a declared type of object is only seen when the query is answered, which it
+    // is then with 500, as a result that cannot be encoded.
+    [Fact]
+    public async Task AnswersAnIResultBehindObjectAsTheResultWith500()
+    {
+        await using var application = await StartAsync(endpoints =>
+            endpoints.MapQuery(
+                "/books",
+                (HttpContext _, FindBooksRequest request, NoUser _) => new FindBooks(request.Title, "anyone"),
+                (FindBooks _, CancellationToken _) => Task.FromResult<object>(Results.NotFound())));
+
+        using var response = await SendAsync(application, "QUERY", "/books", """{"title":"Dune"}""");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+
+        var entry = Assert.Single(Logs(application));
+        Assert.Equal(100, entry.Id.Id);
+        Assert.Equal(HttpResultText, entry.Exception?.Message);
     }
 
     // The null-forgiving operator passes what a caller without nullable reference types can pass.

@@ -51,7 +51,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <param name="adding">
     /// Adds fields to the answer, next to the revision, once the command succeeded, or
     /// <see langword="null"/> for none. It must not return a task; for an asynchronous one, pass one
-    /// that takes the token of the request, as <c>async (handled, cancellationToken)</c> does.
+    /// that takes the token of the request, as <c>async (handled, cancellationToken)</c> does. Its
+    /// fields must not be an <see cref="IResult"/>, which would be encoded rather than executed.
     /// </param>
     /// <returns>A builder to configure the endpoint further.</returns>
     /// <exception cref="ArgumentNullException">
@@ -100,7 +101,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <param name="adding">
     /// Adds fields to the answer, next to the revision, once the command succeeded, or
     /// <see langword="null"/> for none. It must not return a task; for an asynchronous one, pass one
-    /// that takes the token of the request, as <c>async (handled, cancellationToken)</c> does.
+    /// that takes the token of the request, as <c>async (handled, cancellationToken)</c> does. Its
+    /// fields must not be an <see cref="IResult"/>, which would be encoded rather than executed.
     /// </param>
     /// <returns>A builder to configure the endpoint further.</returns>
     /// <exception cref="ArgumentNullException">
@@ -144,7 +146,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <param name="decider">Decides on the command.</param>
     /// <param name="adding">
     /// Adds fields to the answer, next to the revision, once the command succeeded, and gets the
-    /// token of the request. The fields must not be a task, which would not be awaited.
+    /// token of the request. The fields must not be a task, which would not be awaited, nor an
+    /// <see cref="IResult"/>, which would be encoded rather than executed.
     /// </param>
     /// <returns>A builder to configure the endpoint further.</returns>
     /// <exception cref="ArgumentNullException">
@@ -193,7 +196,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <param name="decider">Decides on the command.</param>
     /// <param name="adding">
     /// Adds fields to the answer, next to the revision, once the command succeeded, and gets the
-    /// token of the request. The fields must not be a task, which would not be awaited.
+    /// token of the request. The fields must not be a task, which would not be awaited, nor an
+    /// <see cref="IResult"/>, which would be encoded rather than executed.
     /// </param>
     /// <returns>A builder to configure the endpoint further.</returns>
     /// <exception cref="ArgumentNullException">
@@ -261,7 +265,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// </exception>
     /// <exception cref="ArgumentException">
     /// <typeparamref name="TResult"/> is a task, which would not be awaited, as for an <c>async</c>
-    /// function that returns a task without awaiting it.
+    /// function that returns a task without awaiting it, or an <see cref="IResult"/>, which would be
+    /// encoded rather than executed.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function determines a user of type <typeparamref name="TUser"/>, with
@@ -307,7 +312,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// </exception>
     /// <exception cref="ArgumentException">
     /// <typeparamref name="TResult"/> is a task, which would not be awaited, as for an <c>async</c>
-    /// function that returns a task without awaiting it.
+    /// function that returns a task without awaiting it, or an <see cref="IResult"/>, which would be
+    /// encoded rather than executed.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function determines a user of type <typeparamref name="TUser"/>, with
@@ -332,6 +338,12 @@ public static class HttpApiEndpointRouteBuilderExtensions
         if (TaskType.Is(typeof(TResult)))
         {
             throw new ArgumentException(Queries.TaskResultText, nameof(answer));
+        }
+
+        // A result that is an IResult would fail on every request as well, so it fails here, too.
+        if (HttpResultType.Is(typeof(TResult)))
+        {
+            throw new ArgumentException(Queries.HttpResultText, nameof(answer));
         }
 
         _ = UserFunction<TUser>.Of(endpoints.ServiceProvider);

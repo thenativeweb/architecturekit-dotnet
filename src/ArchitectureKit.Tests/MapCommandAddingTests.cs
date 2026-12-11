@@ -28,6 +28,8 @@ public class MapCommandAddingTests(DatabaseFixture database)
 
     private const string TaskText = "The fields of the answer to a command must not be a task, which would not be awaited; await it in a function that takes the token of the request, as async (handled, cancellationToken) does.";
 
+    private const string HttpResultText = "The fields of the answer to a command must not be an IResult, which would be encoded rather than executed; for an answer of your own, handle the command with HttpApi.HandleAsync in a handler of your own.";
+
     private static readonly State<Book> BookState =
         new State<Book>(new Book(null))
             .Evolve<BookBorrowed>((book, borrowed) => book with { Reader = borrowed.Reader });
@@ -283,6 +285,41 @@ public class MapCommandAddingTests(DatabaseFixture database)
         var entry = Assert.Single(Logs(application));
         Assert.Equal(100, entry.Id.Id);
         Assert.Equal(TaskText, entry.Exception?.Message);
+        Assert.Null(entry.Exception?.InnerException);
+    }
+
+    // An IResult of ASP.NET Core, such as the one of Results.Created, would be encoded next to the
+    // revision rather than executed, so that the caller would get 200 and the internals of the
+    // result, so it is refused as fields that cannot be used, from a synchronous function as from
+    // an asynchronous one.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnswersAnIResultAsTheFieldsWith500(bool isAsynchronous)
+    {
+        await using var application = isAsynchronous
+            ? await StartAsync(endpoints =>
+                endpoints.MapCommand(
+                    "POST",
+                    "/books/{id}/borrow",
+                    (HttpContext httpContext, BorrowRequest request, NoUser _) => new BorrowBook(BookOf(httpContext), request.Reader),
+                    NothingToDoDecider,
+                    async (handled, cancellationToken) =>
+                    {
+                        await Task.Delay(1, cancellationToken);
+
+                        return TypedResults.Created("/books/42", new { reader = handled.Command.Reader });
+                    }))
+            : await AddingAsync(_ => Results.Created("/books/42", new { id = 42 }));
+
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(InternalText, await BodyOf(response));
+
+        var entry = Assert.Single(Logs(application));
+        Assert.Equal(100, entry.Id.Id);
+        Assert.Equal(HttpResultText, entry.Exception?.Message);
         Assert.Null(entry.Exception?.InnerException);
     }
 

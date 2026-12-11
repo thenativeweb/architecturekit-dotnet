@@ -370,7 +370,10 @@ public class ProjectionHostingTests(DatabaseFixture database)
         Assert.Equal(stored[0], exception.EventId);
         Assert.Same(failure, exception.InnerException);
 
-        await host.StopAsync(TestContext.Current.CancellationToken);
+        var thrown = await StopFailedAsync(host);
+#if NET11_0_OR_GREATER
+        Assert.Same(exception, thrown);
+#endif
     }
 
     [Fact]
@@ -392,7 +395,62 @@ public class ProjectionHostingTests(DatabaseFixture database)
         Assert.Equal(4, record.Id.Id);
         Assert.Equal($"The projection of the subject '{subject}' failed, so the application stops.", record.Message);
 
-        await host.StopAsync(TestContext.Current.CancellationToken);
+        await StopFailedAsync(host);
+    }
+
+    // On .NET 11, the run of the application ends with the failure of a BackgroundService, so that
+    // the process does not end with the exit code of a success, and so it does with the failure of
+    // a projection. On .NET 10, it ends as usual, as it does there for a BackgroundService.
+    [Fact]
+    public async Task EndsTheRunOfTheApplicationWithTheFailureOfAProjectionAsForABackgroundService()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var failure = new InvalidOperationException("The shelf is on fire.");
+        var builder = Builder();
+        builder.Services.AddProjection(Subjects.Exact(subject), _ => Projection.From((_, _) => throw failure));
+        using var host = builder.Build();
+
+        var running = host.RunAsync(TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+#if NET11_0_OR_GREATER
+        var exception = await Assert.ThrowsAsync<ProjectionFailedException>(() => running);
+        Assert.Same(failure, exception.InnerException);
+#else
+        await running;
+#endif
+    }
+
+    // Several runs that failed end the run of the application with all their failures, in the
+    // order the projections were registered, as several failed BackgroundServices do.
+    [Fact]
+    public async Task EndsTheRunOfTheApplicationWithTheFailuresOfSeveralProjections()
+    {
+        var shelf = UniqueNames.Subject("projection-hosting");
+        var cellar = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(shelf, new BookAcquired("2001"));
+        await WriteAsync(cellar, new BookAcquired("2002"));
+        var builder = Builder();
+        builder.Services.AddProjection(Subjects.Exact(shelf), _ => Projection.From((_, _) => throw new InvalidOperationException("The shelf is on fire.")));
+        builder.Services.AddProjection(Subjects.Exact(cellar), _ => Projection.From((_, _) => throw new InvalidOperationException("The cellar is flooded.")));
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        var runs = host.Services.GetRequiredService<ProjectionRuns>();
+        await Task.WhenAll(runs.Select(run => run.Completion)).WaitAsync(Patience, TestContext.Current.CancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        Assert.All(runs, run => Assert.True(run.Completion.IsFaulted));
+
+        var thrown = await StopFailedAsync(host);
+
+#if NET11_0_OR_GREATER
+        var exception = Assert.IsType<AggregateException>(thrown);
+        Assert.StartsWith("Several projections failed, so the application stopped. (", exception.Message);
+        Assert.Equal(
+            ["The shelf is on fire.", "The cellar is flooded."],
+            exception.InnerExceptions.Select(inner => Assert.IsType<ProjectionFailedException>(inner).InnerException?.Message));
+#else
+        Assert.Null(thrown);
+#endif
     }
 
     // A run that ends because the application stops has no failure. Stopping waits until that is
@@ -416,6 +474,20 @@ public class ProjectionHostingTests(DatabaseFixture database)
         Assert.DoesNotContain(host.Services.GetFakeLogCollector().GetSnapshot(), record => record.Level == LogLevel.Critical);
 
         await host.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    // Stops a host whose projection has failed. On .NET 11, the host throws the failure of a
+    // BackgroundService once it has stopped, and so it does for a projection, while on .NET 10, it
+    // throws neither, so the failure is only returned on .NET 11.
+    private static async Task<Exception?> StopFailedAsync(IHost host)
+    {
+#if NET11_0_OR_GREATER
+        return await Assert.ThrowsAnyAsync<Exception>(() => host.StopAsync(TestContext.Current.CancellationToken));
+#else
+        await host.StopAsync(TestContext.Current.CancellationToken);
+
+        return null;
+#endif
     }
 
     private HostApplicationBuilder Builder()

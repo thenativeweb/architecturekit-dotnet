@@ -41,11 +41,16 @@ internal static class StatusTable
     // Returns the status, and the exception that decided it, whose text a caller may be told. A
     // cancellation means that the caller went away only if it did: anything else that gave up on
     // its behalf, such as a timeout of the application, is a failure of the server.
+    //
+    // The search ends at a permanent failure that the kit made around a failure of code that is
+    // not its own, since the kit has decided what that failure means (see
+    // PermanentException.HasForeignCause). Only the status is decided like this, while Find, which
+    // looks for what an exception carries, still searches everything.
     public static (int Status, Exception Deciding) Decide(Exception exception, bool hasCallerGoneAway)
     {
         foreach (var row in Rows)
         {
-            if (Find(exception, row.Matches) is { } deciding)
+            if (Search(exception, row.Matches, isLeaf: candidate => candidate is PermanentException { HasForeignCause: true }) is { } deciding)
             {
                 var isFailureOfTheServer = row.Status == StatusCodes.Status499ClientClosedRequest && !hasCallerGoneAway;
 
@@ -56,21 +61,29 @@ internal static class StatusTable
         return (StatusCodes.Status500InternalServerError, exception);
     }
 
+    public static Exception? Find(Exception exception, Func<Exception, bool> matches) =>
+        Search(exception, matches, isLeaf: _ => false);
+
     // Searches the exception and everything it holds, depth first and in order, as errors.Is does
-    // in Go. An aggregate holds its inner exceptions, the first of which is its InnerException as
-    // well, so only they are searched.
-    public static Exception? Find(Exception exception, Func<Exception, bool> matches)
+    // in Go, apart from what a leaf holds. An aggregate holds its inner exceptions, the first of
+    // which is its InnerException as well, so only they are searched.
+    private static Exception? Search(Exception exception, Func<Exception, bool> matches, Func<Exception, bool> isLeaf)
     {
         if (matches(exception))
         {
             return exception;
         }
 
+        if (isLeaf(exception))
+        {
+            return null;
+        }
+
         if (exception is AggregateException aggregate)
         {
             foreach (var inner in aggregate.InnerExceptions)
             {
-                if (Find(inner, matches) is { } found)
+                if (Search(inner, matches, isLeaf) is { } found)
                 {
                     return found;
                 }
@@ -79,7 +92,7 @@ internal static class StatusTable
             return null;
         }
 
-        return exception.InnerException is { } innerException ? Find(innerException, matches) : null;
+        return exception.InnerException is { } innerException ? Search(innerException, matches, isLeaf) : null;
     }
 
     private sealed record Row(Func<Exception, bool> Matches, int Status);

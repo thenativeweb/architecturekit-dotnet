@@ -1165,7 +1165,7 @@ public sealed class Store
         }
         catch (Exception exception)
         {
-            throw new UnverifiedException($"The event {Quoted.Of(@event.Id)} on the subject {Quoted.Of(@event.Subject)} could not be verified.", exception);
+            throw new UnverifiedException($"The event {Quoted.Of(@event.Id)} on the subject {Quoted.Of(@event.Subject)} could not be verified.", exception) { HasForeignCause = true };
         }
     }
 }

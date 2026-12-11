@@ -22,16 +22,28 @@ public class OutcomeUnknownException : Exception
 {
     private const string DefaultMessage = "The outcome of a write is unknown, since its events may have been stored.";
 
+    /// <summary>
+    /// Creates the exception with the message <c>The outcome of a write is unknown, since its events may have been stored.</c>
+    /// </summary>
     public OutcomeUnknownException()
         : base(DefaultMessage)
     {
     }
 
+    /// <summary>
+    /// Creates the exception with the given message.
+    /// </summary>
+    /// <param name="message">What went wrong.</param>
     public OutcomeUnknownException(string message)
         : base(message)
     {
     }
 
+    /// <summary>
+    /// Creates the exception with the given message and the exception that caused it.
+    /// </summary>
+    /// <param name="message">What went wrong.</param>
+    /// <param name="innerException">The exception that caused it.</param>
     public OutcomeUnknownException(string message, Exception innerException)
         : base(message, innerException)
     {

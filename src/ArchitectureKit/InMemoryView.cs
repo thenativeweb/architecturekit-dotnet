@@ -542,7 +542,7 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>, IRevisi
         while (!HasReached(revision, out seenNewer));
     }
 
-    private static PermanentException ChangeReturnedNull(AppliedEvent applied) => new($"The change of the event {applied.Id} returned null.");
+    private static PermanentException ChangeReturnedNull(AppliedEvent applied) => new($"The change of the event {Quoted.Of(applied.Id)} returned null.");
 
     // A key comes from the data of an event, so it is quoted as every text from outside is, and it
     // is written invariantly, so that a message reads the same on every machine, whatever its

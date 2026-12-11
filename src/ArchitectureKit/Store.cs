@@ -290,10 +290,9 @@ public sealed class Store
     /// <returns>A task that completes once every event is applied.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="projection"/> is transactional as well, so catch up with it with <see cref="CatchUpTransactionalProjectionAsync"/>.</exception>
-    /// <exception cref="NotARevisionException">The checkpoint is not a revision.</exception>
     /// <exception cref="ProjectionFailedException">The projection failed to apply an event.</exception>
     /// <exception cref="TransientException">Reading failed for now, and may succeed later.</exception>
-    /// <exception cref="PermanentException">Reading failed, and will fail again.</exception>
+    /// <exception cref="PermanentException">Reading failed, and will fail again, or the checkpoint is not a revision.</exception>
     /// <exception cref="UnverifiedException">An event failed its verification.</exception>
     /// <exception cref="OperationCanceledException">Catching up was canceled, so that the read model is only partly built.</exception>
     public Task CatchUpResumableProjectionAsync(Subjects subjects, IResumableProjection projection, CancellationToken cancellationToken = default)
@@ -323,10 +322,9 @@ public sealed class Store
     /// <param name="cancellationToken">The token to cancel catching up with, which the projection is handed as well.</param>
     /// <returns>A task that completes once every event is applied.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="subjects"/> or <paramref name="projection"/> is null.</exception>
-    /// <exception cref="NotARevisionException">The checkpoint is not a revision.</exception>
     /// <exception cref="ProjectionFailedException">The projection failed to apply an event, or to roll back.</exception>
     /// <exception cref="TransientException">Reading failed for now, and may succeed later.</exception>
-    /// <exception cref="PermanentException">Reading failed, and will fail again.</exception>
+    /// <exception cref="PermanentException">Reading failed, and will fail again, or the checkpoint is not a revision.</exception>
     /// <exception cref="UnverifiedException">An event failed its verification.</exception>
     /// <exception cref="OperationCanceledException">Catching up was canceled, so that the read model is only partly built.</exception>
     public Task CatchUpTransactionalProjectionAsync(Subjects subjects, ITransactionalProjection projection, CancellationToken cancellationToken = default)
@@ -398,6 +396,13 @@ public sealed class Store
 
         return Start(subjects, new ResumableWriter(projection), () => projection.CatchUpBatchSize, options, cancellationToken);
     }
+
+    // Refuses the type of a projection that is transactional as well, as StartProjection and
+    // StartResumableProjection refuse an instance of it, with the same exception, for the container,
+    // which checks the type of a projection before it creates one, so that it never creates one it
+    // cannot start, which nothing would dispose of, since it would have no run that ends.
+    internal static void RefuseStartingTransactional(Type projection) =>
+        Projection.RefuseTransactional(projection, StartingLikeThis, InsteadStartTransactionally);
 
     /// <summary>
     /// Runs the projection in the background, as <see cref="StartProjection"/> does, but from its
@@ -860,7 +865,18 @@ public sealed class Store
         var checkpoint = await writer.GetCheckpointAsync(cancellationToken).ConfigureAwait(false);
         if (checkpoint is not null)
         {
-            _ = Revision.Parse(checkpoint);
+            // The checkpoint comes from the storage of the projection rather than from a caller, so
+            // one that is not a revision is a permanent failure, as a broken ID that a view or an
+            // envelope holds is, which is answered with 500 rather than as a mistake of the caller,
+            // while the NotARevisionException within it tells what is wrong with the checkpoint.
+            try
+            {
+                _ = Revision.Parse(checkpoint);
+            }
+            catch (NotARevisionException exception)
+            {
+                throw new PermanentException($"The checkpoint {Quoted.Of(checkpoint)} that the projection returned is not a revision.", exception);
+            }
         }
 
         var events = _getClient().ReadEventsAsync(
@@ -1149,7 +1165,7 @@ public sealed class Store
         }
         catch (Exception exception)
         {
-            throw new UnverifiedException($"The event {Quoted.Of(@event.Id)} on the subject {Quoted.Of(@event.Subject)} could not be verified.", exception);
+            throw new UnverifiedException($"The event {Quoted.Of(@event.Id)} on the subject {Quoted.Of(@event.Subject)} could not be verified.", exception) { HasForeignCause = true };
         }
     }
 }

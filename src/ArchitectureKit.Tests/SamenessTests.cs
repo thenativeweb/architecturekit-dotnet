@@ -39,6 +39,7 @@ public class SamenessTests
         { "two sets of the same elements", new HashSet<int> { 1, 2 }, new HashSet<int> { 1, 2 } },
         { "two immutable arrays of the same elements", ImmutableArray.Create(1, 2), ImmutableArray.Create(1, 2) },
         { "two immutable arrays that are not set", default(ImmutableArray<int>), default(ImmutableArray<int>) },
+        { "two JSON elements that are not set", default(JsonElement), default(JsonElement) },
         { "two immutable lists of the same elements", ImmutableList.Create("a", "b"), ImmutableList.Create("a", "b") },
         { "two tuples of lists of the same elements", (1, new List<int> { 1 }), (1, new List<int> { 1 }) },
         { "two objects holding equal numbers", new Box(1), new Box(1) },
@@ -81,6 +82,7 @@ public class SamenessTests
         { "an immutable array that is not set and an empty list", default(ImmutableArray<int>), new List<int>() },
         { "two JSON objects of different content", JsonNode.Parse("""{"a":1}"""), JsonNode.Parse("""{"a":2}""") },
         { "two JSON elements of different content", JsonSerializer.SerializeToElement(new { a = 1 }), JsonSerializer.SerializeToElement(new { a = 2 }) },
+        { "a JSON element that is not set and one that is", default(JsonElement), JsonSerializer.SerializeToElement(new { a = 1 }) },
     };
 
     // Values that the state cache tells apart, since they are of different types, or compared by

@@ -42,4 +42,12 @@ public class PermanentException : Exception
         : base(message, innerException)
     {
     }
+
+    // Marks a failure that the kit made around a failure of code that is not its own, such as the
+    // constructor of an event, an upcaster, or the client, which the kit has sorted as permanent
+    // itself, so that nothing the failure holds decides the status it is answered with, as Go
+    // keeps such a failure as its text only. A failure that the application makes around another
+    // is not marked, since the application may wrap a failure to keep the status of what it holds.
+    // It is a mark rather than a type of its own, so that the kit throws the very type it names.
+    internal bool HasForeignCause { get; init; }
 }

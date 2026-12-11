@@ -123,7 +123,9 @@ public class StoreOptions
     /// </summary>
     /// <remarks>
     /// The function is called on the task of the projection, which waits for it, so it should
-    /// return quickly. An exception it throws ends the run of the projection.
+    /// return quickly. An exception it throws ends the run of the projection. An async lambda
+    /// compiles, but becomes async void, which the projection does not wait for, and whose
+    /// exception ends the process.
     /// </remarks>
     public Action<Reconnect>? ReconnectObserver { get; set; }
 }

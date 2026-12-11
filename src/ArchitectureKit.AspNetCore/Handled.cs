@@ -22,7 +22,9 @@ public static class Handled
     /// </summary>
     /// <remarks>
     /// The command is found wherever the failure is, also within another exception, as its inner
-    /// exception or as one of the inner exceptions of an <see cref="AggregateException"/>.
+    /// exception or as one of the inner exceptions of an <see cref="AggregateException"/>. The
+    /// command is attached to the exception itself, so throw a new exception for every refusal: one
+    /// that is shared between requests carries the command of the request that came last.
     /// </remarks>
     /// <typeparam name="TCommand">The type of the command.</typeparam>
     /// <param name="exception">The failure.</param>
@@ -60,7 +62,9 @@ public static class Handled
 /// returns it.
 /// </summary>
 /// <remarks>
-/// It is an open record, so that a test can build one and compare it.
+/// It is a public record, so that a test can build one. Two that are built alike are still not
+/// equal, since their lists of events are compared by reference, so check the command and the
+/// events instead.
 /// </remarks>
 /// <typeparam name="TCommand">The type of the command.</typeparam>
 /// <param name="Command">The command that was executed.</param>

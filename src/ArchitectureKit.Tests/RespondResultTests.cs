@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
@@ -110,6 +111,13 @@ public class RespondResultTests
     [InlineData("a value task")]
     [InlineData("a value task without a result")]
     [InlineData("a task behind object")]
+    [InlineData("a configured task")]
+    [InlineData("a configured task without a result")]
+    [InlineData("a configured value task")]
+    [InlineData("a configured value task without a result")]
+    [InlineData("a yield")]
+    [InlineData("a configured asynchronous sequence")]
+    [InlineData("a configured task behind object")]
     public async Task AnswersWithAnInternalFailureForATask(string result)
     {
         var exchange = new Exchange("QUERY", "/books");
@@ -122,7 +130,14 @@ public class RespondResultTests
             "a task that is still running" => HttpApi.RespondResultAsync(exchange.HttpContext, running.Task),
             "a value task" => HttpApi.RespondResultAsync(exchange.HttpContext, new ValueTask<int>(1)),
             "a value task without a result" => HttpApi.RespondResultAsync(exchange.HttpContext, ValueTask.CompletedTask),
-            _ => HttpApi.RespondResultAsync<object>(exchange.HttpContext, Task.FromResult(1)),
+            "a task behind object" => HttpApi.RespondResultAsync<object>(exchange.HttpContext, Task.FromResult(1)),
+            "a configured task" => HttpApi.RespondResultAsync(exchange.HttpContext, Task.FromResult(1).ConfigureAwait(true)),
+            "a configured task without a result" => HttpApi.RespondResultAsync(exchange.HttpContext, Task.CompletedTask.ConfigureAwait(true)),
+            "a configured value task" => HttpApi.RespondResultAsync(exchange.HttpContext, new ValueTask<int>(1).ConfigureAwait(true)),
+            "a configured value task without a result" => HttpApi.RespondResultAsync(exchange.HttpContext, ValueTask.CompletedTask.ConfigureAwait(true)),
+            "a yield" => HttpApi.RespondResultAsync(exchange.HttpContext, Task.Yield()),
+            "a configured asynchronous sequence" => HttpApi.RespondResultAsync(exchange.HttpContext, AsyncEnumerable.Empty<int>().ConfigureAwait(true)),
+            _ => HttpApi.RespondResultAsync<object>(exchange.HttpContext, Task.FromResult(1).ConfigureAwait(true)),
         });
 
         Assert.Equal(500, exchange.Status);

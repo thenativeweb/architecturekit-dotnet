@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using ArchitectureKit.Testing;
@@ -97,6 +98,51 @@ public class ViewExtensionsTests
         await view.ExpectItemsAsync(new Shelf("a", ["1", "2"], new() { ["genre"] = "fiction" }));
     }
 
+    // The compiler creates a type of its own for a list of one element and for a list spread from
+    // another one, as a projection may build it, so the lists are compared by their content.
+    [Fact]
+    public async Task AcceptsItemsWhoseListsWereCreatedDifferently()
+    {
+        var view = TaggedView(new Tagged("a", Spread("science-fiction", "classic")), new Tagged("b", Spread("poetry")));
+
+        await view.ExpectItemsAsync(new Tagged("a", ["science-fiction", "classic"]), new Tagged("b", ["poetry"]));
+        await view.ExpectItemsAsync(new Tagged("a", new List<string> { "science-fiction", "classic" }), new Tagged("b", new[] { "poetry" }));
+    }
+
+    [Fact]
+    public async Task ReportsItemsWhoseListsWereCreatedDifferentlyAndHoldOtherElements()
+    {
+        var view = TaggedView(new Tagged("a", Spread("science-fiction")));
+
+        var exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => view.ExpectItemsAsync(new Tagged("a", ["poetry"])));
+
+        Assert.Equal("""The item at index 0 is {"id":"a","tags":["science-fiction"]}, but {"id":"a","tags":["poetry"]} was expected.""", exception.Message);
+    }
+
+    [Fact]
+    public async Task SaysSoIfTwoItemsThatDifferAreWrittenAsTheSameJson()
+    {
+        var view = NoteView(new Note("a", "draft"));
+
+        var exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => view.ExpectItemsAsync(new Note("a", "final")));
+
+        Assert.Equal(
+            """The item at index 0 is {"id":"a"}, but {"id":"a"} was expected. Both are written as the same JSON, so they differ in something it does not show, such as a field that is not written, or the type of a value.""",
+            exception.Message);
+    }
+
+    // An item that cannot be written as JSON is described by its text, which may be the same for
+    // two items that differ, but is no JSON.
+    [Fact]
+    public async Task DoesNotSaySoForItemsThatCannotBeWrittenAsJson()
+    {
+        var view = LoopView(new Loop(1));
+
+        var exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => view.ExpectItemsAsync(new Loop(2)));
+
+        Assert.Equal($"The item at index 0 is {typeof(Loop)}, but {typeof(Loop)} was expected.", exception.Message);
+    }
+
     [Fact]
     public async Task ReportsAnItemThatDiffersOnlyInsideAList()
     {
@@ -174,6 +220,42 @@ public class ViewExtensionsTests
         return view;
     }
 
+    private static InMemoryView<string, Tagged> TaggedView(params Tagged[] items)
+    {
+        var view = new InMemoryView<string, Tagged>(item => item.Id);
+        for (var index = 0; index < items.Length; index++)
+        {
+            view.Insert(Stored.Envelope("/books", $"{index}", new BookShelved()), items[index]);
+        }
+
+        return view;
+    }
+
+    private static InMemoryView<string, Note> NoteView(params Note[] notes)
+    {
+        var view = new InMemoryView<string, Note>(note => note.Id);
+        for (var index = 0; index < notes.Length; index++)
+        {
+            view.Insert(Stored.Envelope("/notes", $"{index}", new BookShelved()), notes[index]);
+        }
+
+        return view;
+    }
+
+    private static InMemoryView<int, Loop> LoopView(params Loop[] loops)
+    {
+        var view = new InMemoryView<int, Loop>(loop => loop.Value);
+        for (var index = 0; index < loops.Length; index++)
+        {
+            view.Insert(Stored.Envelope("/loops", $"{index}", new BookShelved()), loops[index]);
+        }
+
+        return view;
+    }
+
+    // Spreads the values into a list, as a projection that adds to a list does.
+    private static IReadOnlyList<string> Spread(params string[] values) => [.. values];
+
     // A view that hands out the given items, and then fails.
     private sealed class FailingView(Exception failure, params Book[] books) : IView<Book>
     {
@@ -193,6 +275,24 @@ public class ViewExtensionsTests
     public sealed record Book(string Id, string Title);
 
     public sealed record Shelf(string Id, List<string> BookIds, Dictionary<string, string> Labels);
+
+    public sealed record Tagged(string Id, IReadOnlyList<string> Tags);
+
+    public sealed record Note(string Id, [property: JsonIgnore] string Draft);
+
+    // Refers to itself, so it cannot be written as JSON.
+    public sealed class Loop
+    {
+        public Loop(int value)
+        {
+            Value = value;
+            Self = this;
+        }
+
+        public int Value { get; }
+
+        public Loop Self { get; }
+    }
 
     public sealed record BookShelved : IEvent<BookShelved>
     {

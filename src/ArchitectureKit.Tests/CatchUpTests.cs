@@ -6,6 +6,7 @@ using System.Net;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using ArchitectureKit.AspNetCore;
 using EventSourcingDb.Types;
 using Xunit;
 
@@ -150,15 +151,29 @@ public class CatchUpTests(DatabaseFixture database)
         Assert.Equal("exclusive", options.GetProperty("lowerBound").GetProperty("type").GetString());
     }
 
-    [Fact]
-    public async Task RefusesACheckpointThatIsNotARevision()
+    // A checkpoint comes from the storage of the projection rather than from a caller, so one that
+    // is not a revision is a permanent failure, which is answered with 500, as a broken ID that a
+    // view or an envelope holds is, while the NotARevisionException within it tells what is wrong.
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("")]
+    public async Task RefusesACheckpointThatIsNotARevision(string checkpoint)
     {
         var fakeDatabase = new FakeDatabase(_ => FakeDatabase.Events([]));
+        var store = new Store(fakeDatabase.CreateClient(), Source);
 
-        var exception = await Assert.ThrowsAsync<NotARevisionException>(() =>
-            new Store(fakeDatabase.CreateClient(), Source).CatchUpResumableProjectionAsync(Subjects.Exact("/books"), new ResumableCollecting { Checkpoint = "abc" }, TestContext.Current.CancellationToken));
+        var ofResumable = await Assert.ThrowsAsync<PermanentException>(() =>
+            store.CatchUpResumableProjectionAsync(Subjects.Exact("/books"), new ResumableCollecting { Checkpoint = checkpoint }, TestContext.Current.CancellationToken));
+        var ofTransactional = await Assert.ThrowsAsync<PermanentException>(() =>
+            store.CatchUpTransactionalProjectionAsync(Subjects.Exact("/books"), new TransactionalCollecting { Commits = { checkpoint } }, TestContext.Current.CancellationToken));
 
-        Assert.Equal("abc", exception.Revision);
+        foreach (var exception in new[] { ofResumable, ofTransactional })
+        {
+            Assert.Equal($"The checkpoint '{checkpoint}' that the projection returned is not a revision.", exception.Message);
+            Assert.Equal(checkpoint, Assert.IsType<NotARevisionException>(exception.InnerException).Revision);
+            Assert.Equal(500, HttpApi.StatusFor(exception));
+        }
+
         Assert.Empty(fakeDatabase.Requests);
     }
 

@@ -341,7 +341,7 @@ public sealed class State<TState>
         }
         catch (Exception exception)
         {
-            throw new PermanentException($"The data of an event of the type {Quoted.Of(eventType)} cannot be read.", exception);
+            throw new PermanentException($"The data of an event of the type {Quoted.Of(eventType)} cannot be read.", exception) { HasForeignCause = true };
         }
     }
 
@@ -353,7 +353,7 @@ public sealed class State<TState>
         }
         catch (Exception exception)
         {
-            throw new PermanentException($"The data of an event of the type {Quoted.Of(eventType)} cannot be written as JSON.", exception);
+            throw new PermanentException($"The data of an event of the type {Quoted.Of(eventType)} cannot be written as JSON.", exception) { HasForeignCause = true };
         }
     }
 

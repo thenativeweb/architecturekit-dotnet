@@ -97,7 +97,7 @@ public static class Envelope
         }
         catch (Exception exception)
         {
-            throw new PermanentException($"The data of the event {Quoted.Of(eventId)} of the type {Quoted.Of(eventType)} cannot be read.", exception);
+            throw new PermanentException($"The data of the event {Quoted.Of(eventId)} of the type {Quoted.Of(eventType)} cannot be read.", exception) { HasForeignCause = true };
         }
     }
 }

@@ -94,7 +94,7 @@ public sealed class Upcasters
         }
         catch (Exception exception)
         {
-            throw new PermanentException($"Upcasting the event type {Quoted.Of(@event.Type)} failed.", exception);
+            throw new PermanentException($"Upcasting the event type {Quoted.Of(@event.Type)} failed.", exception) { HasForeignCause = true };
         }
 
         // An upcaster may return null although its type says otherwise.

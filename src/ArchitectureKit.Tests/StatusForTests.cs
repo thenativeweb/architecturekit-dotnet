@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using ArchitectureKit.AspNetCore;
 using ArchitectureKit.Testing;
@@ -175,6 +176,42 @@ public class StatusForTests
         Assert.Equal(409, HttpApi.StatusFor(nested));
     }
 
+    // A permanent failure that the kit makes around a failure of code that is not its own, such as
+    // the constructor of an event, an upcaster, or the client, says what that failure means, so
+    // nothing it holds decides the status, as Go keeps such a failure as its text only. A stored
+    // event that its type refuses today is a mistake of the server, not a refusal of the request.
+    [Theory]
+    [InlineData("reading the data of an event for a state")]
+    [InlineData("writing the data of an event for a state")]
+    [InlineData("upcasting an event")]
+    [InlineData("reading the data of an envelope")]
+    [InlineData("writing the data of a decided event")]
+    [InlineData("a failure of the database that holds a timeout")]
+    public void AnswersAPermanentFailureThatTheKitMadeAroundAFailureOfOtherCodeWith500(string site)
+    {
+        var failure = site switch
+        {
+            "reading the data of an event for a state" =>
+                Assert.Throws<PermanentException>(() => new State<int>(0).Evolve<Signed>((count, _) => count + 1).Replay(new Unsigned(""))),
+            "writing the data of an event for a state" =>
+                Assert.Throws<PermanentException>(() => new State<int>(0).Evolve<Lent>((count, _) => count + 1).Replay(new Lent(0))),
+            "upcasting an event" =>
+                Assert.Throws<PermanentException>(() => new Upcasters().Upcast(Signed.EventType, _ => throw new NotFoundException()).Apply(new UpcastEvent(Signed.EventType, new JsonObject()))),
+            "reading the data of an envelope" =>
+                Assert.Throws<PermanentException>(() => Envelope.Decode<Signed>(Stored.Event("/books/1", "0", Signed.EventType, new JsonObject { ["reader"] = "" }))),
+            "writing the data of a decided event" =>
+                Assert.Throws<PermanentException>(() => DecidedEvents.Encode("/books/1", Lent.EventType, new Lent(0))),
+            "a failure of the database that holds a timeout" =>
+                DatabaseFailures.Classify(new TimeoutException("The answer stalled.", new DbApiException(HttpStatusCode.Unauthorized, "unauthorized")), "reading the subject '/books'"),
+            _ => throw new ArgumentException($"The site '{site}' is unknown.", nameof(site)),
+        };
+
+        Assert.IsType<PermanentException>(failure);
+        Assert.NotNull(failure.InnerException);
+        Assert.Equal(500, HttpApi.StatusFor(failure));
+        Assert.Equal(500, HttpApi.StatusFor(new InvalidOperationException("Handling the request failed.", failure)));
+    }
+
     public static TheoryData<string, string, int> FailuresOfTheDatabase => new()
     {
         { "a bad request", "write", 500 },
@@ -309,5 +346,38 @@ public class StatusForTests
     public sealed record NoteTaken(string Text) : IEvent<NoteTaken>
     {
         public static string EventType => "io.architecturekit.test.status-for.note-taken";
+    }
+
+    // Refuses a reader that is empty, as a value object does, so that data stored before the rule
+    // existed cannot be read anymore.
+    public sealed record Signed : IEvent<Signed>
+    {
+        public Signed(string reader)
+        {
+            if (reader.Length == 0)
+            {
+                throw new DomainException("A reader must be named.");
+            }
+
+            Reader = reader;
+        }
+
+        public static string EventType => "io.architecturekit.test.status-for.signed";
+
+        public string Reader { get; }
+    }
+
+    // Has the event type of Signed, but not its rule, as the data stored before the rule existed.
+    public sealed record Unsigned(string Reader) : IEvent<Unsigned>
+    {
+        public static string EventType => Signed.EventType;
+    }
+
+    // Fails while its reader is read for a count of zero, as a property that checks a rule may.
+    public sealed record Lent(int Count) : IEvent<Lent>
+    {
+        public static string EventType => "io.architecturekit.test.status-for.lent";
+
+        public string Reader => Count == 0 ? throw new DomainException("A book must be lent at least once.") : "someone";
     }
 }

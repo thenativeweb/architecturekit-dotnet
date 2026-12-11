@@ -54,6 +54,24 @@ build: clean
 		fi; \
 	done
 
+# The XML documentation is what an IDE shows of the packages, and nothing fails without it, so each
+# package is checked to hold it next to every assembly, for whichever target frameworks it has.
+	@for package in ArchitectureKit ArchitectureKit.Testing ArchitectureKit.AspNetCore; do \
+		files=$$(unzip -Z1 ./build/$$package.${VERSION}.nupkg); \
+		assemblies=$$(echo "$$files" | grep "^lib/.*/$$package\.dll$$"); \
+		if [ -z "$$assemblies" ]; then \
+			echo "The package $$package holds no assembly."; \
+			exit 1; \
+		fi; \
+		for assembly in $$assemblies; do \
+			documentation=$$(echo "$$assembly" | sed 's/\.dll$$/.xml/'); \
+			if ! echo "$$files" | grep -qxF "$$documentation"; then \
+				echo "The package $$package does not hold the XML documentation next to $$assembly."; \
+				exit 1; \
+			fi; \
+		done; \
+	done
+
 .PHONY: analyze \
 		build \
 		clean \

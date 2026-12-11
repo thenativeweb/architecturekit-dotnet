@@ -15,16 +15,28 @@ public class NoItemsException : Exception
 {
     private const string DefaultMessage = "There are no items.";
 
+    /// <summary>
+    /// Creates the exception with the message <c>There are no items.</c>
+    /// </summary>
     public NoItemsException()
         : base(DefaultMessage)
     {
     }
 
+    /// <summary>
+    /// Creates the exception with the given message.
+    /// </summary>
+    /// <param name="message">What went wrong.</param>
     public NoItemsException(string message)
         : base(message)
     {
     }
 
+    /// <summary>
+    /// Creates the exception with the given message and the exception that caused it.
+    /// </summary>
+    /// <param name="message">What went wrong.</param>
+    /// <param name="innerException">The exception that caused it.</param>
     public NoItemsException(string message, Exception innerException)
         : base(message, innerException)
     {

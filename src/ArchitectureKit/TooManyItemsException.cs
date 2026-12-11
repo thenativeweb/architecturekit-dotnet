@@ -16,16 +16,28 @@ public class TooManyItemsException : Exception
 {
     private const string DefaultMessage = "There is more than one item.";
 
+    /// <summary>
+    /// Creates the exception with the message <c>There is more than one item.</c>
+    /// </summary>
     public TooManyItemsException()
         : base(DefaultMessage)
     {
     }
 
+    /// <summary>
+    /// Creates the exception with the given message.
+    /// </summary>
+    /// <param name="message">What went wrong.</param>
     public TooManyItemsException(string message)
         : base(message)
     {
     }
 
+    /// <summary>
+    /// Creates the exception with the given message and the exception that caused it.
+    /// </summary>
+    /// <param name="message">What went wrong.</param>
+    /// <param name="innerException">The exception that caused it.</param>
     public TooManyItemsException(string message, Exception innerException)
         : base(message, innerException)
     {

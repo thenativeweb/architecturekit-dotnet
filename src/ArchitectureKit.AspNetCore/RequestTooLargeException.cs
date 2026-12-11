@@ -14,16 +14,28 @@ public class RequestTooLargeException : Exception
 {
     private const string DefaultMessage = "The request body is too large.";
 
+    /// <summary>
+    /// Creates the exception with the message <c>The request body is too large.</c>
+    /// </summary>
     public RequestTooLargeException()
         : base(DefaultMessage)
     {
     }
 
+    /// <summary>
+    /// Creates the exception with the given message.
+    /// </summary>
+    /// <param name="message">What went wrong.</param>
     public RequestTooLargeException(string message)
         : base(message)
     {
     }
 
+    /// <summary>
+    /// Creates the exception with the given message and the exception that caused it.
+    /// </summary>
+    /// <param name="message">What went wrong.</param>
+    /// <param name="innerException">The exception that caused it.</param>
     public RequestTooLargeException(string message, Exception innerException)
         : base(message, innerException)
     {

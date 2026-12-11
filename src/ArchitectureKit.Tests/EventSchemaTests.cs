@@ -103,6 +103,65 @@ public class EventSchemaTests(DatabaseFixture database)
         Assert.True(JsonNode.DeepEquals(expected.Schema, schema.Schema));
     }
 
+    // A record compares a JsonObject by reference, so two schemas are compared by their JSON
+    // instead, as an UpcastEvent compares its data.
+    [Fact]
+    public void IsEqualToTheSameSchemaDerivedAgain()
+    {
+        Assert.Equal(EventSchema.Of<Incremented>(), EventSchema.Of<Incremented>());
+        Assert.Equal(EventSchema.Of<Noted>(), EventSchema.Of<Noted>());
+        Assert.True(EventSchema.Of<Noted>() == EventSchema.Of<Noted>());
+        Assert.Equal(EventSchema.Of<Noted>().GetHashCode(), EventSchema.Of<Noted>().GetHashCode());
+    }
+
+    [Fact]
+    public void IsEqualToASchemaWrittenByHandThatHoldsTheSameJson()
+    {
+        var written = new EventSchema("io.architecturekit.test.incremented", new JsonObject
+        {
+            ["required"] = new JsonArray("by"),
+            ["properties"] = new JsonObject { ["by"] = new JsonObject { ["minimum"] = 1, ["type"] = "integer" } },
+            ["additionalProperties"] = false,
+            ["type"] = "object",
+        });
+
+        Assert.Equal(written, EventSchema.Of<Incremented>());
+        Assert.Equal(written.GetHashCode(), EventSchema.Of<Incremented>().GetHashCode());
+    }
+
+    [Fact]
+    public void IsNotEqualToASchemaOfAnotherEventTypeOrWithOtherJson()
+    {
+        var schema = EventSchema.Of<Incremented>();
+
+        Assert.NotEqual(schema, schema with { EventType = "io.architecturekit.test.decremented" });
+        Assert.NotEqual(schema, schema with { Schema = new JsonObject { ["type"] = "object" } });
+        Assert.True(schema != schema with { Schema = new JsonObject { ["type"] = "object" } });
+        Assert.False(schema.Equals(null));
+    }
+
+    [Fact]
+    public void HandsOutSchemasOfAStateThatAreEqualEveryTime()
+    {
+        var state = new State<int>(0).Ignore<Incremented>().Ignore<Noted>();
+
+        Assert.Equal(state.Schemas, state.Schemas);
+        Assert.Equal([EventSchema.Of<Incremented>(), EventSchema.Of<Noted>()], state.Schemas);
+    }
+
+    // The schema is a tree that can be changed, which would change the hash code of a schema that
+    // is a key of a dictionary, so the hash code leaves it out.
+    [Fact]
+    public void KeepsItsHashCodeWhenItsSchemaIsChanged()
+    {
+        var schema = EventSchema.Of<Incremented>();
+        var hashCode = schema.GetHashCode();
+
+        schema.Schema["changed"] = true;
+
+        Assert.Equal(hashCode, schema.GetHashCode());
+    }
+
     [Fact]
     public void ReturnsASchemaThatBelongsToTheCaller()
     {

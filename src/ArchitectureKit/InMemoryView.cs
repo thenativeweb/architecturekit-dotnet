@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -345,7 +346,7 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>, IRevisi
                     return Outcome.AlreadyApplied;
                 }
 
-                throw new PermanentException($"The event {applied.Id} inserts an item with the key {key}, which is already taken.");
+                throw new PermanentException($"The event {Quoted.Of(applied.Id)} inserts an item with the key {QuotedKey(key)}, which is already taken.");
             }
 
             Add(key, item, applied);
@@ -386,7 +387,7 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>, IRevisi
             var itemKey = _keyOf(item);
             if (!EqualityComparer<TKey>.Default.Equals(itemKey, key))
             {
-                throw new PermanentException($"The event {applied.Id} upserts an item with the key {itemKey} under the key {key}.");
+                throw new PermanentException($"The event {Quoted.Of(applied.Id)} upserts an item with the key {QuotedKey(itemKey)} under the key {QuotedKey(key)}.");
             }
 
             Add(key, item, applied);
@@ -543,6 +544,11 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>, IRevisi
 
     private static PermanentException ChangeReturnedNull(AppliedEvent applied) => new($"The change of the event {applied.Id} returned null.");
 
+    // A key comes from the data of an event, so it is quoted as every text from outside is, and it
+    // is written invariantly, so that a message reads the same on every machine, whatever its
+    // culture, as a decimal key would otherwise have a comma in German.
+    private static string QuotedKey(TKey key) => Quoted.Of(string.Create(CultureInfo.InvariantCulture, $"{key}"));
+
     // Takes the lock, unless the current thread holds it already, which means that a function the
     // view runs calls the view, which would wait for itself.
     private Lock.Scope EnterLock()
@@ -622,7 +628,7 @@ public sealed class InMemoryView<TKey, TItem> : IKeyedView<TKey, TItem>, IRevisi
         var changedKey = _keyOf(changed);
         if (!EqualityComparer<TKey>.Default.Equals(changedKey, key))
         {
-            throw new PermanentException($"The event {applied.Id} changes the key of an item from {key} to {changedKey}.");
+            throw new PermanentException($"The event {Quoted.Of(applied.Id)} changes the key of an item from {QuotedKey(key)} to {QuotedKey(changedKey)}.");
         }
 
         var stored = WithRevision(changed, applied);

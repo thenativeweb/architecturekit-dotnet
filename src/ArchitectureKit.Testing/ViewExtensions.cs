@@ -51,7 +51,9 @@ public static class ViewExtensions
     /// <remarks>
     /// The items are compared by what they hold rather than with <see cref="object.Equals(object)"/>,
     /// since a record compares a list or a dictionary it holds by reference: two items are the same
-    /// if their fields are, and two lists or dictionaries if their content is.
+    /// if their fields are, two lists or dictionaries if their content is, even if one is a
+    /// <c>List</c> and the other an array, or a type that the compiler creates for a collection
+    /// expression, and two JSON values if their JSON is.
     /// </remarks>
     /// <typeparam name="TItem">The type of the items.</typeparam>
     /// <param name="view">The view.</param>
@@ -81,11 +83,25 @@ public static class ViewExtensions
 
         for (var index = 0; index < expectedItems.Length; index++)
         {
-            if (!Sameness.IsSame(items[index], expectedItems[index]))
+            if (!Sameness.IsSameContent(items[index], expectedItems[index]))
             {
-                throw new ExpectationFailedException($"The item at index {index} is {Described(items[index])}, but {Described(expectedItems[index])} was expected.");
+                throw new ExpectationFailedException(Mismatch(index, items[index], expectedItems[index]));
             }
         }
+    }
+
+    // Two items that differ may still be written as the same JSON, if they differ in a field that is
+    // not written, or in the type of a value, so the message says so, rather than show two
+    // descriptions that look the same and leave the reader to wonder why they fail.
+    private static string Mismatch(int index, object? item, object expected)
+    {
+        var itemJson = JsonOf(item);
+        var expectedJson = JsonOf(expected);
+        var message = $"The item at index {index} is {itemJson ?? TextOf(item)}, but {expectedJson ?? TextOf(expected)} was expected.";
+
+        return itemJson is not null && itemJson == expectedJson
+            ? $"{message} Both are written as the same JSON, so they differ in something it does not show, such as a field that is not written, or the type of a value."
+            : message;
     }
 
     private static string Described<TItem>(IReadOnlyList<TItem> items) =>
@@ -94,7 +110,9 @@ public static class ViewExtensions
     // Writes an item as JSON, which shows what its lists and dictionaries hold, unlike the text of
     // a record. An item that cannot be written as JSON, such as one that refers to itself, is
     // written as its text, so that the description never hides the failure it describes.
-    private static string Described(object? item)
+    private static string Described(object? item) => JsonOf(item) ?? TextOf(item);
+
+    private static string? JsonOf(object? item)
     {
         if (item is null)
         {
@@ -107,7 +125,9 @@ public static class ViewExtensions
         }
         catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
         {
-            return item.ToString() ?? item.GetType().Name;
+            return null;
         }
     }
+
+    private static string TextOf(object? item) => item?.ToString() ?? item?.GetType().Name ?? "null";
 }

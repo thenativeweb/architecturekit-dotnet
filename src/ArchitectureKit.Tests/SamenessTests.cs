@@ -1,12 +1,17 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Xunit;
 
 namespace ArchitectureKit.Tests;
 
 // Whether two values are the same, as the state cache compares the initial values of two states
-// of the same type. Every pair is checked both ways.
+// of the same type, and whether they hold the same content, as ExpectItemsAsync compares items.
+// Every pair is checked both ways.
 public class SamenessTests
 {
     public static TheoryData<string, object?, object?> SameValues => new()
@@ -64,13 +69,48 @@ public class SamenessTests
         { "two immutable arrays of different elements", ImmutableArray.Create(1), ImmutableArray.Create(2) },
         { "an immutable array that is not set and an empty one", default(ImmutableArray<int>), ImmutableArray<int>.Empty },
         { "two objects holding numbers of different types", new Box(1), new Box(1L) },
-        { "a list and an array of the same elements", new List<int> { 1 }, new[] { 1 } },
         { "a reference that appears twice and two references to different values", Twice(new Box(1)), new[] { new Box(1), new Box(2) } },
+        { "a list and an array of different elements", new List<int> { 1 }, new[] { 2 } },
+        { "a list and an array of different lengths", new List<int> { 1 }, new[] { 1, 2 } },
+        { "a dictionary and an immutable dictionary with different values", new Dictionary<string, int> { ["a"] = 1 }, ImmutableDictionary.CreateRange([KeyValuePair.Create("a", 2)]) },
+        { "a dictionary and a list of its entries", new Dictionary<string, int> { ["a"] = 1 }, new List<KeyValuePair<string, int>> { KeyValuePair.Create("a", 1) } },
+        { "a string and an array of its characters", "ab", new[] { 'a', 'b' } },
+        { "a two-dimensional array and a one-dimensional one of the same elements", new[,] { { 1, 2 } }, new[] { 1, 2 } },
+        { "a collection of an application and a list of the same elements", new Tags("imported") { "a" }, new List<string> { "a" } },
+        { "a lazy sequence and a list of the same elements", Enumerable.Range(1, 2).Select(number => number), new List<int> { 1, 2 } },
+        { "an immutable array that is not set and an empty list", default(ImmutableArray<int>), new List<int>() },
+        { "two JSON objects of different content", JsonNode.Parse("""{"a":1}"""), JsonNode.Parse("""{"a":2}""") },
+        { "two JSON elements of different content", JsonSerializer.SerializeToElement(new { a = 1 }), JsonSerializer.SerializeToElement(new { a = 2 }) },
+    };
+
+    // Values that the state cache tells apart, since they are of different types, or compared by
+    // reference, but that hold the same content, so items that hold them are the same.
+    public static TheoryData<string, object?, object?> SameContentsOnly => new()
+    {
+        { "a list and an array of the same elements", new List<int> { 1 }, new[] { 1 } },
+        { "a list and the list that a collection expression creates", new List<string> { "a" }, Single("a") },
+        { "the lists that two collection expressions create", Single("a"), Spread("a") },
+        { "an immutable list and a list of the same elements", ImmutableList.Create("a"), new List<string> { "a" } },
+        { "an immutable array and a list of the same elements", ImmutableArray.Create(1), new List<int> { 1 } },
+        { "a read-only collection and a list of the same elements", new List<int> { 1 }.AsReadOnly(), new List<int> { 1 } },
+        { "a dictionary and an immutable dictionary of the same entries", new Dictionary<string, int> { ["a"] = 1 }, ImmutableDictionary.CreateRange([KeyValuePair.Create("a", 1)]) },
+        { "a dictionary and a frozen dictionary of the same entries", new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }, new Dictionary<string, int> { ["b"] = 2, ["a"] = 1 }.ToFrozenDictionary() },
+        { "two records whose lists were created differently", new Tagged("a", new List<string> { "x", "y" }), new Tagged("a", Spread("x", "y")) },
+        { "two JSON objects of the same content", JsonNode.Parse("""{"a":1,"b":[true]}"""), new JsonObject { ["a"] = 1, ["b"] = new JsonArray(true) } },
+        { "two JSON objects whose properties are in another order", JsonNode.Parse("""{"a":1,"b":2}"""), JsonNode.Parse("""{"b":2,"a":1}""") },
+        { "two JSON values that were made differently", JsonValue.Create(1), JsonNode.Parse("1") },
+        { "two JSON elements of the same content", JsonSerializer.SerializeToElement(new { a = 1 }), JsonSerializer.Deserialize<JsonElement>("""{"a":1}""") },
     };
 
     // An array that holds the same reference twice, which is compared against two references, one
     // after the other, so that a pair of references compared before must not stand for the second.
     private static Box[] Twice(Box box) => [box, box];
+
+    // The compiler creates a type of its own for each kind of collection expression of an interface
+    // type, so a list of one element and a list spread from an array are of two different types.
+    private static IReadOnlyList<string> Single(string value) => [value];
+
+    private static IReadOnlyList<string> Spread(params string[] values) => [.. values];
 
     [Theory]
     [MemberData(nameof(SameValues))]
@@ -90,6 +130,48 @@ public class SamenessTests
 
         Assert.False(Sameness.IsSame(left, right));
         Assert.False(Sameness.IsSame(right, left));
+    }
+
+    [Theory]
+    [MemberData(nameof(SameValues))]
+    [MemberData(nameof(SameContentsOnly))]
+    public void TakesTheContentOfTheseForTheSame(string name, object? left, object? right)
+    {
+        _ = name;
+
+        Assert.True(Sameness.IsSameContent(left, right));
+        Assert.True(Sameness.IsSameContent(right, left));
+    }
+
+    [Theory]
+    [MemberData(nameof(DifferentValues))]
+    public void TellsTheContentOfTheseApart(string name, object? left, object? right)
+    {
+        _ = name;
+
+        Assert.False(Sameness.IsSameContent(left, right));
+        Assert.False(Sameness.IsSameContent(right, left));
+    }
+
+    [Theory]
+    [MemberData(nameof(SameContentsOnly))]
+    public void TellsTheseApartForTheStateCache(string name, object? left, object? right)
+    {
+        _ = name;
+
+        Assert.False(Sameness.IsSame(left, right));
+        Assert.False(Sameness.IsSame(right, left));
+    }
+
+    [Fact]
+    public void EndsACycleOfCollectionsOfDifferentTypes()
+    {
+        var left = new object[1];
+        left[0] = left;
+        var right = new List<object>();
+        right.Add(right);
+
+        Assert.True(Sameness.IsSameContent(left, right));
     }
 
     [Fact]
@@ -137,6 +219,14 @@ public class SamenessTests
     }
 
     public sealed record Shelf(string Genre, List<string> Titles);
+
+    public sealed record Tagged(string Id, IReadOnlyList<string> Tags);
+
+    // A collection of an application, which may hold more than its elements.
+    public sealed class Tags(string source) : List<string>
+    {
+        public string Source { get; } = source;
+    }
 
     public sealed class Secret(string value)
     {

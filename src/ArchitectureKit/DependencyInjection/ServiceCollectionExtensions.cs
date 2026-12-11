@@ -106,6 +106,12 @@ public static class ServiceCollectionExtensions
     /// that live for a scope only. A projection that is transactional as well fails the start of
     /// the application, since <see cref="Store.StartProjection"/> refuses it.
     /// </para>
+    /// <para>
+    /// If the run fails for good, the application stops, as it does when a <c>BackgroundService</c>
+    /// fails. On .NET 11, <c>RunAsync</c>, <c>StopAsync</c>, and <c>WaitForShutdownAsync</c> of the
+    /// host then throw the failure of the run, or an <see cref="AggregateException"/> with the
+    /// failures of several runs, as they do for a <c>BackgroundService</c>.
+    /// </para>
     /// </remarks>
     /// <typeparam name="TProjection">The type of the projection.</typeparam>
     /// <param name="services">The services to add the projection to.</param>

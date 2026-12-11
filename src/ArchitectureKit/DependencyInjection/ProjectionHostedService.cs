@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
@@ -28,6 +29,8 @@ internal sealed class ProjectionHostedService(
 {
     private readonly CancellationTokenSource _stopping = new();
 
+    private ProjectionRun[] _started = [];
+
     private Task[] _watching = [];
 
     // Starting does not wait for the projections to catch up, since an application that waited
@@ -36,25 +39,55 @@ internal sealed class ProjectionHostedService(
     // container, since they run as long as the application does.
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        ProjectionRun[] started = [.. registrations.Select(registration => registration.Start(serviceProvider, store, _stopping.Token))];
+        _started = [.. registrations.Select(registration => registration.Start(serviceProvider, store, _stopping.Token))];
 
-        runs.Replace(started);
-        _watching = [.. started.Select(WatchAsync)];
+        runs.Replace(_started);
+        _watching = [.. _started.Select(WatchAsync)];
 
         return Task.CompletedTask;
     }
 
     // Stopping waits until the runs have ended, or until its token is canceled, since the
-    // application should no longer stop gracefully then, as a BackgroundService does. It throws
-    // neither then nor for a run that failed, again as a BackgroundService does, since such a run
-    // has been logged already. It waits for the watching of the runs rather than for the runs
-    // alone, so that a run that failed meanwhile has been logged once stopping is done.
+    // application should no longer stop gracefully then, as a BackgroundService does, and it does
+    // not throw for that. It waits for the watching of the runs rather than for the runs alone, so
+    // that a run that failed meanwhile has been logged once stopping is done.
+    //
+    // A run that failed is thrown on .NET 11 only, as the host does there for a BackgroundService
+    // that failed, so that the application does not end with the exit code of a success. On .NET
+    // 10, the host throws nothing for a BackgroundService, and so the kit throws nothing either.
+    // The host only knows the BackgroundServices it holds itself, so the kit throws from here,
+    // which the host passes on from RunAsync, StopAsync, and WaitForShutdownAsync.
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         await _stopping.CancelAsync().ConfigureAwait(false);
 
         await Task.WhenAll(_watching).WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+#if NET11_0_OR_GREATER
+        ThrowFailures();
+#endif
     }
+
+#if NET11_0_OR_GREATER
+    // A single failure is thrown as it is, as the host throws the failure of a single
+    // BackgroundService, while several are thrown together, in the order the projections were
+    // registered.
+    private void ThrowFailures()
+    {
+        Exception[] failures = [.. _started.Select(FailureOf).OfType<Exception>()];
+
+        switch (failures.Length)
+        {
+            case 0:
+                return;
+            case 1:
+                ExceptionDispatchInfo.Throw(failures[0]);
+                break;
+            default:
+                throw new AggregateException("Several projections failed, so the application stopped.", failures);
+        }
+    }
+#endif
 
     // The host does not stop a service whose start failed, so the runs that were started before
     // a projection that could not be created would go on. Disposing stops them, since the host
@@ -74,7 +107,7 @@ internal sealed class ProjectionHostedService(
     {
         await run.Completion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
-        if (run.Completion.Exception?.InnerException is not { } failure)
+        if (FailureOf(run) is not { } failure)
         {
             return;
         }
@@ -90,4 +123,8 @@ internal sealed class ProjectionHostedService(
 
         lifetime.StopApplication();
     }
+
+    // The failure that a run ended with, or null for a run that ended because the application
+    // stopped, or that has not ended yet.
+    private static Exception? FailureOf(ProjectionRun run) => run.Completion.Exception?.InnerException;
 }

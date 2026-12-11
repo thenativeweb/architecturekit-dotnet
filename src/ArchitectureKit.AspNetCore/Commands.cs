@@ -76,26 +76,12 @@ internal static class Commands
         Func<HttpContext, TRequest, TUser, TCommand> toCommand) =>
         (httpContext, request, user, _) => Task.FromResult(toCommand(httpContext, request, user));
 
-    // The same for a function that adds fields to the answer, which may be left out.
+    // The same for a function that adds fields to the answer, which may be left out. A task that
+    // such a function returns is refused where the fields are encoded, as one of an asynchronous
+    // function is.
     public static Func<Handled<TCommand>, CancellationToken, Task<object?>>? Asynchronous<TCommand>(
         Func<Handled<TCommand>, object?>? adding) =>
-        adding is null ? null : (handled, _) => Task.FromResult(NotATask(adding(handled)));
-
-    // A function that returns a task without being asynchronous binds to the synchronous adding
-    // rather than the asynchronous one, and its task would be encoded instead of its result: one
-    // that is done would send its internals to the caller, and reading the result of one that is
-    // still running would block the request. So a task is refused, as fields that cannot be used
-    // are, rather than awaited, which would hide the mistake, and would not cancel with the request.
-    private static object? NotATask(object? fields)
-    {
-        var isValueTask = fields is ValueTask || (fields?.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(ValueTask<>));
-        if (fields is Task || isValueTask)
-        {
-            throw new InvalidOperationException("The fields of the answer to a command must not be a task, which would not be awaited; use the overload that takes a CancellationToken instead.");
-        }
-
-        return fields;
-    }
+        adding is null ? null : (handled, _) => Task.FromResult(adding(handled));
 
     public static async Task<Handled<TCommand>> HandleAsync<TRequest, TUser, TCommand, TState>(
         HttpContext httpContext,

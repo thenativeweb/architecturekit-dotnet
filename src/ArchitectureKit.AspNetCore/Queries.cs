@@ -12,6 +12,10 @@ namespace ArchitectureKit.AspNetCore;
 // query only gets a body that fits.
 internal static class Queries
 {
+    // The text for a result that is a task, which MapQuery refuses when its type is one, and the
+    // answer refuses when the result is one at runtime, such as behind a declared type of object.
+    public const string TaskResultText = "The result must not be a task, which would not be awaited; await it before answering with it.";
+
     // A function that turns a request into a query synchronously, as one that does so
     // asynchronously, so that both take the same way, as for a command.
     public static Func<HttpContext, TRequest, TUser, CancellationToken, Task<TQuery>> Asynchronous<TRequest, TUser, TQuery>(
@@ -170,6 +174,13 @@ internal static class Queries
     // Answers with a result, and with the revision that it shows and its tag, if there are any.
     public static async Task RespondResultAsync<TResult>(HttpContext httpContext, TResult result, string? revision = null, string? tag = null)
     {
+        if (result is not null && TaskType.Is(result.GetType()))
+        {
+            await Failures.AnswerInternalAsync(httpContext, new InvalidOperationException(TaskResultText)).ConfigureAwait(false);
+
+            return;
+        }
+
         // The result is encoded in full before anything is written, so that a result that cannot
         // be encoded still gets an answer of its own. It is a mistake of the application, whatever
         // the encoding threw, since that belongs to the encoding, and not to the request.

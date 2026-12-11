@@ -99,6 +99,41 @@ public class RespondResultTests
         Assert.IsType<NotSupportedException>(Assert.Single(exchange.Logs).Exception?.InnerException);
     }
 
+    // A task would be encoded rather than its result, which would send its internals to the caller,
+    // so it is refused as a result that cannot be encoded. One that is still running is not waited
+    // for, which would block the request.
+    [Theory]
+    [InlineData("a task")]
+    [InlineData("a task without a result")]
+    [InlineData("a task that is still running")]
+    [InlineData("a value task")]
+    [InlineData("a value task without a result")]
+    [InlineData("a task behind object")]
+    public async Task AnswersWithAnInternalFailureForATask(string result)
+    {
+        var exchange = new Exchange("QUERY", "/books");
+        var running = new TaskCompletionSource<int>();
+
+        await (result switch
+        {
+            "a task" => HttpApi.RespondResultAsync(exchange.HttpContext, Task.FromResult(1)),
+            "a task without a result" => HttpApi.RespondResultAsync(exchange.HttpContext, Task.CompletedTask),
+            "a task that is still running" => HttpApi.RespondResultAsync(exchange.HttpContext, running.Task),
+            "a value task" => HttpApi.RespondResultAsync(exchange.HttpContext, new ValueTask<int>(1)),
+            "a value task without a result" => HttpApi.RespondResultAsync(exchange.HttpContext, ValueTask.CompletedTask),
+            _ => HttpApi.RespondResultAsync<object>(exchange.HttpContext, Task.FromResult(1)),
+        });
+
+        Assert.Equal(500, exchange.Status);
+        Assert.Equal("An internal server error occurred.", exchange.Message);
+
+        var log = Assert.Single(exchange.Logs);
+        Assert.Equal(100, log.Id.Id);
+        Assert.IsType<InvalidOperationException>(log.Exception);
+        Assert.Equal("The result must not be a task, which would not be awaited; await it before answering with it.", log.Exception.Message);
+        Assert.Null(log.Exception.InnerException);
+    }
+
     // The result is encoded before anything is written, so that a result that cannot be encoded,
     // which is a mistake of the application, is answered with 500 rather than half an answer.
     [Fact]

@@ -166,6 +166,71 @@ public class MapQueryTests
             exception.Message);
     }
 
+    // An asynchronous function that returns a task without awaiting it, as here, has the task as
+    // its result, which would be encoded rather than awaited, and send its internals to the caller,
+    // so it fails when it is mapped. Neither CS1998, which the SDK of .NET 10 has dropped, nor
+    // IDE0390, which is off by default, warns about it.
+    [Fact]
+    public async Task RefusesATaskAsTheResult()
+    {
+        await using var application = await StartAsync(_ => { });
+        Func<HttpContext, FindBooksRequest, NoUser, FindBooks> toQuery = (_, request, _) => new FindBooks(request.Title, "anyone");
+        Func<HttpContext, FindBooksRequest, NoUser, CancellationToken, Task<FindBooks>> toQueryAsync = (_, request, _, _) => Task.FromResult(new FindBooks(request.Title, "anyone"));
+
+        var exception = Assert.Throws<ArgumentException>(() =>
+            application.MapQuery("/books", toQuery, async (FindBooks query, CancellationToken cancellationToken) => FindingBooks(query, cancellationToken)));
+        var exceptionOfAsynchronous = Assert.Throws<ArgumentException>(() =>
+            application.MapQuery("/books", toQueryAsync, async (FindBooks query, CancellationToken cancellationToken) => FindingBooks(query, cancellationToken)));
+
+        foreach (var refused in new[] { exception, exceptionOfAsynchronous })
+        {
+            Assert.Equal("answer", refused.ParamName);
+            Assert.Equal("The result must not be a task, which would not be awaited; await it before answering with it. (Parameter 'answer')", refused.Message);
+        }
+    }
+
+    [Theory]
+    [InlineData("a task without a result")]
+    [InlineData("a value task")]
+    [InlineData("a value task without a result")]
+    public async Task RefusesEveryKindOfTaskAsTheResult(string result)
+    {
+        await using var application = await StartAsync(_ => { });
+
+        var exception = result switch
+        {
+            "a task without a result" => Refuse(Task.CompletedTask),
+            "a value task" => Refuse(new ValueTask<int>(1)),
+            _ => Refuse(ValueTask.CompletedTask),
+        };
+
+        Assert.Equal("answer", exception.ParamName);
+
+        ArgumentException Refuse<TResult>(TResult value) =>
+            Assert.Throws<ArgumentException>(() =>
+                application.MapQuery("/books", (HttpContext _, FindBooksRequest request, NoUser _) => new FindBooks(request.Title, "anyone"), (FindBooks _, CancellationToken _) => Task.FromResult(value)));
+    }
+
+    // A task behind a declared type of object is only seen when the query is answered, which it is
+    // then with 500, as a result that cannot be encoded.
+    [Fact]
+    public async Task AnswersATaskBehindObjectAsTheResultWith500()
+    {
+        await using var application = await StartAsync(endpoints =>
+            endpoints.MapQuery(
+                "/books",
+                (HttpContext _, FindBooksRequest request, NoUser _) => new FindBooks(request.Title, "anyone"),
+                (FindBooks query, CancellationToken cancellationToken) => Task.FromResult<object>(FindingBooks(query, cancellationToken))));
+
+        using var response = await SendAsync(application, "QUERY", "/books", """{"title":"Dune"}""");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+
+        var entry = Assert.Single(Logs(application));
+        Assert.Equal(100, entry.Id.Id);
+        Assert.Equal("The result must not be a task, which would not be awaited; await it before answering with it.", entry.Exception?.Message);
+    }
+
     // The null-forgiving operator passes what a caller without nullable reference types can pass.
     [Fact]
     public async Task RefusesNull()

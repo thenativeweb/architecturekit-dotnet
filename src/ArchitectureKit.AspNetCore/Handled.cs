@@ -60,7 +60,9 @@ public static class Handled
 /// returns it.
 /// </summary>
 /// <remarks>
-/// It is an open record, so that a test can build one and compare it.
+/// It is a public record, so that a test can build one. Two that are built alike are still not
+/// equal, since their lists of events are compared by reference, so check the command and the
+/// events instead.
 /// </remarks>
 /// <typeparam name="TCommand">The type of the command.</typeparam>
 /// <param name="Command">The command that was executed.</param>

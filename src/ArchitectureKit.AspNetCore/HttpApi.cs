@@ -164,8 +164,9 @@ public static class HttpApi
     }
 
     /// <summary>
-    /// Answers a query in a handler of the application: determines the user, reads the body, turns
-    /// both into a query, and answers it, the same way the queries of the HTTP API do.
+    /// Asks a query in a handler of the application: determines the user, reads the body, turns both
+    /// into a query, and returns its result, without writing anything to the response, as the
+    /// queries of the HTTP API do before they answer.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -186,7 +187,7 @@ public static class HttpApi
     /// <typeparam name="TUser">The type of the user.</typeparam>
     /// <typeparam name="TQuery">The type of the query.</typeparam>
     /// <typeparam name="TResult">The type of the result.</typeparam>
-    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="httpContext">The request that asks the query.</param>
     /// <param name="toQuery">Turns the request, its body, and its user into a query.</param>
     /// <param name="answer">Answers the query, with the token of <see cref="HttpContext.RequestAborted"/>.</param>
     /// <returns>The result of the query.</returns>
@@ -207,7 +208,7 @@ public static class HttpApi
     }
 
     /// <summary>
-    /// Answers a query in a handler of the application, as
+    /// Asks a query in a handler of the application, as
     /// <see cref="AskAsync{TRequest, TUser, TQuery, TResult}(HttpContext, Func{HttpContext, TRequest, TUser, TQuery}, Func{TQuery, CancellationToken, Task{TResult}})"/>
     /// does, with a function that turns the request into a query asynchronously, such as one that
     /// asks a service for an ID.
@@ -216,7 +217,7 @@ public static class HttpApi
     /// <typeparam name="TUser">The type of the user.</typeparam>
     /// <typeparam name="TQuery">The type of the query.</typeparam>
     /// <typeparam name="TResult">The type of the result.</typeparam>
-    /// <param name="httpContext">The request to answer.</param>
+    /// <param name="httpContext">The request that asks the query.</param>
     /// <param name="toQuery">
     /// Turns the request, its body, and its user into a query, with the token of
     /// <see cref="HttpContext.RequestAborted"/>.
@@ -240,9 +241,8 @@ public static class HttpApi
     }
 
     /// <summary>
-    /// Answers a query that a handler of the application has built, such as with
-    /// <see cref="AskAsync{TRequest, TUser, TQuery, TResult}(HttpContext, Func{HttpContext, TRequest, TUser, TQuery}, Func{TQuery, CancellationToken, Task{TResult}})"/>,
-    /// the same way the queries of the HTTP API do once they have built theirs.
+    /// Answers a query that a handler of the application has built, the same way the queries of the
+    /// HTTP API do once they have built theirs.
     /// </summary>
     /// <remarks>
     /// <para>

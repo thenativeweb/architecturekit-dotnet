@@ -396,7 +396,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// </summary>
     /// <remarks>
     /// The endpoint keeps a list of its own, so that changing the given one later does not change
-    /// what it watches.
+    /// what it watches. It takes that list when it is mapped, so a list made from the runs of the
+    /// container, such as with <c>Where</c>, holds none of them, since they are started only once
+    /// the application starts.
     /// </remarks>
     /// <param name="endpoints">The endpoints to add the endpoint to.</param>
     /// <param name="pattern">The route pattern of the endpoint, such as <c>/health/ready</c>.</param>
@@ -464,7 +466,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// </summary>
     /// <remarks>
     /// The endpoint keeps a list of its own, so that changing the given one later does not change
-    /// what it watches.
+    /// what it watches. It takes that list when it is mapped, so a list made from the runs of the
+    /// container, such as with <c>Where</c>, holds none of them, since they are started only once
+    /// the application starts.
     /// </remarks>
     /// <param name="endpoints">The endpoints to add the endpoint to.</param>
     /// <param name="pattern">The route pattern of the endpoint, such as <c>/health/alive</c>.</param>

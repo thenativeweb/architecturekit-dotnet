@@ -343,11 +343,11 @@ public class QueryRouteTests
         Assert.Equal(0, builds);
     }
 
-    // A request without a body is refused if a browser sends it from another origin, before it is
-    // turned into a query, and before the query waits.
+    // A browser sends QUERY from another origin only once CORS allows it, also without a body, so
+    // a query that takes no body is answered for a browser frontend on another origin as well.
     [Theory]
     [MemberData(nameof(Kinds))]
-    public async Task RefusesARequestWithoutABodyFromAnotherOrigin(string kind)
+    public async Task AnswersARequestWithoutABodyFromAnotherOrigin(string kind)
     {
         var view = new SpyView("4");
         var builds = 0;
@@ -359,23 +359,34 @@ public class QueryRouteTests
                 return new ListNotes(10, user);
             }, Answering(0), ReadingOf(kind, view)));
 
-        using var response = await SendAsync(application, "QUERY", "/notes", headers: [AsGolo, ("Sec-Fetch-Site", "cross-site"), ("Origin", "https://evil.example"), ("Wait-For-Revision", "4")]);
+        using var response = await SendAsync(application, "QUERY", "/notes", headers: [AsGolo, ("Sec-Fetch-Site", "cross-site"), ("Origin", "https://other.example"), ("Wait-For-Revision", "4")]);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal(MessageOf(application, "A request without a body is not accepted from another origin."), await BodyOf(response));
-        Assert.Equal(0, builds);
-        Assert.Empty(view.Log);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, builds);
     }
 
-    [Fact]
-    public async Task RefusesARequestWithoutABodyFromAnotherOriginInAHandlerOfItsOwn()
+    // A handler of your own may answer a query with any method, and the check depends on the method
+    // of the request, so one that may change something, such as POST, is refused from another
+    // origin, while QUERY passes.
+    [Theory]
+    [InlineData("QUERY", false)]
+    [InlineData("POST", true)]
+    public async Task ChecksTheOriginOfARequestWithoutABodyInAHandlerOfItsOwnByItsMethod(string method, bool isRefused)
     {
-        var exchange = new Exchange("QUERY", "/notes", services => services.AddPublicHttpApi())
+        var exchange = new Exchange(method, "/notes", services => services.AddPublicHttpApi())
             .WithHeader("Sec-Fetch-Site", "cross-site")
             .WithHeader("Origin", "https://evil.example");
 
-        await Assert.ThrowsAsync<ForbiddenException>(() =>
-            HttpApi.AskAsync(exchange.HttpContext, (HttpContext _, NoBody _, NoUser _) => new ListNotes(10, "anyone"), Answering(0)));
+        var asking = HttpApi.AskAsync(exchange.HttpContext, (HttpContext _, NoBody _, NoUser _) => new ListNotes(10, "anyone"), Answering(0));
+
+        if (isRefused)
+        {
+            await Assert.ThrowsAsync<ForbiddenException>(() => asking);
+        }
+        else
+        {
+            await asking;
+        }
     }
 
     // A transient failure of determining the user may name internals, such as the address of a

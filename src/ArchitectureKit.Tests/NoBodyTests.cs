@@ -193,25 +193,21 @@ public class NoBodyTests
     }
 
     // These methods must not change anything, so a handler of your own that answers a query with
-    // GET, such as a download, passes from any origin. QUERY is no such method in the check, since
-    // the browser does not treat it as one.
+    // GET, such as a download, passes from any origin. So does QUERY, which a browser sends from
+    // another origin only once CORS allows it, also without a body, so that a browser frontend on
+    // another origin can ask a query that takes no body.
     [Theory]
-    [InlineData("GET")]
-    [InlineData("HEAD")]
-    [InlineData("OPTIONS")]
-    public async Task LetsGetHeadAndOptionsPassWhichMustNotChangeAnything(string method)
+    [InlineData("GET", "cross-site")]
+    [InlineData("HEAD", "cross-site")]
+    [InlineData("OPTIONS", "cross-site")]
+    [InlineData("QUERY", "cross-site")]
+    [InlineData("QUERY", "same-site")]
+    [InlineData("query", "cross-site")]
+    public async Task LetsMethodsPassThatMustNotChangeAnything(string method, string site)
     {
-        var exchange = FromOrigin(new Exchange(method, "/notes/{id}"), "cross-site", null);
+        var exchange = FromOrigin(new Exchange(method, "/notes/{id}"), site, "https://other.example");
 
         await HttpApi.BodyOfAsync<NoBody>(exchange.HttpContext);
-    }
-
-    [Fact]
-    public async Task RefusesAQueryFromAnotherOrigin()
-    {
-        var exchange = FromOrigin(new Exchange("QUERY", "/notes/{id}"), "cross-site", null);
-
-        await Assert.ThrowsAsync<ForbiddenException>(() => HttpApi.BodyOfAsync<NoBody>(exchange.HttpContext));
     }
 
     // A form of another site cannot send JSON, so requiring it is what keeps such a request out.

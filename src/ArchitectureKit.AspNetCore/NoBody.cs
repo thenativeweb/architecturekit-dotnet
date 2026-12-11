@@ -18,14 +18,17 @@ namespace ArchitectureKit.AspNetCore;
 /// which <c>Sec-Fetch-Site</c> says, or without it, an <c>Origin</c> whose host differs from
 /// <c>Host</c>, is a <see cref="ForbiddenException"/>, before its body is looked at. A request
 /// from the same origin passes, and so does one without these headers, such as one of curl or of
-/// another server. So a browser frontend on another origin than the API cannot send such a
-/// request for now. Behind a proxy, the host is the one that <c>UseForwardedHeaders</c> of the
-/// application sets.
+/// another server. So a browser frontend on another origin than the API cannot send a command
+/// without a body for now. Behind a proxy, the host is the one that <c>UseForwardedHeaders</c> of
+/// the application sets.
 /// </para>
 /// <para>
-/// The check lets a request with <c>GET</c>, <c>HEAD</c>, or <c>OPTIONS</c> pass from any origin,
-/// since these methods must not change anything. A handler of your own that answers a query with
-/// <c>GET</c>, such as a download, passes from any origin, which is fine, since it changes nothing.
+/// The check lets a request with <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, or <c>QUERY</c> pass
+/// from any origin, since these methods must not change anything. A browser sends <c>QUERY</c>
+/// from another origin only once CORS allows it, so a browser frontend on another origin can ask a
+/// query without a body, as it can ask one with a body. A handler of your own that answers a query
+/// with <c>GET</c>, such as a download, passes from any origin, which is fine, since it changes
+/// nothing.
 /// </para>
 /// </remarks>
 public readonly record struct NoBody;

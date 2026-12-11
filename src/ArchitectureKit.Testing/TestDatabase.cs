@@ -71,6 +71,7 @@ public sealed class TestDatabase : IAsyncDisposable
     /// <param name="cancellationToken">A token to stop waiting with, which does not stop the start.</param>
     /// <returns>The shared database.</returns>
     /// <exception cref="InvalidOperationException">The database could not be started, for example since Docker is not running. A failed start is not tried again, so every test that asks for the database later fails with the same exception.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled before the database had started.</exception>
     public static Task<TestDatabase> GetSharedAsync(CancellationToken cancellationToken = default) => _shared.GetAsync(cancellationToken);
 
     /// <summary>
@@ -93,7 +94,7 @@ public sealed class TestDatabase : IAsyncDisposable
     /// <param name="options">The options of the store, or <see langword="null"/> for the defaults.</param>
     /// <param name="cancellationToken">A token to cancel with.</param>
     /// <returns>The store.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="schemas"/> is null.</exception>
+    /// <inheritdoc cref="GetStoreAsync" path="/exception"/>
     /// <exception cref="InvalidOperationException">The shared database could not be started.</exception>
     public static async Task<Store> GetSharedStoreAsync(
         string source,
@@ -130,6 +131,8 @@ public sealed class TestDatabase : IAsyncDisposable
     /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="schemas"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="options"/> contradict each other, or hold a key that is not an Ed25519 public key in the PKIX format.</exception>
     /// <exception cref="PermanentException">A schema cannot be registered, for example since the database refuses it.</exception>
+    /// <exception cref="TransientException">Registering a schema failed for now, and may succeed later.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     public async Task<Store> GetStoreAsync(
         string source,
         IEnumerable<EventSchema> schemas,

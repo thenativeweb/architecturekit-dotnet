@@ -129,7 +129,11 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(subjects);
 
         return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
-            StartHeldOrCreated<TProjection>(serviceProvider, projection => store.StartProjection(subjects, projection, options, cancellationToken)));
+        {
+            Store.RefuseStartingTransactional(typeof(TProjection));
+
+            return StartHeldOrCreated<TProjection>(serviceProvider, projection => store.StartProjection(subjects, projection, options, cancellationToken));
+        });
     }
 
     /// <summary>
@@ -177,7 +181,11 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(subjects);
 
         return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
-            StartHeldOrCreated<TProjection>(serviceProvider, projection => store.StartResumableProjection(subjects, projection, options, cancellationToken)));
+        {
+            Store.RefuseStartingTransactional(typeof(TProjection));
+
+            return StartHeldOrCreated<TProjection>(serviceProvider, projection => store.StartResumableProjection(subjects, projection, options, cancellationToken));
+        });
     }
 
     /// <summary>

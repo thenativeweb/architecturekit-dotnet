@@ -485,6 +485,34 @@ public class ProjectionHostingTests(DatabaseFixture database)
         }
     }
 
+    // A projection that the kit would create for a registration that refuses it, since it is
+    // transactional as well, has no run that would end, so it must not be left undisposed.
+    [Fact]
+    public async Task LeavesNoProjectionUndisposedWhoseStartIsRefused()
+    {
+        Action<IServiceCollection>[] registrations =
+        [
+            services => services.AddProjection<DisposableTransactionalAsWell>(Subjects.Exact("/books")),
+            services => services.AddResumableProjection<DisposableTransactionalAsWell>(Subjects.Exact("/books")),
+        ];
+
+        foreach (var register in registrations)
+        {
+            var disposals = new Disposals();
+            var builder = Builder();
+            builder.Services.AddSingleton(disposals);
+            register(builder.Services);
+            var host = builder.Build();
+
+            await Assert.ThrowsAsync<ArgumentException>(() => host.StartAsync(TestContext.Current.CancellationToken));
+            host.Dispose();
+
+            Assert.Equal(
+                disposals.Disposed.Count(disposal => disposal.EndsWith(".Created", StringComparison.Ordinal)),
+                disposals.Disposed.Count(disposal => disposal.EndsWith(".Dispose", StringComparison.Ordinal)));
+        }
+    }
+
     // A run tries again by itself whatever may pass, so a run that ends with a failure has failed
     // for good, and its read model would answer from where it stopped from now on.
     [Fact]
@@ -825,6 +853,29 @@ public class ProjectionHostingTests(DatabaseFixture database)
         }
 
         public void Dispose() => disposals.Add($"{nameof(DoublyDisposableTransactional)}.{nameof(Dispose)}");
+    }
+
+    // Tells when it is created, so that a test can tell whether every one that was created was
+    // disposed of as well.
+    private sealed class DisposableTransactionalAsWell : IResumableProjection, ITransactionalProjection, IDisposable
+    {
+        private readonly Disposals _disposals;
+
+        public DisposableTransactionalAsWell(Disposals disposals)
+        {
+            _disposals = disposals;
+            _disposals.Add($"{nameof(DisposableTransactionalAsWell)}.Created");
+        }
+
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+        public Task SaveCheckpointAsync(string eventId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<ITransaction> BeginAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public void Dispose() => _disposals.Add($"{nameof(DisposableTransactionalAsWell)}.{nameof(Dispose)}");
     }
 
     // Fails asynchronously, since a Dispose that throws is what the analyzers forbid.

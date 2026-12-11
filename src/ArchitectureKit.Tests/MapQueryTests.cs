@@ -192,10 +192,20 @@ public class MapQueryTests
         }
     }
 
+    // A task that is configured, as CA2007 asks for, or the one of Task.Yield, is a task as well,
+    // written another way, and so is an asynchronous sequence that is configured, which would be
+    // encoded as an empty object, while a plain one cannot be encoded at all. The tests configure
+    // with true, which gives the same types as false, since xUnit1030 refuses false in a test.
     [Theory]
     [InlineData("a task without a result")]
     [InlineData("a value task")]
     [InlineData("a value task without a result")]
+    [InlineData("a configured task")]
+    [InlineData("a configured task without a result")]
+    [InlineData("a configured value task")]
+    [InlineData("a configured value task without a result")]
+    [InlineData("a yield")]
+    [InlineData("a configured asynchronous sequence")]
     public async Task RefusesEveryKindOfTaskAsTheResult(string result)
     {
         await using var application = await StartAsync(_ => { });
@@ -204,7 +214,13 @@ public class MapQueryTests
         {
             "a task without a result" => Refuse(Task.CompletedTask),
             "a value task" => Refuse(new ValueTask<int>(1)),
-            _ => Refuse(ValueTask.CompletedTask),
+            "a value task without a result" => Refuse(ValueTask.CompletedTask),
+            "a configured task" => Refuse(Task.FromResult(1).ConfigureAwait(true)),
+            "a configured task without a result" => Refuse(Task.CompletedTask.ConfigureAwait(true)),
+            "a configured value task" => Refuse(new ValueTask<int>(1).ConfigureAwait(true)),
+            "a configured value task without a result" => Refuse(ValueTask.CompletedTask.ConfigureAwait(true)),
+            "a yield" => Refuse(Task.Yield()),
+            _ => Refuse(AsyncEnumerable.Empty<int>().ConfigureAwait(true)),
         };
 
         Assert.Equal("answer", exception.ParamName);

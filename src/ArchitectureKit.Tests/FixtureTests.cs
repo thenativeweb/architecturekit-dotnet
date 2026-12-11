@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +16,8 @@ namespace ArchitectureKit.Tests;
 
 public class FixtureTests
 {
+    private const string AsynchronousStateCheckText = "ThenState does not wait for an asynchronous check; keep the state in a variable, and check it once ThenState returns.";
+
     private static readonly Func<IEvent, bool> _always = _ => true;
 
     private static readonly Func<IEvent, bool> _never = _ => false;
@@ -238,10 +242,52 @@ public class FixtureTests
     {
         var decision = await Given(Account.Decider, new Opened("golo")).WhenAsync(new Open("jane"), TestContext.Current.CancellationToken);
 
-        // The null-forgiving operator passes what a caller without nullable reference types can pass.
-        var exception = Assert.Throws<ArgumentNullException>(() => decision.ThenState(null!));
+        // The null-forgiving operator passes what a caller without nullable reference types can pass,
+        // and null is typed as an action, since it would bind to the overload that refuses an
+        // asynchronous check while compiling otherwise.
+        var exception = Assert.Throws<ArgumentNullException>(() => decision.ThenState((Action<Account>)null!));
 
         Assert.Equal("inspect", exception.ParamName);
+    }
+
+    // An asynchronous lambda that is typed as an action, like an async void method, is a check that
+    // ThenState does not wait for, so that a test would pass without checking anything, or crash
+    // the test host later, without naming the test.
+    [Fact]
+    public async Task RefusesAnAsynchronousStateCheck()
+    {
+        var decision = await Given(Account.Decider, new Opened("golo")).WhenAsync(new Open("jane"), TestContext.Current.CancellationToken);
+        Action<Account> inspect = async _ => await Task.Yield();
+
+        var exception = Assert.Throws<ArgumentException>(() => decision.ThenState(inspect));
+
+        Assert.Equal("inspect", exception.ParamName);
+        Assert.Equal($"{AsynchronousStateCheckText} (Parameter 'inspect')", exception.Message);
+    }
+
+    // A lambda that returns a task, whether it is asynchronous or only returns the task of a check,
+    // binds to an overload that is obsolete as an error, so that it fails while compiling, rather
+    // than pass without checking anything. That overload cannot be called from code, so it is
+    // checked by reflection, which shows that it refuses the check all the same.
+    [Fact]
+    public async Task RefusesAStateCheckThatReturnsATaskWhileCompiling()
+    {
+        var decision = await Given(Account.Decider, new Opened("golo")).WhenAsync(new Open("jane"), TestContext.Current.CancellationToken);
+        var overload = typeof(Decision<Open, Account>).GetMethod("ThenState", [typeof(Func<Account, Task>)]);
+
+        Assert.NotNull(overload);
+
+        var obsolete = overload.GetCustomAttribute<ObsoleteAttribute>();
+        Assert.NotNull(obsolete);
+        Assert.True(obsolete.IsError);
+        Assert.Equal(AsynchronousStateCheckText, obsolete.Message);
+        Assert.Equal(EditorBrowsableState.Never, overload.GetCustomAttribute<EditorBrowsableAttribute>()?.State);
+
+        Func<Account, Task> inspect = _ => Task.CompletedTask;
+        var exception = Assert.Throws<ArgumentException>(() => overload.Invoke(decision, BindingFlags.DoNotWrapExceptions, binder: null, [inspect], culture: null));
+
+        Assert.Equal("inspect", exception.ParamName);
+        Assert.Equal($"{AsynchronousStateCheckText} (Parameter 'inspect')", exception.Message);
     }
 
     [Fact]

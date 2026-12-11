@@ -31,6 +31,11 @@ internal static class AnswerFields
             throw new InvalidOperationException("The fields of the answer to a command must not be a task, which would not be awaited; await it in a function that takes the token of the request, as async (handled, cancellationToken) does.");
         }
 
+        if (HttpResultType.Is(value.GetType()))
+        {
+            throw new InvalidOperationException("The fields of the answer to a command must not be an IResult, which would be encoded rather than executed; for an answer of your own, handle the command with HttpApi.HandleAsync in a handler of your own.");
+        }
+
         // The fields are encoded by their type at runtime, as ASP.NET Core encodes an object that a
         // handler returns, since their declared type is object. They are encoded in full before
         // anything is written, so that fields that cannot be used still get an answer of their own.

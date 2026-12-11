@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using ArchitectureKit.AspNetCore;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -131,6 +132,33 @@ public class RespondResultTests
         Assert.Equal(100, log.Id.Id);
         Assert.IsType<InvalidOperationException>(log.Exception);
         Assert.Equal("The result must not be a task, which would not be awaited; await it before answering with it.", log.Exception.Message);
+        Assert.Null(log.Exception.InnerException);
+    }
+
+    // An IResult would be encoded as JSON rather than executed, which would answer with 200 and the
+    // internals of the result, so it is refused as a result that cannot be encoded.
+    [Theory]
+    [InlineData("an IResult")]
+    [InlineData("a typed result")]
+    [InlineData("an IResult behind object")]
+    public async Task AnswersWithAnInternalFailureForAnIResult(string result)
+    {
+        var exchange = new Exchange("QUERY", "/books");
+
+        await (result switch
+        {
+            "an IResult" => HttpApi.RespondResultAsync(exchange.HttpContext, Results.NotFound()),
+            "a typed result" => HttpApi.RespondResultAsync(exchange.HttpContext, TypedResults.Created("/books/42", new BookItem("42", "Dune", ["Herbert"]))),
+            _ => HttpApi.RespondResultAsync<object>(exchange.HttpContext, Results.NotFound()),
+        });
+
+        Assert.Equal(500, exchange.Status);
+        Assert.Equal("An internal server error occurred.", exchange.Message);
+
+        var log = Assert.Single(exchange.Logs);
+        Assert.Equal(100, log.Id.Id);
+        Assert.IsType<InvalidOperationException>(log.Exception);
+        Assert.Equal("The result must not be an IResult, which would be encoded rather than executed; for another status code, throw the exception that stands for it, such as a NotFoundException.", log.Exception.Message);
         Assert.Null(log.Exception.InnerException);
     }
 

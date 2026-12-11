@@ -47,6 +47,10 @@ public class VerificationTests(DatabaseFixture database)
 
         Assert.Equal($"The event '{written.Id}' on the subject '{subject}' could not be verified.", exception.Message);
         Assert.NotNull(exception.InnerException);
+
+        // The kit made the failure around the one of the client, so what that one holds does not
+        // decide how it is answered (see StatusForTests).
+        Assert.True(exception.HasForeignCause);
     }
 
     // Reading again cannot make an event verifiable, so the run ends rather than tries again.

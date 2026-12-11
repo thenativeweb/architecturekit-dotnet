@@ -88,7 +88,7 @@ internal static class Sameness
 
         if (comparison.IsByContent && left is JsonElement leftElement)
         {
-            return JsonElement.DeepEquals(leftElement, (JsonElement)right);
+            return IsSameJsonElement(leftElement, (JsonElement)right);
         }
 
         // A reference is recorded before its parts are compared, so that a part referring back to
@@ -120,6 +120,21 @@ internal static class Sameness
         }
 
         return IsSameFields(type, left, right, comparison);
+    }
+
+    // An element that is not set holds no JSON, which DeepEquals throws for, so two of them are
+    // the same, as two values that are not set are, and one is never the same as one that is set.
+    private static bool IsSameJsonElement(JsonElement left, JsonElement right)
+    {
+        var isLeftSet = left.ValueKind != JsonValueKind.Undefined;
+        var isRightSet = right.ValueKind != JsonValueKind.Undefined;
+
+        if (!isLeftSet || !isRightSet)
+        {
+            return isLeftSet == isRightSet;
+        }
+
+        return JsonElement.DeepEquals(left, right);
     }
 
     private static bool IsSameCollectionOfAnotherType(object left, object right, Comparison comparison)

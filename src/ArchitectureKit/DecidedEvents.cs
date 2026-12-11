@@ -63,7 +63,10 @@ internal static class DecidedEvents
         {
             throw new PermanentException(
                 $"Refusing to write an event of the type {Quoted.Of(eventType)} to the subject {Quoted.Of(subject)}, since its data cannot be written as JSON.",
-                exception);
+                exception)
+            {
+                HasForeignCause = true,
+            };
         }
     }
 

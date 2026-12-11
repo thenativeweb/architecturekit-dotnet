@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -130,7 +131,43 @@ public class InMemoryViewTests(DatabaseFixture database)
 
         var exception = Assert.Throws<PermanentException>(() => view.Insert(Event("2"), new Book("42")));
 
-        Assert.Equal("The event 2 inserts an item with the key 42, which is already taken.", exception.Message);
+        Assert.Equal("The event '2' inserts an item with the key '42', which is already taken.", exception.Message);
+    }
+
+    // A key comes from the data of an event, so it is quoted as every text from outside is, which
+    // keeps a line break in it from starting a line of its own in a log.
+    [Fact]
+    public void QuotesAKeyWithALineBreak()
+    {
+        var view = BookView();
+        Insert(view, "1", new Book("a\nb"));
+
+        var exception = Assert.Throws<PermanentException>(() => view.Insert(Event("2"), new Book("a\nb")));
+
+        Assert.Equal("The event '2' inserts an item with the key 'a\\nb', which is already taken.", exception.Message);
+    }
+
+    // A key is written the same way on every machine, whatever its culture, as a number in German
+    // would otherwise have a decimal comma.
+    [Fact]
+    public void WritesAKeyInvariantly()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+
+        try
+        {
+            var view = new InMemoryView<decimal, Measurement>(measurement => measurement.Value);
+            Assert.Equal(Outcome.Added, view.Insert(Event("1"), new Measurement(1.5m)));
+
+            var exception = Assert.Throws<PermanentException>(() => view.Insert(Event("2"), new Measurement(1.5m)));
+
+            Assert.Equal("The event '2' inserts an item with the key '1.5', which is already taken.", exception.Message);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 
     // The view sets the revision, whatever the change wrote.
@@ -175,7 +212,7 @@ public class InMemoryViewTests(DatabaseFixture database)
 
         var exception = Assert.Throws<PermanentException>(() => view.Update(Event("2"), "42", book => book with { Id = "23", Title = "moved" }));
 
-        Assert.Equal("The event 2 changes the key of an item from 42 to 23.", exception.Message);
+        Assert.Equal("The event '2' changes the key of an item from '42' to '23'.", exception.Message);
         Assert.Equal("kept", (await GetAsync(view, "42")).Title);
     }
 
@@ -204,7 +241,7 @@ public class InMemoryViewTests(DatabaseFixture database)
 
         var exception = Assert.Throws<PermanentException>(() => view.Upsert(Event("1"), "42", _ => new Book("", Title: "no key set")));
 
-        Assert.Equal("The event 1 upserts an item with the key  under the key 42.", exception.Message);
+        Assert.Equal("The event '1' upserts an item with the key '' under the key '42'.", exception.Message);
         Assert.Empty(await IdsInAsync(view));
 
         Insert(view, "2", new Book("42"));
@@ -972,7 +1009,7 @@ public class InMemoryViewTests(DatabaseFixture database)
         var exception = await Assert.ThrowsAsync<PermanentException>(() =>
             catalog.ProjectAsync(StoredBook("0", BookAcquiredTwice, new JsonObject { ["title"] = "Dune" })));
 
-        Assert.Equal("The event 0 inserts an item with the key 42, which is already taken.", exception.Message);
+        Assert.Equal("The event '0' inserts an item with the key '42', which is already taken.", exception.Message);
         Assert.Equal([Outcome.Added, null], catalog.Acquired);
     }
 
@@ -1330,6 +1367,8 @@ public class InMemoryViewTests(DatabaseFixture database)
     }
 
     public sealed record Book(string Id, string Shelf = "", string Title = "", string? Revision = null);
+
+    public sealed record Measurement(decimal Value);
 
     public sealed record BookShelved(string Shelf = "") : IEvent<BookShelved>
     {

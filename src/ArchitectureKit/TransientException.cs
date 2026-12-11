@@ -15,16 +15,28 @@ public class TransientException : Exception
 {
     private const string DefaultMessage = "A transient failure occurred.";
 
+    /// <summary>
+    /// Creates the exception with the message <c>A transient failure occurred.</c>
+    /// </summary>
     public TransientException()
         : base(DefaultMessage)
     {
     }
 
+    /// <summary>
+    /// Creates the exception with the given message.
+    /// </summary>
+    /// <param name="message">What went wrong.</param>
     public TransientException(string message)
         : base(message)
     {
     }
 
+    /// <summary>
+    /// Creates the exception with the given message and the exception that caused it.
+    /// </summary>
+    /// <param name="message">What went wrong.</param>
+    /// <param name="innerException">The exception that caused it.</param>
     public TransientException(string message, Exception innerException)
         : base(message, innerException)
     {

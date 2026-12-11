@@ -16,7 +16,7 @@ public static class HttpApiServiceCollectionExtensions
     /// <summary>
     /// Registers the function that determines who is asking, as a user of the type
     /// <typeparamref name="TUser"/>, for the commands and queries of the HTTP API, and for
-    /// <see cref="HttpApi.UserOfAsync{TUser}"/>.
+    /// <see cref="HttpApi.UserOfAsync{TUser}(Microsoft.AspNetCore.Http.HttpContext)"/>.
     /// </summary>
     /// <remarks>
     /// <para>

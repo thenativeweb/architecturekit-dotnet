@@ -83,9 +83,15 @@ internal static class Bodies
     // same way, since ASP.NET Core has no counterpart: CORS refuses nothing on the side of the
     // server, and antiforgery works with tokens instead. The host is compared as it is written, as
     // Go and Rust compare it, port included.
+    //
+    // QUERY passes as well, as it does in Go and Rust, where the kit does not ask
+    // http.CrossOriginProtection for it, since that refuses it. A browser sends QUERY from another
+    // origin only once CORS allows it, also without a body, since CORS does not deem it safe, and
+    // a form cannot send it, so the check would add nothing but keep a browser frontend on another
+    // origin from asking a query that takes no body.
     private static bool IsFromSameOrigin(HttpRequest request)
     {
-        if (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method))
+        if (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method) || HttpMethods.Equals(request.Method, HttpMethods.Query))
         {
             return true;
         }

@@ -16,6 +16,9 @@ internal static class Queries
     // answer refuses when the result is one at runtime, such as behind a declared type of object.
     public const string TaskResultText = "The result must not be a task, which would not be awaited; await it before answering with it.";
 
+    // The text for a result that is an IResult, which is refused in the same places as a task.
+    public const string HttpResultText = "The result must not be an IResult, which would be encoded rather than executed; for another status code, throw the exception that stands for it, such as a NotFoundException.";
+
     // A function that turns a request into a query synchronously, as one that does so
     // asynchronously, so that both take the same way, as for a command.
     public static Func<HttpContext, TRequest, TUser, CancellationToken, Task<TQuery>> Asynchronous<TRequest, TUser, TQuery>(
@@ -177,6 +180,13 @@ internal static class Queries
         if (result is not null && TaskType.Is(result.GetType()))
         {
             await Failures.AnswerInternalAsync(httpContext, new InvalidOperationException(TaskResultText)).ConfigureAwait(false);
+
+            return;
+        }
+
+        if (result is not null && HttpResultType.Is(result.GetType()))
+        {
+            await Failures.AnswerInternalAsync(httpContext, new InvalidOperationException(HttpResultText)).ConfigureAwait(false);
 
             return;
         }

@@ -5,7 +5,9 @@
         writes the data of an event, so they reference the project, and depend on exactly the version
         of ArchitectureKit they were packed with. All three packages are released together from the
         same tag, and mixing versions would fail only when the application runs, while an exact
-        dependency lets NuGet warn about it when the application is restored.
+        dependency lets NuGet report it when the application is restored, as an error, such as
+        NU1107 or NU1605, or as a warning, such as NU1608, depending on which project references
+        which package.
 
         NuGet writes a project reference as the same version or a later one, and has no setting for
         an exact one, so this target encloses the version in brackets, after NuGet has collected the

@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 
 namespace ArchitectureKit.Testing;
 
@@ -14,6 +17,10 @@ namespace ArchitectureKit.Testing;
 public sealed class Decision<TCommand, TState>
     where TCommand : ICommand
 {
+    // The text for a check of the state that is asynchronous, which ThenState refuses at runtime,
+    // and while compiling for a lambda that returns a task.
+    private const string AsynchronousStateCheckText = "ThenState does not wait for an asynchronous check; keep the state in a variable, and check it once ThenState returns.";
+
     private readonly TCommand _command;
 
     private readonly TState _state;
@@ -233,13 +240,44 @@ public sealed class Decision<TCommand, TState>
     /// <param name="inspect">A function that inspects the state, for example with the assertions of a test framework.</param>
     /// <returns>The decision, to chain further assertions.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="inspect"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="inspect"/> is asynchronous, which ThenState does not wait for.</exception>
     public Decision<TCommand, TState> ThenState(Action<TState> inspect)
     {
         ArgumentNullException.ThrowIfNull(inspect);
 
+        // An asynchronous check is async void here, whose task nobody waits for, so that the test
+        // would pass without checking anything, and what it throws would crash the test host later,
+        // without naming the test. The compiler marks such a check with this attribute. An
+        // asynchronous lambda binds to the overload that refuses it while compiling, so only an
+        // async void method, or a lambda that is typed as an action, gets here.
+        if (inspect.Method.IsDefined(typeof(AsyncStateMachineAttribute), inherit: false))
+        {
+            throw new ArgumentException(AsynchronousStateCheckText, nameof(inspect));
+        }
+
         inspect(_state);
 
         return this;
+    }
+
+    /// <summary>
+    /// Refuses an asynchronous check, which a function that returns a task is, while compiling,
+    /// since <see cref="ThenState(Action{TState})"/> does not wait for one.
+    /// </summary>
+    /// <param name="inspect">The asynchronous check.</param>
+    /// <returns>Nothing, since it always throws.</returns>
+    /// <exception cref="ArgumentException">Always, since the check is asynchronous.</exception>
+    [Obsolete(AsynchronousStateCheckText, error: true)]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public Decision<TCommand, TState> ThenState(Func<TState, Task> inspect)
+    {
+        // A lambda that returns a task binds to this overload rather than to the one that takes an
+        // action, which would drop the task, so that a check written with an async lambda, or one
+        // that returns the task of an asynchronous assertion, fails while compiling, with the text
+        // of the attribute. It is hidden, since it is only there to refuse, and it throws if it is
+        // called by reflection all the same. A check that returns a value task, or another
+        // awaitable, still binds to the action, since only a task makes C# prefer this overload.
+        throw new ArgumentException(AsynchronousStateCheckText, nameof(inspect));
     }
 
     /// <summary>

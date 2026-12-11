@@ -25,6 +25,8 @@ public class MapCommandAddingTests(DatabaseFixture database)
 
     private const string InternalText = """{"message":"An internal server error occurred."}""" + "\n";
 
+    private const string TaskText = "The fields of the answer to a command must not be a task, which would not be awaited; await it in a function that takes the token of the request, as async (handled, cancellationToken) does.";
+
     private static readonly State<Book> BookState =
         new State<Book>(new Book(null))
             .Evolve<BookBorrowed>((book, borrowed) => book with { Reader = borrowed.Reader });
@@ -236,7 +238,50 @@ public class MapCommandAddingTests(DatabaseFixture database)
 
         var entry = Assert.Single(Logs(application));
         Assert.Equal(100, entry.Id.Id);
-        Assert.Equal("The fields of the answer to a command must not be a task, which would not be awaited; use the overload that takes a CancellationToken instead.", entry.Exception?.Message);
+        Assert.Equal(TaskText, entry.Exception?.Message);
+        Assert.Null(entry.Exception?.InnerException);
+    }
+
+    // An asynchronous function that returns a task without awaiting it has the task as its fields,
+    // so it is refused as well. Neither CS1998, which the SDK of .NET 10 has dropped, nor IDE0390,
+    // which is off by default, warns about it.
+    [Theory]
+    [InlineData("a task")]
+    [InlineData("a task without a result")]
+    [InlineData("a task that is still running")]
+    [InlineData("a value task")]
+    [InlineData("a value task without a result")]
+    public async Task AnswersATaskAsTheFieldsOfAnAsynchronousFunctionWith500(string fields)
+    {
+        var running = new TaskCompletionSource<object?>();
+        await using var application = await StartAsync(endpoints =>
+            endpoints.MapCommand(
+                "POST",
+                "/books/{id}/borrow",
+                (HttpContext httpContext, BorrowRequest request, NoUser _) => new BorrowBook(BookOf(httpContext), request.Reader),
+                NothingToDoDecider,
+                async (handled, cancellationToken) =>
+                {
+                    await Task.Delay(1, cancellationToken);
+
+                    return fields switch
+                    {
+                        "a task" => Task.FromResult(new { reader = handled.Command.Reader }),
+                        "a task without a result" => Task.CompletedTask,
+                        "a task that is still running" => running.Task,
+                        "a value task" => new ValueTask<int>(1),
+                        _ => ValueTask.CompletedTask,
+                    };
+                }));
+
+        using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(InternalText, await BodyOf(response));
+
+        var entry = Assert.Single(Logs(application));
+        Assert.Equal(100, entry.Id.Id);
+        Assert.Equal(TaskText, entry.Exception?.Message);
         Assert.Null(entry.Exception?.InnerException);
     }
 

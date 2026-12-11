@@ -22,6 +22,15 @@ internal static class AnswerFields
             return null;
         }
 
+        // A task is refused here, where the fields of a synchronous and of an asynchronous function
+        // meet. A synchronous function returns one when it is not asynchronous itself, and so
+        // binds to the synchronous adding, while an asynchronous one returns one when it forgets
+        // to await it, so the message names the shape of the function that awaits.
+        if (TaskType.Is(value.GetType()))
+        {
+            throw new InvalidOperationException("The fields of the answer to a command must not be a task, which would not be awaited; await it in a function that takes the token of the request, as async (handled, cancellationToken) does.");
+        }
+
         // The fields are encoded by their type at runtime, as ASP.NET Core encodes an object that a
         // handler returns, since their declared type is object. They are encoded in full before
         // anything is written, so that fields that cannot be used still get an answer of their own.

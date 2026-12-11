@@ -340,8 +340,8 @@ public static class HttpApi
     /// </para>
     /// <para>
     /// The result is encoded in full before anything is written. A result that cannot be encoded,
-    /// such as one that holds a number that JSON does not know, is a mistake of the application,
-    /// which is answered with 500 and logged.
+    /// such as one that holds a number that JSON does not know, or that is a task, which would not
+    /// be awaited, is a mistake of the application, which is answered with 500 and logged.
     /// </para>
     /// </remarks>
     /// <typeparam name="TResult">The type of the result.</typeparam>

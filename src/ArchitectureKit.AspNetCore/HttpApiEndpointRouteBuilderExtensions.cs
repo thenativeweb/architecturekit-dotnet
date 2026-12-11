@@ -50,8 +50,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <param name="decider">Decides on the command.</param>
     /// <param name="adding">
     /// Adds fields to the answer, next to the revision, once the command succeeded, or
-    /// <see langword="null"/> for none. It must not return a task; for an asynchronous one, use the
-    /// overload that takes a <see cref="CancellationToken"/>.
+    /// <see langword="null"/> for none. It must not return a task; for an asynchronous one, pass one
+    /// that takes the token of the request, as <c>async (handled, cancellationToken)</c> does.
     /// </param>
     /// <returns>A builder to configure the endpoint further.</returns>
     /// <exception cref="ArgumentNullException">
@@ -99,8 +99,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <param name="decider">Decides on the command.</param>
     /// <param name="adding">
     /// Adds fields to the answer, next to the revision, once the command succeeded, or
-    /// <see langword="null"/> for none. It must not return a task; for an asynchronous one, use the
-    /// overload that takes a <see cref="CancellationToken"/>.
+    /// <see langword="null"/> for none. It must not return a task; for an asynchronous one, pass one
+    /// that takes the token of the request, as <c>async (handled, cancellationToken)</c> does.
     /// </param>
     /// <returns>A builder to configure the endpoint further.</returns>
     /// <exception cref="ArgumentNullException">
@@ -144,7 +144,7 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <param name="decider">Decides on the command.</param>
     /// <param name="adding">
     /// Adds fields to the answer, next to the revision, once the command succeeded, and gets the
-    /// token of the request.
+    /// token of the request. The fields must not be a task, which would not be awaited.
     /// </param>
     /// <returns>A builder to configure the endpoint further.</returns>
     /// <exception cref="ArgumentNullException">
@@ -193,7 +193,7 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <param name="decider">Decides on the command.</param>
     /// <param name="adding">
     /// Adds fields to the answer, next to the revision, once the command succeeded, and gets the
-    /// token of the request.
+    /// token of the request. The fields must not be a task, which would not be awaited.
     /// </param>
     /// <returns>A builder to configure the endpoint further.</returns>
     /// <exception cref="ArgumentNullException">
@@ -259,6 +259,10 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="endpoints"/>, <paramref name="pattern"/>, <paramref name="toQuery"/>, or
     /// <paramref name="answer"/> is <see langword="null"/>.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <typeparamref name="TResult"/> is a task, which would not be awaited, as for an <c>async</c>
+    /// function that returns a task without awaiting it.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function determines a user of type <typeparamref name="TUser"/>, with
     /// <c>AddHttpApi</c>, or with <c>AddPublicHttpApi</c> for <see cref="NoUser"/>.
@@ -301,6 +305,10 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="endpoints"/>, <paramref name="pattern"/>, <paramref name="toQuery"/>, or
     /// <paramref name="answer"/> is <see langword="null"/>.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <typeparamref name="TResult"/> is a task, which would not be awaited, as for an <c>async</c>
+    /// function that returns a task without awaiting it.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function determines a user of type <typeparamref name="TUser"/>, with
     /// <c>AddHttpApi</c>, or with <c>AddPublicHttpApi</c> for <see cref="NoUser"/>.
@@ -317,6 +325,15 @@ public static class HttpApiEndpointRouteBuilderExtensions
         ArgumentNullException.ThrowIfNull(pattern);
         ArgumentNullException.ThrowIfNull(toQuery);
         ArgumentNullException.ThrowIfNull(answer);
+
+        // A result of a task type would fail on every request, so it fails when it is mapped. It
+        // comes from an asynchronous function that returns a task without awaiting it, for which
+        // C# takes the task as the result.
+        if (TaskType.Is(typeof(TResult)))
+        {
+            throw new ArgumentException(Queries.TaskResultText, nameof(answer));
+        }
+
         _ = UserFunction<TUser>.Of(endpoints.ServiceProvider);
 
         return endpoints.MapMethods(pattern, [HttpMethods.Query], Queries.Route(toQuery, answer, reading));

@@ -59,9 +59,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="toCommand"/>, or <paramref name="decider"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="method"/> is empty, not a valid HTTP method, or a method that must not
-    /// change anything, which are <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>,
-    /// whatever their case.
+    /// <paramref name="method"/> is empty, not a valid HTTP method, <c>*</c>, which accepts every
+    /// method, or a method that must not change anything, which are <c>GET</c>, <c>HEAD</c>,
+    /// <c>OPTIONS</c>, and <c>QUERY</c>, whatever their case.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
@@ -108,9 +108,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="toCommand"/>, or <paramref name="decider"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="method"/> is empty, not a valid HTTP method, or a method that must not
-    /// change anything, which are <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>,
-    /// whatever their case.
+    /// <paramref name="method"/> is empty, not a valid HTTP method, <c>*</c>, which accepts every
+    /// method, or a method that must not change anything, which are <c>GET</c>, <c>HEAD</c>,
+    /// <c>OPTIONS</c>, and <c>QUERY</c>, whatever their case.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
@@ -152,9 +152,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="toCommand"/>, <paramref name="decider"/>, or <paramref name="adding"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="method"/> is empty, not a valid HTTP method, or a method that must not
-    /// change anything, which are <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>,
-    /// whatever their case.
+    /// <paramref name="method"/> is empty, not a valid HTTP method, <c>*</c>, which accepts every
+    /// method, or a method that must not change anything, which are <c>GET</c>, <c>HEAD</c>,
+    /// <c>OPTIONS</c>, and <c>QUERY</c>, whatever their case.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
@@ -201,9 +201,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// <paramref name="toCommand"/>, <paramref name="decider"/>, or <paramref name="adding"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="method"/> is empty, not a valid HTTP method, or a method that must not
-    /// change anything, which are <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c>, and <c>QUERY</c>,
-    /// whatever their case.
+    /// <paramref name="method"/> is empty, not a valid HTTP method, <c>*</c>, which accepts every
+    /// method, or a method that must not change anything, which are <c>GET</c>, <c>HEAD</c>,
+    /// <c>OPTIONS</c>, and <c>QUERY</c>, whatever their case.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function that determines a user of the type <typeparamref name="TUser"/> is registered.
@@ -501,6 +501,9 @@ public static class HttpApiEndpointRouteBuilderExtensions
     // so its endpoint would never be reached. This is what happens when the method and the route
     // pattern are swapped, which ASP.NET Core takes the other way round, so the message says which
     // one comes first.
+    //
+    // The method * is a token, but ASP.NET Core takes it as every method, GET included, so it is
+    // refused as well. It is what a pattern without a method is in Go, which Route refuses there.
     private static void RequireMethodThatMayChangeSomething(string method)
     {
         if (string.IsNullOrWhiteSpace(method))
@@ -511,6 +514,11 @@ public static class HttpApiEndpointRouteBuilderExtensions
         if (!method.All(IsTokenCharacter))
         {
             throw new ArgumentException($"The method of a command has to be a valid HTTP method, such as POST, not '{method}'; it comes before the route pattern.", nameof(method));
+        }
+
+        if (method == "*")
+        {
+            throw new ArgumentException("The method of a command has to be one that may change something, such as POST, not '*', which accepts every method, GET included.", nameof(method));
         }
 
         string[] safeMethods = [HttpMethods.Get, HttpMethods.Head, HttpMethods.Options, HttpMethods.Query];

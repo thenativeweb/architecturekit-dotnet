@@ -228,6 +228,20 @@ public class MapCommandTests(DatabaseFixture database)
         Assert.Equal($"The method of a command has to be one that may change something, such as POST, not '{method}', since {canonicalMethod} must not change anything. (Parameter 'method')", exception.Message);
     }
 
+    // ASP.NET Core takes the method * as every method, GET included, which would let a command
+    // without a body run for a link on another site, or for the preflight of any browser.
+    [Fact]
+    public async Task RefusesTheAsteriskAsTheMethod()
+    {
+        await using var application = await StartAsync(_ => { });
+
+        var exception = Assert.Throws<ArgumentException>(() =>
+            application.MapCommand("*", "/books/{id}/borrow", (HttpContext httpContext, BorrowRequest request, NoUser _) => new BorrowBook(BookOf(httpContext), request.Reader), BorrowBookDecider));
+
+        Assert.Equal("method", exception.ParamName);
+        Assert.Equal("The method of a command has to be one that may change something, such as POST, not '*', which accepts every method, GET included. (Parameter 'method')", exception.Message);
+    }
+
     // A route pattern that is given as the method, as when the two strings are swapped, would map
     // an endpoint that no request reaches, so a method that is not a token as HTTP defines it is
     // refused, while one of its own, such as ARCHIVE, is not.

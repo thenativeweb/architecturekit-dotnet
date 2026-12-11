@@ -399,6 +399,13 @@ public sealed class Store
         return Start(subjects, new ResumableWriter(projection), () => projection.CatchUpBatchSize, options, cancellationToken);
     }
 
+    // Refuses the type of a projection that is transactional as well, as StartProjection and
+    // StartResumableProjection refuse an instance of it, with the same exception, for the container,
+    // which checks the type of a projection before it creates one, so that it never creates one it
+    // cannot start, which nothing would dispose of, since it would have no run that ends.
+    internal static void RefuseStartingTransactional(Type projection) =>
+        Projection.RefuseTransactional(projection, StartingLikeThis, InsteadStartTransactionally);
+
     /// <summary>
     /// Runs the projection in the background, as <see cref="StartProjection"/> does, but from its
     /// checkpoint on: while it catches up, it applies the events in one transaction per batch (see

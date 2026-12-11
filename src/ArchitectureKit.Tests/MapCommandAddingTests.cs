@@ -222,6 +222,12 @@ public class MapCommandAddingTests(DatabaseFixture database)
     [InlineData("a task that is still running")]
     [InlineData("a value task")]
     [InlineData("a value task without a result")]
+    [InlineData("a configured task")]
+    [InlineData("a configured task without a result")]
+    [InlineData("a configured value task")]
+    [InlineData("a configured value task without a result")]
+    [InlineData("a yield")]
+    [InlineData("a configured asynchronous sequence")]
     public async Task AnswersATaskAsTheFieldsWith500(string fields)
     {
         var running = new TaskCompletionSource<object?>();
@@ -231,7 +237,13 @@ public class MapCommandAddingTests(DatabaseFixture database)
             "a task without a result" => Task.CompletedTask,
             "a task that is still running" => running.Task,
             "a value task" => new ValueTask<int>(1),
-            _ => ValueTask.CompletedTask,
+            "a value task without a result" => ValueTask.CompletedTask,
+            "a configured task" => Task.FromResult(new { id = 1 }).ConfigureAwait(true),
+            "a configured task without a result" => Task.CompletedTask.ConfigureAwait(true),
+            "a configured value task" => new ValueTask<int>(1).ConfigureAwait(true),
+            "a configured value task without a result" => ValueTask.CompletedTask.ConfigureAwait(true),
+            "a yield" => Task.Yield(),
+            _ => AsyncEnumerable.Empty<int>().ConfigureAwait(true),
         });
 
         using var response = await SendAsync(application, "POST", "/books/42/borrow", """{"reader":"jane"}""");

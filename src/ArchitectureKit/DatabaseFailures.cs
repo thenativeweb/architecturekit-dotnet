@@ -61,7 +61,7 @@ internal static class DatabaseFailures
     {
         if (Find<IncompatibleServerException>(failure) is not null)
         {
-            return new PermanentException(Failed(doing, "the database does not support what the request needs, and has to be upgraded"), failure);
+            return new PermanentException(Failed(doing, "the database does not support what the request needs, and has to be upgraded"), failure) { HasForeignCause = true };
         }
 
         var answer = Find<DbApiException>(failure);
@@ -74,7 +74,7 @@ internal static class DatabaseFailures
 
             return TransientCodes.Contains(answer.Code)
                 ? new TransientException(Failed(doing), failure)
-                : new PermanentException(Failed(doing), failure);
+                : new PermanentException(Failed(doing), failure) { HasForeignCause = true };
         }
 
         if (answer is null)
@@ -89,13 +89,13 @@ internal static class DatabaseFailures
             HttpStatusCode.OK or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError =>
                 new TransientException(Failed(doing), failure),
             HttpStatusCode.Conflict when answer.Description.StartsWith("schema conflict", StringComparison.Ordinal) =>
-                new PermanentException(Failed(doing), failure),
+                new PermanentException(Failed(doing), failure) { HasForeignCause = true },
             HttpStatusCode.Conflict =>
                 new ConflictException(Failed(doing), failure),
             HttpStatusCode.Unauthorized =>
-                new PermanentException(Failed(doing, "the database rejected the API token"), failure),
+                new PermanentException(Failed(doing, "the database rejected the API token"), failure) { HasForeignCause = true },
             _ =>
-                new PermanentException(Failed(doing), failure),
+                new PermanentException(Failed(doing), failure) { HasForeignCause = true },
         };
     }
 
@@ -114,7 +114,7 @@ internal static class DatabaseFailures
 
         if (Find<DbApiException>(failure) is { Code: null or "", Status: HttpStatusCode.Conflict })
         {
-            return new PermanentException(Failed(doing), failure);
+            return new PermanentException(Failed(doing), failure) { HasForeignCause = true };
         }
 
         return Classify(failure, doing);
@@ -155,7 +155,7 @@ internal static class DatabaseFailures
     // events of the type do not match it, which is permanent, whatever the reason.
     public static PermanentException SchemaRefused(string eventType, Exception refusal)
     {
-        return new PermanentException($"The database refused the schema of the event type {Quoted.Of(eventType)}.", refusal);
+        return new PermanentException($"The database refused the schema of the event type {Quoted.Of(eventType)}.", refusal) { HasForeignCause = true };
     }
 
     // Reports that an observation ended, which the database never does on its own, so trying again

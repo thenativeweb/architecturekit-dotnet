@@ -112,6 +112,9 @@ public static class ViewExtensions
     // written as its text, so that the description never hides the failure it describes.
     private static string Described(object? item) => JsonOf(item) ?? TextOf(item);
 
+    // Every failure is caught, not only those of the serializer, since an item fails to be written
+    // in more ways than it names: a number that JSON cannot hold, such as NaN, throws an
+    // ArgumentException, and a property throws whatever it throws while it is read.
     private static string? JsonOf(object? item)
     {
         if (item is null)
@@ -123,11 +126,28 @@ public static class ViewExtensions
         {
             return JsonSerializer.Serialize(item, item.GetType(), JsonFormat.Options);
         }
-        catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
+        catch (Exception)
         {
             return null;
         }
     }
 
-    private static string TextOf(object? item) => item?.ToString() ?? item?.GetType().Name ?? "null";
+    // The text of a record reads its properties as well, so it fails where writing it as JSON
+    // failed for a property, and the item is named by its type then.
+    private static string TextOf(object? item)
+    {
+        if (item is null)
+        {
+            return "null";
+        }
+
+        try
+        {
+            return item.ToString() ?? item.GetType().Name;
+        }
+        catch (Exception)
+        {
+            return item.GetType().Name;
+        }
+    }
 }

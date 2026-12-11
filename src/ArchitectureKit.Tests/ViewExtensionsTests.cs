@@ -143,6 +143,27 @@ public class ViewExtensionsTests
         Assert.Equal($"The item at index 0 is {typeof(Loop)}, but {typeof(Loop)} was expected.", exception.Message);
     }
 
+    // A number that JSON cannot hold, such as an average over nothing, or a property that fails
+    // while it is read cannot be written as JSON either, so the item is described by its text,
+    // and an item whose text fails as well by the name of its type.
+    [Fact]
+    public async Task DescribesAnItemThatCannotBeWrittenAsJsonByItsText()
+    {
+        var averages = AverageView(new Average("1", double.NaN));
+
+        var mismatch = await Assert.ThrowsAsync<ExpectationFailedException>(() => averages.ExpectItemsAsync(new Average("1", 0)));
+        var count = await Assert.ThrowsAsync<ExpectationFailedException>(() => averages.ExpectItemsAsync());
+
+        Assert.Equal("""The item at index 0 is Average { Id = 1, Value = NaN }, but {"id":"1","value":0} was expected.""", mismatch.Message);
+        Assert.Equal("Expected 0 items, got 1 item: Average { Id = 1, Value = NaN }.", count.Message);
+
+        var ratios = RatioView(new Ratio("1", 0, 0));
+
+        var failing = await Assert.ThrowsAsync<ExpectationFailedException>(() => ratios.ExpectItemsAsync(new Ratio("1", 1, 1)));
+
+        Assert.Equal("""The item at index 0 is Ratio, but {"id":"1","count":1,"total":1,"share":1} was expected.""", failing.Message);
+    }
+
     [Fact]
     public async Task ReportsAnItemThatDiffersOnlyInsideAList()
     {
@@ -242,6 +263,28 @@ public class ViewExtensionsTests
         return view;
     }
 
+    private static InMemoryView<string, Average> AverageView(params Average[] averages)
+    {
+        var view = new InMemoryView<string, Average>(average => average.Id);
+        for (var index = 0; index < averages.Length; index++)
+        {
+            view.Insert(Stored.Envelope("/averages", $"{index}", new BookShelved()), averages[index]);
+        }
+
+        return view;
+    }
+
+    private static InMemoryView<string, Ratio> RatioView(params Ratio[] ratios)
+    {
+        var view = new InMemoryView<string, Ratio>(ratio => ratio.Id);
+        for (var index = 0; index < ratios.Length; index++)
+        {
+            view.Insert(Stored.Envelope("/ratios", $"{index}", new BookShelved()), ratios[index]);
+        }
+
+        return view;
+    }
+
     private static InMemoryView<int, Loop> LoopView(params Loop[] loops)
     {
         var view = new InMemoryView<int, Loop>(loop => loop.Value);
@@ -279,6 +322,14 @@ public class ViewExtensionsTests
     public sealed record Tagged(string Id, IReadOnlyList<string> Tags);
 
     public sealed record Note(string Id, [property: JsonIgnore] string Draft);
+
+    public sealed record Average(string Id, double Value);
+
+    // Divides by its count, so reading its share fails for a count of zero.
+    public sealed record Ratio(string Id, int Count, decimal Total)
+    {
+        public decimal Share => Total / Count;
+    }
 
     // Refers to itself, so it cannot be written as JSON.
     public sealed class Loop

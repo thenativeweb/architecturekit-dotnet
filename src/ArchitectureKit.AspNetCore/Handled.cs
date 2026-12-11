@@ -22,7 +22,9 @@ public static class Handled
     /// </summary>
     /// <remarks>
     /// The command is found wherever the failure is, also within another exception, as its inner
-    /// exception or as one of the inner exceptions of an <see cref="AggregateException"/>.
+    /// exception or as one of the inner exceptions of an <see cref="AggregateException"/>. The
+    /// command is attached to the exception itself, so throw a new exception for every refusal: one
+    /// that is shared between requests carries the command of the request that came last.
     /// </remarks>
     /// <typeparam name="TCommand">The type of the command.</typeparam>
     /// <param name="exception">The failure.</param>

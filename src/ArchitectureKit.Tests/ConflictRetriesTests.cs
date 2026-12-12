@@ -75,7 +75,7 @@ public class ConflictRetriesTests(DatabaseFixture database)
     }
 
     [Fact]
-    public async Task ReportsAnOutdatedRevisionOfTheCallerNextToTheStateReadAtOnce()
+    public async Task ReportsAnOutdatedRevisionOfTheCallerNextToTheStateReadAtOnceOnlyIfTheDatabaseNamesThePrecondition()
     {
         var subject = UniqueNames.Subject("book");
         var first = await WriteAsync(subject, new BookRemarked("First."));
@@ -86,11 +86,11 @@ public class ConflictRetriesTests(DatabaseFixture database)
         await Assert.ThrowsAsync<ConflictException>(() =>
             Store(retries: 3).ExecuteAsync(decider, Borrow(subject, Precondition.OnStateRead(), Precondition.OnEventId(subject, first.Id)), TestContext.Current.CancellationToken));
 
-        Assert.Single(decisions);
+        await AssertDecidedAgainOnlyIfTheDatabaseDoesNotNameThePreconditionAsync(decisions, retries: 3);
     }
 
     [Fact]
-    public async Task ReportsAPreconditionMadeWithRequireNextToTheStateReadAtOnce()
+    public async Task ReportsAPreconditionMadeWithRequireNextToTheStateReadAtOnceOnlyIfTheDatabaseNamesThePrecondition()
     {
         var subject = UniqueNames.Subject("book");
         var other = UniqueNames.Subject("book");
@@ -101,7 +101,7 @@ public class ConflictRetriesTests(DatabaseFixture database)
         await Assert.ThrowsAsync<ConflictException>(() =>
             Store(retries: 3).ExecuteAsync(decider, Borrow(subject, Precondition.OnStateRead(), Precondition.Require(DatabasePrecondition.IsSubjectPristinePrecondition(other))), TestContext.Current.CancellationToken));
 
-        Assert.Single(decisions);
+        await AssertDecidedAgainOnlyIfTheDatabaseDoesNotNameThePreconditionAsync(decisions, retries: 3);
     }
 
     [Fact]
@@ -252,6 +252,22 @@ public class ConflictRetriesTests(DatabaseFixture database)
 
     private static BorrowBook Borrow(string subject, params Precondition[] preconditions) =>
         new(subject, "jane", preconditions.Length == 0 ? [Precondition.OnStateRead()] : preconditions);
+
+    // A database that offers the v2 API names the precondition that did not hold, so a command that
+    // declares OnStateRead besides another one is decided once, since deciding again would fail the
+    // same way. One that offers just the v1 API, such as EventSourcingDB 1.2.0, does not, so then
+    // the command is decided again until the retries are used up, as the documentation says.
+    private async Task AssertDecidedAgainOnlyIfTheDatabaseDoesNotNameThePreconditionAsync(List<Book> decisions, int retries)
+    {
+        if (await database.OffersJustTheV1ApiAsync())
+        {
+            Assert.Equal(retries + 1, decisions.Count);
+
+            return;
+        }
+
+        Assert.Single(decisions);
+    }
 
     private async Task<Event> WriteAsync(string subject, IEvent @event)
     {

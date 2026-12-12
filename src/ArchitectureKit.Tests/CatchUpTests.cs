@@ -264,22 +264,26 @@ public class CatchUpTests(DatabaseFixture database)
         }
     }
 
-    public static TheoryData<string, string> StepsOutsideOfApplying => new()
+    public static TheoryData<string, string, int> StepsOutsideOfApplying => new()
     {
-        { "resumable", "GetCheckpointAsync" },
-        { "resumable", "SaveCheckpointAsync" },
-        { "transactional", "GetCheckpointAsync" },
-        { "transactional", "BeginAsync" },
-        { "transactional", "CommitAsync" },
+        { "resumable", "GetCheckpointAsync", 1 },
+        { "resumable", "SaveCheckpointAsync", 1 },
+        { "resumable", "SaveCheckpointAsync", 2 },
+        { "transactional", "GetCheckpointAsync", 1 },
+        { "transactional", "BeginAsync", 1 },
+        { "transactional", "CommitAsync", 1 },
+        { "transactional", "CommitAsync", 2 },
     };
 
     // A projection that is stopped while it reads or saves its checkpoint, or begins or commits a
     // transaction, may report the cancellation in words of its own, as a database does, which is a
     // cancellation all the same once the caller has canceled, as it is while the projection applies
-    // an event. The failure comes as the inner exception, so that it is not lost.
+    // an event. The failure comes as the inner exception, so that it is not lost. With a batch size
+    // of 2, the one event does not fill its batch, which is then committed after reading rather
+    // than once it is full, so that both places that commit are covered.
     [Theory]
     [MemberData(nameof(StepsOutsideOfApplying))]
-    public async Task TakesAFailureOutsideOfApplyingAfterCancelingForACancellation(string kind, string member)
+    public async Task TakesAFailureOutsideOfApplyingAfterCancelingForACancellation(string kind, string member, int batchSize)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var failure = new InvalidOperationException("The statement was canceled on request of the user.");
@@ -287,8 +291,8 @@ public class CatchUpTests(DatabaseFixture database)
         var store = new Store(fakeDatabase.CreateClient(), Source);
 
         var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => kind == "resumable"
-            ? store.CatchUpResumableProjectionAsync(Subjects.Exact("/books/42"), new ResumableCollecting { ThrowIn = member, Failure = failure, Canceling = cancellation }, cancellation.Token)
-            : store.CatchUpTransactionalProjectionAsync(Subjects.Exact("/books/42"), new TransactionalCollecting { ThrowIn = member, Failure = failure, Canceling = cancellation }, cancellation.Token));
+            ? store.CatchUpResumableProjectionAsync(Subjects.Exact("/books/42"), new ResumableCollecting { ThrowIn = member, Failure = failure, Canceling = cancellation, BatchSize = batchSize }, cancellation.Token)
+            : store.CatchUpTransactionalProjectionAsync(Subjects.Exact("/books/42"), new TransactionalCollecting { ThrowIn = member, Failure = failure, Canceling = cancellation, BatchSize = batchSize }, cancellation.Token));
 
         Assert.Equal(cancellation.Token, exception.CancellationToken);
         Assert.Equal("Reading the subject '/books/42' was canceled.", exception.Message);

@@ -60,6 +60,33 @@ public class DependencyInjectionTests(DatabaseFixture database)
         Assert.Same(provider.GetRequiredService<Store>(), scope.ServiceProvider.GetRequiredService<Store>());
     }
 
+    // An application may ask for the runs whether it registers a projection or not, such as one
+    // that registers its projections only under some condition, so they are there without one.
+    [Fact]
+    public async Task RegistersRunsThatAreEmptyWithoutAnyProjection()
+    {
+        await using var provider = Provider(new() { ["ArchitectureKit:Source"] = Source });
+
+        Assert.Empty(provider.GetRequiredService<ProjectionRuns>());
+    }
+
+    // The runs that a projection is started into have to be the ones the application reads, in
+    // whichever order the store and the projections are registered.
+    [Fact]
+    public void RegistersTheRunsOnceAlongsideTheProjections()
+    {
+        var configuration = Configuration(new() { ["ArchitectureKit:Source"] = Source });
+        var storeFirst = new ServiceCollection();
+        storeFirst.AddArchitectureKit(configuration);
+        storeFirst.AddProjection(Subjects.Exact("/books"), _ => Projection.From((_, _) => Task.CompletedTask));
+        var projectionFirst = new ServiceCollection();
+        projectionFirst.AddProjection(Subjects.Exact("/books"), _ => Projection.From((_, _) => Task.CompletedTask));
+        projectionFirst.AddArchitectureKit(configuration);
+
+        Assert.Single(storeFirst, service => service.ServiceType == typeof(ProjectionRuns));
+        Assert.Single(projectionFirst, service => service.ServiceType == typeof(ProjectionRuns));
+    }
+
     [Fact]
     public async Task BindsTheOptionsFromTheSectionArchitectureKit()
     {

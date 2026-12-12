@@ -366,6 +366,27 @@ public class ExecuteTests(DatabaseFixture database)
         Assert.Empty(await ReadIdsAsync(subject));
     }
 
+    // A class that derives from an event and names itself declares an event type of its own, so it
+    // is written and read with that one rather than with the one of its base class, which the state
+    // has a rule for as well. Since such a class implements IEvent<TSelf> for both, it also keeps a
+    // member with a default implementation from being added to IEvent<TSelf> later, which it would
+    // inherit twice.
+    [Fact]
+    public async Task WritesAndReadsADerivedEventThatNamesItselfWithItsOwnEventType()
+    {
+        var subject = UniqueNames.Subject("book");
+        var store = new Store(database.Client, Source);
+        var state = new State<string>("")
+            .Evolve<BookAdded>((_, added) => added.Title)
+            .Evolve<RareBookAdded>((_, added) => $"{added.Title}, {added.Edition}");
+        var decider = Decider.For(state, (AcquireBook command, string _) => [new RareBookAdded(command.Title, "first edition")]);
+
+        var written = await store.ExecuteAsync(decider, Acquire(subject, "Dune"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(RareBookAdded.EventType, Assert.Single(written).Type);
+        Assert.Equal("Dune, first edition", await store.LoadAsync(state, subject, TestContext.Current.CancellationToken));
+    }
+
     [Theory]
     [InlineData(0, 1)]
     [InlineData(0, 2)]
@@ -738,6 +759,16 @@ public class ExecuteTests(DatabaseFixture database)
     public sealed record ForeignTyped(string Title) : IEvent<BookAcquired>
     {
         public static string EventType => "io.architecturekit.test.execute.foreign-typed";
+    }
+
+    public record BookAdded(string Title) : IEvent<BookAdded>
+    {
+        public static string EventType => "io.architecturekit.test.execute.book-added";
+    }
+
+    public sealed record RareBookAdded(string Title, string Edition) : BookAdded(Title), IEvent<RareBookAdded>
+    {
+        public static new string EventType => "io.architecturekit.test.execute.rare-book-added";
     }
 
     public sealed record BookMeasured(double Height) : IEvent<BookMeasured>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -130,6 +131,57 @@ public class SchemaRefusalsTests
             Assert.Throws<InvalidOperationException>(Schemas.Derive<HasInt128>).Message);
         Assert.Contains("its property 'callback' uses the type 'System.Action', which is not supported.",
             Assert.Throws<InvalidOperationException>(Schemas.Derive<HasDelegate>).Message);
+    }
+
+    // System.Text.Json writes neither fields nor the items of a value tuple, so a type that keeps
+    // its data in fields would be written as {}, and its schema would allow nothing else.
+    [Fact]
+    public void RefusesATypeThatKeepsItsDataInFields()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(Schemas.Derive<HasPrice>);
+
+        Assert.Equal(
+            "The schema of 'ArchitectureKit.Tests.SchemaRefusalsTests.HasPrice' cannot be derived, since its property 'price' uses the type " +
+            "'ArchitectureKit.Tests.SchemaRefusalsTests.Price', which keeps its data in fields, which are not written. Use properties " +
+            "instead, or mark the fields with [JsonInclude].",
+            exception.Message);
+        Assert.Contains("its property 'position' uses the type 'System.Numerics.Vector3', which keeps its data in fields, which are not written.",
+            Assert.Throws<InvalidOperationException>(Schemas.Derive<HasPosition>).Message);
+        Assert.Contains("its property 'isbn' uses the type 'ArchitectureKit.Tests.SchemaRefusalsTests.Isbn', which keeps its data in fields, which are not written.",
+            Assert.Throws<InvalidOperationException>(Schemas.Derive<HasIsbn>).Message);
+    }
+
+    [Fact]
+    public void RefusesAValueTuple()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(Schemas.Derive<HasDimensions>);
+
+        Assert.Equal(
+            "The schema of 'ArchitectureKit.Tests.SchemaRefusalsTests.HasDimensions' cannot be derived, since its property 'dimensions' uses " +
+            "the type 'System.ValueTuple<System.Int32, System.Int32>', which is a value tuple, whose items are not written. Use a record instead.",
+            exception.Message);
+    }
+
+    // Only a type whose data would be lost is refused, so a type whose fields are written, or that
+    // has fields next to the properties that hold its data, or fields that hold no data of an
+    // instance, is described as it is written.
+    [Fact]
+    public void DescribesATypeWithFieldsWhoseDataIsWritten()
+    {
+        SchemaAssert.Equal("""
+            {"type": "object", "additionalProperties": false,
+             "properties": {"amount": {"type": "number"}, "currency": {"type": "string"}}, "required": ["amount", "currency"]}
+            """, Schemas.Derive<IncludedFields>());
+        SchemaAssert.Equal("""
+            {"type": "object", "additionalProperties": false,
+             "properties": {"title": {"type": "string"}}, "required": ["title"]}
+            """, Schemas.Derive<PropertiesNextToAField>());
+        SchemaAssert.Equal("""
+            {"type": "object", "additionalProperties": false, "properties": {}}
+            """, Schemas.Derive<StaticFieldsOnly>());
+        SchemaAssert.Equal("""
+            {"type": "object", "additionalProperties": false, "properties": {}}
+            """, Schemas.Derive<IgnoredPropertiesOnly>());
     }
 
     [Fact]
@@ -308,6 +360,71 @@ public class SchemaRefusalsTests
 
         public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) =>
             writer.WriteStringValue(value.ToUpperInvariant());
+    }
+
+    private sealed class HasPrice
+    {
+        public Price Price { get; init; }
+    }
+
+    private readonly struct Price(decimal amount, string currency)
+    {
+        public readonly decimal Amount = amount;
+
+        public readonly string Currency = currency;
+    }
+
+    private sealed class HasPosition
+    {
+        public Vector3 Position { get; init; }
+    }
+
+    private sealed class HasIsbn
+    {
+        public Isbn Isbn { get; init; }
+    }
+
+    private readonly struct Isbn(string value)
+    {
+        private readonly string _value = value;
+
+        public override string ToString() => _value;
+    }
+
+    private sealed class HasDimensions
+    {
+        public (int Height, int Width) Dimensions { get; init; }
+    }
+
+    private sealed class IncludedFields
+    {
+        [JsonInclude]
+        public decimal Amount = 1;
+
+        [JsonInclude]
+        public string Currency = "EUR";
+    }
+
+    private sealed class PropertiesNextToAField
+    {
+        public string Title { get; init; } = "";
+
+        public int NotWritten = 2;
+    }
+
+    private sealed class StaticFieldsOnly
+    {
+        public const string Name = "static";
+
+        public static int Version { get; set; } = 1;
+
+        public static readonly int Revision = 1;
+    }
+
+    private sealed class IgnoredPropertiesOnly
+    {
+        [JsonIgnore]
+        public string Cache { get; init; } = "";
     }
 
     private sealed class HasDateTime

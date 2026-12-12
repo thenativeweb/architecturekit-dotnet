@@ -296,6 +296,50 @@ public class WriteTests(DatabaseFixture database)
         Assert.Empty(fakeDatabase.Requests);
     }
 
+    // System.Text.Json writes neither fields nor the items of a value tuple, so the data of such an
+    // event would be written incompletely, without an error, also if its schema was never derived.
+    [Fact]
+    public async Task RefusesAnEventWhoseDataIsKeptInFieldsAndWritesNoneOfTheEvents()
+    {
+        var fakeDatabase = new FakeDatabase(_ => throw new InvalidOperationException("Nothing must be written."));
+
+        var exception = await Assert.ThrowsAsync<PermanentException>(() => new Store(fakeDatabase.CreateClient(), Source).WriteAsync(
+            [new EventOn("/books/1", new BookAcquired("2001")), new EventOn("/books/2", new BookPriced(new Price(10, "EUR")))],
+            [Precondition.Unconditionally()],
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal($"Refusing to write an event of the type '{BookPriced.EventType}' to the subject '/books/2', since its data cannot be written as JSON.", exception.Message);
+        var failure = Assert.IsType<InvalidOperationException>(exception.InnerException);
+        Assert.Equal("The type 'ArchitectureKit.Tests.WriteTests.Price' keeps its data in fields, which are not written; use properties instead, or mark the fields with [JsonInclude].", failure.Message);
+        Assert.Empty(fakeDatabase.Requests);
+    }
+
+    [Fact]
+    public async Task RefusesAnEventWithAValueTupleAndWritesNoneOfTheEvents()
+    {
+        var fakeDatabase = new FakeDatabase(_ => throw new InvalidOperationException("Nothing must be written."));
+
+        var exception = await Assert.ThrowsAsync<PermanentException>(() => new Store(fakeDatabase.CreateClient(), Source).WriteAsync(
+            [new EventOn("/books/1", new BookAcquired("2001")), new EventOn("/books/2", new BookSized((24, 16)))],
+            [Precondition.Unconditionally()],
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal($"Refusing to write an event of the type '{BookSized.EventType}' to the subject '/books/2', since its data cannot be written as JSON.", exception.Message);
+        var failure = Assert.IsType<InvalidOperationException>(exception.InnerException);
+        Assert.Equal("The type 'System.ValueTuple<System.Int32, System.Int32>' is a value tuple, whose items are not written; use a record instead.", failure.Message);
+        Assert.Empty(fakeDatabase.Requests);
+    }
+
+    // Only writing is refused, so that an event that was written as {} before can still be read.
+    [Fact]
+    public void ReadsAnEventWhoseDataIsKeptInFields()
+    {
+        var @event = JsonSerializer.Deserialize<BookPriced>("""{"price":{}}""", JsonFormat.Options);
+
+        Assert.NotNull(@event);
+        Assert.Equal(default, @event.Price);
+    }
+
     [Fact]
     public async Task StoresTheDataAsTheKitWritesIt()
     {
@@ -401,6 +445,23 @@ public class WriteTests(DatabaseFixture database)
     public sealed record BookNoted(object Note) : IEvent<BookNoted>
     {
         public static string EventType => "io.architecturekit.test.write.book-noted";
+    }
+
+    public sealed record BookPriced(Price Price) : IEvent<BookPriced>
+    {
+        public static string EventType => "io.architecturekit.test.write.book-priced";
+    }
+
+    public readonly struct Price(decimal amount, string currency)
+    {
+        public readonly decimal Amount = amount;
+
+        public readonly string Currency = currency;
+    }
+
+    public sealed record BookSized((int Height, int Width) Dimensions) : IEvent<BookSized>
+    {
+        public static string EventType => "io.architecturekit.test.write.book-sized";
     }
 
     internal sealed record BookAppraised(Unwritable Value) : IEvent<BookAppraised>

@@ -21,6 +21,10 @@ public sealed class Decision<TCommand, TState>
     // and while compiling for a lambda that returns a task.
     private const string AsynchronousStateCheckText = "ThenState does not wait for an asynchronous check; keep the state in a variable, and check it once ThenState returns.";
 
+    // The text for a check of the state that returns a bool, which ThenState refuses while
+    // compiling, since it would drop the bool, and pass whatever the state is.
+    private const string ReturnedValueText = "ThenState does not check what the function returns; inspect the state with the assertions of a test framework instead.";
+
     private readonly TCommand _command;
 
     private readonly TState _state;
@@ -278,6 +282,27 @@ public sealed class Decision<TCommand, TState>
         // called by reflection all the same. A check that returns a value task, or another
         // awaitable, still binds to the action, since only a task makes C# prefer this overload.
         throw new ArgumentException(AsynchronousStateCheckText, nameof(inspect));
+    }
+
+    /// <summary>
+    /// Refuses a check that returns a value while compiling, since
+    /// <see cref="ThenState(Action{TState})"/> does not check what it returns.
+    /// </summary>
+    /// <param name="inspect">The check.</param>
+    /// <returns>Nothing, since it always throws.</returns>
+    /// <exception cref="ArgumentException">Always, since ThenState does not check what the function returns.</exception>
+    [Obsolete(ReturnedValueText, error: true)]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public Decision<TCommand, TState> ThenState(Func<TState, bool> inspect)
+    {
+        // A lambda that returns a bool, such as one that compares the state, or one that calls a
+        // method that returns a bool, such as Contains or Equals, binds to this overload rather than
+        // to the one that takes an action, which would drop the bool, so that the check would pass
+        // whatever the state is. Such a check fails while compiling, with the text of the attribute.
+        // Only a bool is refused, since a check that is written as a condition rather than as an
+        // assertion returns one. It is hidden, since it is only there to refuse, and it throws if it
+        // is called by reflection all the same.
+        throw new ArgumentException(ReturnedValueText, nameof(inspect));
     }
 
     /// <summary>

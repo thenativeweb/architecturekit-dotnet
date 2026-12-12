@@ -6,6 +6,7 @@ ArchitectureKit provides building blocks for DDD-based applications with CQRS an
 
 - Lint and test with `make qa`; auto-format with `make format`.
 - Build the NuGet packages with `make build` (`dotnet pack`); the version is taken from the git tag.
+- Every pack validates the packages against their version 1.0.0 on NuGet, parameter names included (see `src/ValidateThePackages.props`), so `make qa` packs them as well, and a change that breaks an application fails it; a commit without a tag is packed as that version.
 - The packages target .NET 10 and .NET 11. CI runs the QA against both the `latest` and the `preview` image of EventSourcingDB, passed in as `EVENTSOURCINGDB_IMAGE_TAG`.
 - The library enforces `ConfigureAwait(false)` on every awaited task (CA2007 is treated as an error).
 

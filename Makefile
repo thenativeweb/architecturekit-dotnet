@@ -3,7 +3,10 @@ TESTING := src/ArchitectureKit.Testing/ArchitectureKit.Testing.csproj
 ASPNETCORE := src/ArchitectureKit.AspNetCore/ArchitectureKit.AspNetCore.csproj
 TESTS := src/ArchitectureKit.Tests/ArchitectureKit.Tests.csproj
 
-qa: restore analyze test
+# The packages are validated against their baseline as they are packed (see
+# src/ValidateThePackages.props), so the QA packs them as well, and does so before the tests, so
+# that a change that breaks an application fails early.
+qa: restore analyze build test
 
 restore:
 	@dotnet restore $(LIBRARY)
@@ -35,7 +38,11 @@ clean:
 build: clean
 	$(eval VERSION_RAW=$(shell git tag --points-at HEAD))
 	$(eval VERSION=$(shell echo $(VERSION_RAW) | sed 's/^v//'))
-	$(eval VERSION=$(or $(VERSION), 0.0.0))
+
+# A commit without a tag, such as that of a pull request, is packed as the baseline the packages are
+# validated against, since the validation refuses an assembly version below that of the baseline.
+# It is read from the project, so that it is named in one place only.
+	$(eval VERSION=$(or $(VERSION), $(shell dotnet msbuild $(LIBRARY) -getProperty:PackageValidationBaselineVersion)))
 
 	@dotnet pack $(LIBRARY) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/
 	@dotnet pack $(TESTING) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/

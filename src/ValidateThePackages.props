@@ -1,0 +1,21 @@
+<Project>
+
+    <!--
+        Package validation compares each package, as it is packed, with its version on NuGet that is
+        named here, the baseline, and fails the pack on a change that breaks an application built
+        against the baseline, such as a removed member, a new optional parameter, or a tightened
+        constraint on a type parameter. The baseline is 1.0.0, the first version of the current major
+        version, and moves only with a new major version, since every version of a major version has
+        to keep what its first one offers. A member added after the baseline is therefore not checked
+        until the baseline moves.
+
+        A parameter name counts as well, which the validation leaves out by default, since a caller in
+        C# may name an argument, and a renamed parameter breaks that call.
+    -->
+    <PropertyGroup>
+        <EnablePackageValidation>true</EnablePackageValidation>
+        <PackageValidationBaselineVersion>1.0.0</PackageValidationBaselineVersion>
+        <ApiCompatEnableRuleCannotChangeParameterName>true</ApiCompatEnableRuleCannotChangeParameterName>
+    </PropertyGroup>
+
+</Project>

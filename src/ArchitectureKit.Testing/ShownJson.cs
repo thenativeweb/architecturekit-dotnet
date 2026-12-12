@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace ArchitectureKit.Testing;
 
@@ -14,8 +15,12 @@ internal static class ShownJson
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    // The options of the store, so that an item is shown as it is written, but escaped as little
-    // as the data of an event is shown.
+    // The options of the store, so that an item is shown as data is written, but escaped as little
+    // as the data of an event is shown. An item is never stored, though, so it may hold what the
+    // store refuses to write into an event, such as a value tuple, whose data is held in fields.
+    // Its own resolver leaves out the refusal of the store (see JsonFormat), and the fields are
+    // written as well, so that an item that holds them is shown with what it holds, rather than
+    // by a text that may look the same for two items that differ.
     public static JsonSerializerOptions ItemOptions { get; } = CreateItemOptions();
 
     // Writes the data of an event again, which unescapes what the store escaped.
@@ -26,6 +31,8 @@ internal static class ShownJson
         var options = new JsonSerializerOptions(JsonFormat.Options)
         {
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+            IncludeFields = true,
         };
         options.MakeReadOnly();
 

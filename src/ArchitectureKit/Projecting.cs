@@ -26,7 +26,8 @@ internal static class Projecting
     // committed. A failure of applying an event names the event, and a failure of the rollback
     // comes alongside the failure that caused it, never instead of it (see
     // ProjectionFailedException). Anything else, such as a failure of beginning or committing,
-    // comes unchanged.
+    // comes unchanged, unless the caller has canceled: then a failure of applying, beginning, or
+    // committing is taken for a cancellation (see ApplyAsync and StepAsync).
     public static async Task<string?> DriveAsync(
         IProjectionWriter writer,
         IAsyncEnumerable<Event> events,
@@ -77,7 +78,7 @@ internal static class Projecting
 
                 if (uncommitted is null)
                 {
-                    await writer.BeginAsync(cancellationToken).ConfigureAwait(false);
+                    await StepAsync(() => writer.BeginAsync(cancellationToken), doing, cancellationToken).ConfigureAwait(false);
                 }
 
                 await ApplyAsync(writer, @event, doing, cancellationToken).ConfigureAwait(false);
@@ -91,7 +92,7 @@ internal static class Projecting
                     continue;
                 }
 
-                await writer.CommitAsync(uncommitted, cancellationToken).ConfigureAwait(false);
+                await StepAsync(() => writer.CommitAsync(uncommitted, cancellationToken), doing, cancellationToken).ConfigureAwait(false);
                 run?.Committed(uncommitted);
                 uncommitted = null;
                 inBatch = 0;
@@ -100,7 +101,7 @@ internal static class Projecting
 
         if (uncommitted is not null)
         {
-            await writer.CommitAsync(uncommitted, cancellationToken).ConfigureAwait(false);
+            await StepAsync(() => writer.CommitAsync(uncommitted, cancellationToken), doing, cancellationToken).ConfigureAwait(false);
             run?.Committed(uncommitted);
         }
 
@@ -117,11 +118,12 @@ internal static class Projecting
 
     // Applies an event, and rolls the batch back if that fails. A failure names the event. Once the
     // caller has canceled, any failure of the projection is taken for a cancellation, as reading
-    // and waiting take it, since a projection that is stopped while it applies an event may report
-    // the cancellation wrapped in an exception of its own, or in words of its own, as a database
-    // does. The failure that names the event comes as the inner exception of the cancellation, so
-    // that the event is not lost. A failure of the rollback keeps it a failure, so that the
-    // rollback failure is not hidden behind a cancellation.
+    // and waiting take it, and as StepAsync takes the failure of any other step of the projection,
+    // since a projection that is stopped may report the cancellation wrapped in an exception of
+    // its own, or in words of its own, as a database does. The failure that names the event comes
+    // as the inner exception of the cancellation, so that the event is not lost. A failure of the
+    // rollback keeps it a failure, so that the rollback failure is not hidden behind a
+    // cancellation.
     private static async Task ApplyAsync(IProjectionWriter writer, Event @event, string doing, CancellationToken cancellationToken)
     {
         try
@@ -139,6 +141,24 @@ internal static class Projecting
             }
 
             throw projectionFailure;
+        }
+    }
+
+    // Runs a step of the projection other than applying an event, such as reading the checkpoint,
+    // beginning a transaction, or committing one, which saves the checkpoint of a resumable
+    // projection. Once the caller has canceled, its failure is taken for a cancellation, as one of
+    // applying an event is (see ApplyAsync), with the failure as the inner exception. Nothing is
+    // rolled back: nothing is open before reading the checkpoint or beginning, and a commit that
+    // fails has to roll back itself (see TransactionalWriter).
+    public static async Task StepAsync(Func<Task> step, string doing, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await step().ConfigureAwait(false);
+        }
+        catch (Exception failure) when (cancellationToken.IsCancellationRequested)
+        {
+            throw DatabaseFailures.Canceled(doing, cancellationToken, failure);
         }
     }
 

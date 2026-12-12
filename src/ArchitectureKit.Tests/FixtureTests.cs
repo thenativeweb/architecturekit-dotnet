@@ -464,8 +464,9 @@ public class FixtureTests
         Assert.Equal("""The event at index 0 has the data {"owner":"golo"}, but {"owner":"someone-else"} was expected.""", exception.Message);
     }
 
-    // The data is shown in a message, rather than embedded in HTML, so it is escaped no more than
-    // JSON requires, as the JSON of a precondition is, to keep a name like this one readable.
+    // The data is shown in a message, rather than embedded in HTML, so neither letters nor the
+    // characters of HTML are escaped, as in the JSON of a precondition, to keep a name like this one
+    // readable.
     [Fact]
     public async Task ShowsTheDataOfThenEventsAsReadableJson()
     {

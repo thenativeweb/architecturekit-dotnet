@@ -75,6 +75,12 @@ public static class ServiceCollectionExtensions
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ArchitectureKitOptions>, ArchitectureKitOptionsValidator>());
 
+        // The runs are there even without any projection, so that an application that asks for
+        // them, such as one that registers its projections only under some condition, finds none
+        // rather than failing. They are the same ones the projections are started into, since both
+        // registrations add them only if they are missing.
+        services.TryAddSingleton(_ => new ProjectionRuns());
+
         services.AddSingleton(serviceProvider =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<ArchitectureKitOptions>>().Value;

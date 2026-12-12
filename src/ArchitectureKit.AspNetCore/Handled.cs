@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using EventSourcingDb.Types;
 
 namespace ArchitectureKit.AspNetCore;
@@ -11,10 +12,14 @@ namespace ArchitectureKit.AspNetCore;
 /// </summary>
 public static class Handled
 {
-    // The command lives in the data of the exception, rather than in an exception around it, so
-    // that its type and its text stay as they are, a catch of the application still matches it,
-    // and it survives being wrapped by the application.
-    private const string Key = "ArchitectureKit.AspNetCore.Command";
+    // The command is kept next to the exception, rather than in an exception around it, so that its
+    // type and its text stay as they are, a catch of the application still matches it, and it
+    // survives being wrapped by the application. It is kept in a table of its own, rather than in
+    // the data of the exception, which error reporters and loggers such as Sentry and
+    // Serilog.Exceptions write out, so that the command, which may hold personal data of the
+    // request, does not end up there. The table holds the exception weakly, so that the command
+    // goes away with it.
+    private static readonly ConditionalWeakTable<Exception, object> _commands = new();
 
     /// <summary>
     /// Gets the command that a request was turned into, if the failure came after that, so that a
@@ -35,8 +40,8 @@ public static class Handled
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        if (StatusTable.Find(exception, candidate => candidate.Data[Key] is TCommand) is { } carrying &&
-            carrying.Data[Key] is TCommand found)
+        if (StatusTable.Find(exception, candidate => CommandOf(candidate) is TCommand) is { } carrying &&
+            CommandOf(carrying) is TCommand found)
         {
             command = found;
 
@@ -50,10 +55,22 @@ public static class Handled
 
     internal static Exception Attach<TCommand>(Exception exception, TCommand command)
     {
-        exception.Data[Key] = command;
+        // A command that is null is none, so it takes away the one that the exception carried
+        // before, as a command replaces the one before it.
+        if (command is null)
+        {
+            _commands.Remove(exception);
+
+            return exception;
+        }
+
+        _commands.AddOrUpdate(exception, command);
 
         return exception;
     }
+
+    private static object? CommandOf(Exception exception) =>
+        _commands.TryGetValue(exception, out var command) ? command : null;
 }
 
 /// <summary>

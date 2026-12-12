@@ -423,6 +423,17 @@ public class RespondErrorTests
         Assert.Equal("The outcome of writing to the subject '/notes/1' is unknown.", exception.Message);
     }
 
+    // The mark is kept apart from the data of the exception, as the command is, so that the kit adds
+    // nothing there that error reporters and loggers write out.
+    [Fact]
+    public void LeavesTheDataOfAFailureItMarksEmpty()
+    {
+        foreach (var exception in new Exception[] { new OutcomeUnknownException(), NotCaughtUpException.TimedOut(TimeSpan.FromMilliseconds(20)) })
+        {
+            Assert.Empty(BeforeRunning.Mark(exception).Data);
+        }
+    }
+
     [Fact]
     public async Task LogsWithTheCategoryOfTheKitAndTheMethodAndTheRouteOfTheRequest()
     {

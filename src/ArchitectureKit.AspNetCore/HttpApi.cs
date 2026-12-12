@@ -430,9 +430,9 @@ public static class HttpApi
     /// <para>
     /// An exception of the function comes back as it is, so that it keeps its status. An
     /// <see cref="OutcomeUnknownException"/> or a <see cref="NotCaughtUpException"/> comes back
-    /// marked in its <see cref="Exception.Data"/>, so that <see cref="RespondErrorAsync"/> answers
-    /// it as an internal server error, rather than as a request that may have succeeded, or that
-    /// has, since neither a command nor a query has run yet.
+    /// marked, so that <see cref="RespondErrorAsync"/> answers it as an internal server error,
+    /// rather than as a request that may have succeeded, or that has, since neither a command nor a
+    /// query has run yet.
     /// </para>
     /// </remarks>
     /// <typeparam name="TUser">The type of the user.</typeparam>

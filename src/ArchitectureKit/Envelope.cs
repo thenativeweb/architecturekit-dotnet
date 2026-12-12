@@ -107,7 +107,7 @@ public static class Envelope
 /// <see cref="Envelope.Decode{TEvent}(Event)"/> or <see cref="Envelope.Of(Event)"/>.
 /// </summary>
 /// <remarks>
-/// An envelope is an open record, so that a test can build one and compare it.
+/// An envelope is a public record, so that a test can build one and compare it.
 /// </remarks>
 /// <typeparam name="TEvent">The type of the event.</typeparam>
 public sealed record Envelope<TEvent>

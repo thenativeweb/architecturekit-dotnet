@@ -61,6 +61,7 @@ public sealed class Decision<TCommand, TState>
     /// <returns>The decision, to chain further assertions.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="expected"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="expected"/> holds an event that is null.</exception>
+    /// <exception cref="PermanentException"><paramref name="expected"/> holds an event whose type declares no event type of its own, or one that is null or empty.</exception>
     /// <exception cref="ExpectationFailedException">The command failed, or the decider decided on other events.</exception>
     public Decision<TCommand, TState> ThenEvents(params IEnumerable<IEvent> expected)
     {

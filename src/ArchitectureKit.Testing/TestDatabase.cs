@@ -27,7 +27,8 @@ namespace ArchitectureKit.Testing;
 /// <para>
 /// Testcontainers removes every container once the process ends, however it ends, with its
 /// reaper Ryuk, which runs in a container of its own. It is configured through the environment
-/// variables of Testcontainers.
+/// variables of Testcontainers. With Ryuk turned off, as by <c>TESTCONTAINERS_RYUK_DISABLED</c>,
+/// the shared container keeps running after the tests, until it is removed otherwise.
 /// </para>
 /// </remarks>
 public sealed class TestDatabase : IAsyncDisposable

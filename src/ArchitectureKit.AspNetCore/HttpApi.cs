@@ -49,7 +49,9 @@ public static class HttpApi
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The first of these rows that matches wins:
+    /// It searches the exception and every exception it holds, as its inner exception or as one of
+    /// the inner exceptions of an <see cref="AggregateException"/>, and checks the kinds in this
+    /// order, so that the first row that matches wins:
     /// </para>
     /// <list type="table">
     /// <item><term>none</term><description>200</description></item>
@@ -70,6 +72,11 @@ public static class HttpApi
     /// <item><term><see cref="NotARevisionException"/>, <see cref="EmptyRangeException"/></term><description>400</description></item>
     /// <item><term>anything else</term><description>500</description></item>
     /// </list>
+    /// <para>
+    /// Only a <see cref="PermanentException"/> that the kit makes itself around a failure of what it
+    /// calls, such as reading an event whose constructor throws a <see cref="DomainException"/>, is
+    /// answered with 500 whatever it holds.
+    /// </para>
     /// </remarks>
     /// <param name="exception">The exception to answer, or <see langword="null"/> for none.</param>
     /// <returns>The status code.</returns>

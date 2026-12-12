@@ -32,6 +32,7 @@ public static class Stored
     /// <returns>The event as the database stores it.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="subject"/>, <paramref name="eventId"/>, or <paramref name="event"/> is null.</exception>
     /// <exception cref="ArgumentException">The data of <paramref name="event"/> cannot be written as JSON.</exception>
+    /// <exception cref="PermanentException">The type of <paramref name="event"/> declares no event type of its own, or one that is null or empty.</exception>
     public static Event Event(string subject, string eventId, IEvent @event)
     {
         ArgumentNullException.ThrowIfNull(subject);
@@ -70,6 +71,7 @@ public static class Stored
     /// <returns>The events as the database stores them.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="subject"/> or <paramref name="events"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="events"/> hold an event that is null, or one whose data cannot be written as JSON.</exception>
+    /// <exception cref="PermanentException"><paramref name="events"/> hold an event whose type declares no event type of its own, or one that is null or empty.</exception>
     public static IReadOnlyList<Event> Events(string subject, params IEnumerable<IEvent> events)
     {
         ArgumentNullException.ThrowIfNull(subject);
@@ -92,6 +94,7 @@ public static class Stored
     /// <exception cref="ArgumentNullException"><paramref name="subject"/> or <paramref name="events"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="firstId"/> is negative, or the events need IDs beyond the largest revision.</exception>
     /// <exception cref="ArgumentException"><paramref name="events"/> hold an event that is null, or one whose data cannot be written as JSON.</exception>
+    /// <exception cref="PermanentException"><paramref name="events"/> hold an event whose type declares no event type of its own, or one that is null or empty.</exception>
     public static IReadOnlyList<Event> EventsAt(string subject, long firstId, DateTimeOffset at, params IEnumerable<IEvent> events)
     {
         ArgumentNullException.ThrowIfNull(subject);

@@ -14,7 +14,8 @@ namespace ArchitectureKit.AspNetCore;
 //
 // A task that is configured, as CA2007 asks for, and the one of Task.Yield are tasks as well,
 // written another way, which would be encoded as an empty object, and so is an asynchronous
-// sequence that is configured, while a plain one cannot be encoded at all, and fails by itself.
+// sequence that is configured, for the fields of the answer to a command. The result of a query
+// refuses every asynchronous sequence before, with a text of its own (see AsynchronousSequenceType).
 // They are listed one by one, rather than refusing every type with a method GetAwaiter, so that a
 // type of the application that happens to have one is still encoded.
 internal static class TaskType

@@ -265,8 +265,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// </exception>
     /// <exception cref="ArgumentException">
     /// <typeparamref name="TResult"/> is a task, which would not be awaited, as for an <c>async</c>
-    /// function that returns a task without awaiting it, or an <see cref="IResult"/>, which would be
-    /// encoded rather than executed.
+    /// function that returns a task without awaiting it, an asynchronous sequence, which cannot be
+    /// encoded, or an <see cref="IResult"/>, which would be encoded rather than executed.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function determines a user of type <typeparamref name="TUser"/>, with
@@ -312,8 +312,8 @@ public static class HttpApiEndpointRouteBuilderExtensions
     /// </exception>
     /// <exception cref="ArgumentException">
     /// <typeparamref name="TResult"/> is a task, which would not be awaited, as for an <c>async</c>
-    /// function that returns a task without awaiting it, or an <see cref="IResult"/>, which would be
-    /// encoded rather than executed.
+    /// function that returns a task without awaiting it, an asynchronous sequence, which cannot be
+    /// encoded, or an <see cref="IResult"/>, which would be encoded rather than executed.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// No function determines a user of type <typeparamref name="TUser"/>, with
@@ -332,7 +332,14 @@ public static class HttpApiEndpointRouteBuilderExtensions
         ArgumentNullException.ThrowIfNull(toQuery);
         ArgumentNullException.ThrowIfNull(answer);
 
-        // A result of a task type would fail on every request, so it fails when it is mapped. It
+        // A result that is an asynchronous sequence would fail on every request, so it fails when
+        // it is mapped. It is checked before a task, so that a configured one gets its own text.
+        if (AsynchronousSequenceType.Is(typeof(TResult)))
+        {
+            throw new ArgumentException(Queries.AsynchronousSequenceResultText, nameof(answer));
+        }
+
+        // A result of a task type would fail on every request as well, so it fails here, too. It
         // comes from an asynchronous function that returns a task without awaiting it, for which
         // C# takes the task as the result.
         if (TaskType.Is(typeof(TResult)))

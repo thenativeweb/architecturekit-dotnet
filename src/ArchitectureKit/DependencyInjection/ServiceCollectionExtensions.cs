@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Threading;
 using EventSourcingDb;
 using Microsoft.Extensions.Configuration;
@@ -40,26 +41,27 @@ public static class ServiceCollectionExtensions
     /// <param name="configureOptions">A function that changes the options after they are bound, or <see langword="null"/>.</param>
     /// <returns>The services, to go on with.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configuration"/> is null.</exception>
-    /// <exception cref="NotSupportedException">The application runs with Native AOT, which the kit does not support.</exception>
+    /// <exception cref="NotSupportedException">The application runs with Native AOT, or with reflection turned off for System.Text.Json, as a trimmed application does, which the kit does not support.</exception>
     public static IServiceCollection AddArchitectureKit(
         this IServiceCollection services,
         IConfiguration configuration,
         Action<ArchitectureKitOptions>? configureOptions = null) =>
-        services.AddArchitectureKit(configuration, configureOptions, RuntimeFeature.IsDynamicCodeSupported);
+        services.AddArchitectureKit(configuration, configureOptions, RuntimeFeature.IsDynamicCodeSupported, JsonSerializer.IsReflectionEnabledByDefault);
 
-    // Refuses Native AOT while the services are registered, so that the application fails as it
-    // starts, rather than once the store is first resolved, which an application that only handles
-    // commands does with its first request.
+    // Refuses Native AOT and trimming while the services are registered, so that the application
+    // fails as it starts, rather than once the store is first resolved, which an application that
+    // only handles commands does with its first request.
     internal static IServiceCollection AddArchitectureKit(
         this IServiceCollection services,
         IConfiguration configuration,
         Action<ArchitectureKitOptions>? configureOptions,
-        bool isDynamicCodeSupported)
+        bool isDynamicCodeSupported,
+        bool isReflectionEnabledByDefault)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        NativeAot.ThrowIfUnsupported(isDynamicCodeSupported);
+        UnsupportedRuntime.ThrowIfUnsupported(isDynamicCodeSupported, isReflectionEnabledByDefault);
 
         services
             .AddOptions<ArchitectureKitOptions>()
@@ -80,7 +82,7 @@ public static class ServiceCollectionExtensions
             // The store gets its clients from the root of the container, since it is a singleton.
             // That keeps no client alive, since a client is not disposable, so the container does
             // not hold on to it to dispose of it later. If it were, every request would leave one.
-            return new Store(serviceProvider.GetRequiredService<IClient>, options.Source, options, serviceProvider.GetService<ILogger<Store>>(), isDynamicCodeSupported);
+            return new Store(serviceProvider.GetRequiredService<IClient>, options.Source, options, serviceProvider.GetService<ILogger<Store>>(), isDynamicCodeSupported, isReflectionEnabledByDefault);
         });
 
         return services;

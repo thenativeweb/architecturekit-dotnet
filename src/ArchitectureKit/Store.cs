@@ -77,15 +77,15 @@ public sealed class Store
     /// <param name="logger">The logger the store logs with, such as when a projection reads again, or <see langword="null"/> to log nothing.</param>
     /// <exception cref="ArgumentNullException"><paramref name="client"/> or <paramref name="source"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="options"/> contradict each other, or hold a key that is not an Ed25519 public key in the PKIX format.</exception>
-    /// <exception cref="NotSupportedException">The application runs with Native AOT, which the kit does not support.</exception>
+    /// <exception cref="NotSupportedException">The application runs with Native AOT, or with reflection turned off for System.Text.Json, as a trimmed application does, which the kit does not support.</exception>
     public Store(IClient client, string source, StoreOptions? options = null, ILogger<Store>? logger = null)
-        : this(GetClientOf(client), source, options, logger, RuntimeFeature.IsDynamicCodeSupported)
+        : this(GetClientOf(client), source, options, logger, RuntimeFeature.IsDynamicCodeSupported, JsonSerializer.IsReflectionEnabledByDefault)
     {
     }
 
-    internal Store(Func<IClient> getClient, string source, StoreOptions? options, ILogger? logger, bool isDynamicCodeSupported)
+    internal Store(Func<IClient> getClient, string source, StoreOptions? options, ILogger? logger, bool isDynamicCodeSupported, bool isReflectionEnabledByDefault)
     {
-        NativeAot.ThrowIfUnsupported(isDynamicCodeSupported);
+        UnsupportedRuntime.ThrowIfUnsupported(isDynamicCodeSupported, isReflectionEnabledByDefault);
 
         ArgumentNullException.ThrowIfNull(source);
 

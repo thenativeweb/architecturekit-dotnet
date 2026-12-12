@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using ArchitectureKit.Testing;
@@ -472,6 +474,18 @@ public class FixtureTests
         var exception = Assert.Throws<ExpectationFailedException>(() => decision.ThenEvents(new Opened("M\u00fcller's <Books> \u2013 More")));
 
         Assert.Equal("The event at index 0 has the data {\"owner\":\"M\u00fcller's <Books> & More\"}, but {\"owner\":\"M\u00fcller's <Books> \u2013 More\"} was expected.", exception.Message);
+    }
+
+    // A converter may write raw JSON with an escape that cannot be written again, such as one of a
+    // lone surrogate, so such data is shown as the store wrote it, rather than failing the message.
+    [Fact]
+    public async Task ShowsTheDataOfThenEventsAsWrittenWhenItCannotBeWrittenAgain()
+    {
+        var decision = await Given(Emit.Decider).WhenAsync(new Emit([new OpenedRaw(new RawJson("\"\\uD800x\""))]), TestContext.Current.CancellationToken);
+
+        var exception = Assert.Throws<ExpectationFailedException>(() => decision.ThenEvents(new Opened("y")));
+
+        Assert.Equal("The event at index 0 has the data {\"owner\":\"\\uD800x\"}, but {\"owner\":\"y\"} was expected.", exception.Message);
     }
 
     // Like the store, ThenEvents compares the type of an event and its data as the store writes it,
@@ -1122,6 +1136,22 @@ public class FixtureTests
     public sealed record Measured(double Value) : IEvent<Measured>
     {
         public static string EventType => "test.account.measured";
+    }
+
+    // Has the type of Opened, with an owner that is written as raw JSON, as a converter may do.
+    public sealed record OpenedRaw(RawJson Owner) : IEvent<OpenedRaw>
+    {
+        public static string EventType => "test.account.opened";
+    }
+
+    [JsonConverter(typeof(RawJsonConverter))]
+    public sealed record RawJson(string Json);
+
+    public sealed class RawJsonConverter : JsonConverter<RawJson>
+    {
+        public override RawJson Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => new(JsonElement.ParseValue(ref reader).GetRawText());
+
+        public override void Write(Utf8JsonWriter writer, RawJson value, JsonSerializerOptions options) => writer.WriteRawValue(value.Json);
     }
 
     // Has the type of Opened, but System.Text.Json writes no delegates, so it cannot be written.

@@ -196,6 +196,22 @@ public class ProjectionExtensionsTests
         Assert.Equal(["begin", "apply 0", "rollback", "dispose"], table.Log);
     }
 
+    // Disposing of the transaction is part of rolling it back, as the store does it, so a failing
+    // dispose is reported alongside the failure that caused the rollback as well, and the
+    // transaction is disposed of once.
+    [Fact]
+    public async Task ReportsAFailingDisposeAfterARefusalAlongsideTheFailure()
+    {
+        var table = new OwnerTable { DisposeFailure = new InvalidOperationException("Disposing did not work either.") };
+
+        var exception = await Assert.ThrowsAsync<ExpectationFailedException>(() =>
+            table.ProjectTransactionalAsync(Stored.Events("/accounts/1", new Opened("golo"), new Closed())));
+
+        Assert.Equal("Applying the event '1' failed: Only openings, please. Rolling back failed as well: Disposing did not work either.", exception.Message);
+        Assert.Equal("Only openings, please.", exception.InnerException?.Message);
+        Assert.Equal(["begin", "apply 0", "rollback", "dispose"], table.Log);
+    }
+
     [Fact]
     public async Task ReportsAFailingBegin()
     {
@@ -282,6 +298,8 @@ public class ProjectionExtensionsTests
 
         public Exception? RollbackFailure { get; init; }
 
+        public Exception? DisposeFailure { get; init; }
+
         public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 
         public Task<ITransaction> BeginAsync(CancellationToken cancellationToken)
@@ -336,7 +354,7 @@ public class ProjectionExtensionsTests
             {
                 table.Log.Add("dispose");
 
-                return ValueTask.CompletedTask;
+                return table.DisposeFailure is null ? ValueTask.CompletedTask : throw table.DisposeFailure;
             }
         }
     }

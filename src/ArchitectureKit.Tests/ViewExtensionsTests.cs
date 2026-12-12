@@ -131,6 +131,21 @@ public class ViewExtensionsTests
         Assert.Equal("""The item at index 0 is {"id":"a","tags":["science-fiction"]}, but {"id":"a","tags":["poetry"]} was expected.""", exception.Message);
     }
 
+    // An item is never stored, so it may hold a value tuple, whose data is held in fields, which
+    // the store does not write into an event. The item is shown with its fields all the same, so
+    // that the message shows where it differs.
+    [Fact]
+    public async Task ShowsTheFieldsOfAnItemThatHoldsAValueTuple()
+    {
+        var view = PlacedView(new Placed("a", ["fiction", "classic"], (1, 2)));
+
+        var exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => view.ExpectItemsAsync(new Placed("a", ["fiction", "poetry"], (1, 2))));
+
+        Assert.Equal(
+            """The item at index 0 is {"id":"a","tags":["fiction","classic"],"position":{"item1":1,"item2":2}}, but {"id":"a","tags":["fiction","poetry"],"position":{"item1":1,"item2":2}} was expected.""",
+            exception.Message);
+    }
+
     [Fact]
     public async Task SaysSoIfTwoItemsThatDifferAreWrittenAsTheSameJson()
     {
@@ -253,6 +268,17 @@ public class ViewExtensionsTests
         return view;
     }
 
+    private static InMemoryView<string, Placed> PlacedView(params Placed[] items)
+    {
+        var view = new InMemoryView<string, Placed>(item => item.Id);
+        for (var index = 0; index < items.Length; index++)
+        {
+            view.Insert(Stored.Envelope("/books", $"{index}", new BookShelved()), items[index]);
+        }
+
+        return view;
+    }
+
     private static InMemoryView<string, Tagged> TaggedView(params Tagged[] items)
     {
         var view = new InMemoryView<string, Tagged>(item => item.Id);
@@ -332,6 +358,8 @@ public class ViewExtensionsTests
     public sealed record Shelf(string Id, List<string> BookIds, Dictionary<string, string> Labels);
 
     public sealed record Tagged(string Id, IReadOnlyList<string> Tags);
+
+    public sealed record Placed(string Id, IReadOnlyList<string> Tags, (int Row, int Column) Position);
 
     public sealed record Note(string Id, [property: JsonIgnore] string Draft);
 

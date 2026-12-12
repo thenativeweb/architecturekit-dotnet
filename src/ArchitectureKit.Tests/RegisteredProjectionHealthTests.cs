@@ -153,6 +153,28 @@ public class RegisteredProjectionHealthTests(DatabaseFixture database)
         Assert.Equal("{\"isAlive\":true,\"projections\":{}}\n", await BodyOf(alive));
     }
 
+    // The store comes with runs that stay empty without any projection, which is no projection
+    // that has not been started yet.
+    [Fact]
+    public async Task IsReadyAndAliveWithTheStoreButWithoutAnyRegisteredProjection()
+    {
+        await using var application = await TestApplication.StartAsync(
+            MapBoth,
+            services =>
+            {
+                services.AddTransient<IClient>(_ => new UnreachableDatabase().CreateClient());
+                services.AddArchitectureKit(Configuration(new() { ["ArchitectureKit:Source"] = Source }));
+            });
+
+        using var ready = await SendAsync(application, "GET", ReadyPath);
+        Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
+        Assert.Equal("{\"isReady\":true,\"projections\":{}}\n", await BodyOf(ready));
+
+        using var alive = await SendAsync(application, "GET", AlivePath);
+        Assert.Equal(HttpStatusCode.OK, alive.StatusCode);
+        Assert.Equal("{\"isAlive\":true,\"projections\":{}}\n", await BodyOf(alive));
+    }
+
     // The projections are not created before the application starts, so the names are checked
     // without a store.
     [Theory]

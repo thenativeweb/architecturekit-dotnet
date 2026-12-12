@@ -88,28 +88,31 @@ public static class ProjectionExtensions
             throw new ExpectationFailedException($"Beginning a transaction failed: {exception.Message}", exception);
         }
 
+        foreach (var @event in checkedEvents)
+        {
+            try
+            {
+                await transaction.ApplyAsync(@event, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                var rollbackFailure = await RollBackAsync(transaction).ConfigureAwait(false);
+
+                // A failing rollback is reported alongside the failure that caused it, never
+                // instead of it, which stays the inner exception.
+                var message = rollbackFailure is null
+                    ? $"Applying the event {Quoted.Of(@event.Id)} failed: {exception.Message}"
+                    : $"Applying the event {Quoted.Of(@event.Id)} failed: {exception.Message} Rolling back failed as well: {rollbackFailure.Message}";
+
+                throw new ExpectationFailedException(message, exception);
+            }
+        }
+
+        // The transaction is disposed of here only once every event is applied, since rolling
+        // back disposes of it otherwise. As in the store, a failure of disposing replaces one of
+        // committing.
         await using (transaction.ConfigureAwait(false))
         {
-            foreach (var @event in checkedEvents)
-            {
-                try
-                {
-                    await transaction.ApplyAsync(@event, CancellationToken.None).ConfigureAwait(false);
-                }
-                catch (Exception exception)
-                {
-                    var rollbackFailure = await RollBackAsync(transaction).ConfigureAwait(false);
-
-                    // A failing rollback is reported alongside the failure that caused it, never
-                    // instead of it, which stays the inner exception.
-                    var message = rollbackFailure is null
-                        ? $"Applying the event {Quoted.Of(@event.Id)} failed: {exception.Message}"
-                        : $"Applying the event {Quoted.Of(@event.Id)} failed: {exception.Message} Rolling back failed as well: {rollbackFailure.Message}";
-
-                    throw new ExpectationFailedException(message, exception);
-                }
-            }
-
             // A transaction whose commit failed may be committed after all, so it is not rolled
             // back, as the store does not roll it back either.
             try
@@ -123,12 +126,17 @@ public static class ProjectionExtensions
         }
     }
 
-    // Rolls the transaction back, and returns what rolling back threw, if anything.
+    // Rolls the transaction back and disposes of it, and returns what either threw, if anything.
+    // Disposing is part of rolling back, as it is in the store, so that a failure of disposing is
+    // reported alongside the failure that caused the rollback, rather than replacing it.
     private static async Task<Exception?> RollBackAsync(ITransaction transaction)
     {
         try
         {
-            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            await using (transaction.ConfigureAwait(false))
+            {
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            }
 
             return null;
         }

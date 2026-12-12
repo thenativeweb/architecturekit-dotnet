@@ -251,7 +251,13 @@ public class EventSchemaTests(DatabaseFixture database)
         var exception = await Assert.ThrowsAsync<DbApiException>(() => database.Client.WriteEventsAsync(
             [Candidate(subject, new Noted("second", [], new Country("Germany"), DateTimeOffset.UtcNow))],
             token: cancellationToken));
-        Assert.Contains("country", exception.Description, StringComparison.Ordinal);
+
+        // A database that offers just the v1 API, such as EventSourcingDB 1.2.0, refuses the event
+        // as well, but does not name the property that does not match.
+        if (!await database.OffersJustTheV1ApiAsync())
+        {
+            Assert.Contains("country", exception.Description, StringComparison.Ordinal);
+        }
     }
 
     // Building the state fails, so its schemas never reach the database. Had the inherited schema

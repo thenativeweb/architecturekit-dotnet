@@ -77,9 +77,11 @@ public class RegisterSchemasTests(DatabaseFixture database)
             await WriteAsync(subject, eventType, "{}");
         }
 
+        // The schema names its properties, even though there are none, since EventSourcingDB 1.2.0,
+        // the version this test is about, refuses a schema without them.
         for (var round = 0; round < 2; round++)
         {
-            await new Store(database.Client, Source).RegisterSchemasAsync([new(eventTypes[1], Schema("""{"type":"object"}"""))], TestContext.Current.CancellationToken);
+            await new Store(database.Client, Source).RegisterSchemasAsync([new(eventTypes[1], Schema("""{"type":"object","properties":{}}"""))], TestContext.Current.CancellationToken);
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));

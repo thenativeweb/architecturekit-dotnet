@@ -467,7 +467,7 @@ public class FailedWriteTests(DatabaseFixture database)
         var subject = $"{root}/42";
         var recursivelyPristine = Precondition.Require(DatabasePrecondition.IsSubjectPristinePrecondition(root, new PreconditionOptions(Recursive: true)));
 
-        if (await OffersJustTheV1ApiAsync())
+        if (await database.OffersJustTheV1ApiAsync())
         {
             var exception = await Assert.ThrowsAsync<PermanentException>(() => WriteAsync(write, database.Client, subject, recursivelyPristine));
 
@@ -524,15 +524,6 @@ public class FailedWriteTests(DatabaseFixture database)
     // and Rust ports do: one that offers the v2 API names every error with a code, while one that
     // offers just the v1 API reports this one without a code. The event is written past the
     // store, so that nothing of the kit decides.
-    private async Task<bool> OffersJustTheV1ApiAsync()
-    {
-        var exception = await Assert.ThrowsAsync<DbApiException>(() => database.Client.WriteEventsAsync(
-            [new EventCandidate(Source, "malformed", BookAcquired.EventType, JsonSerializer.SerializeToElement(new BookAcquired("2001"), JsonFormat.Options))],
-            token: TestContext.Current.CancellationToken));
-
-        return string.IsNullOrEmpty(exception.Code);
-    }
-
     private async Task<IReadOnlyList<Event>> ReadAsync(string subject)
     {
         return await database.Client

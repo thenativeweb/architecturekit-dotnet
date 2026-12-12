@@ -10,7 +10,8 @@ namespace ArchitectureKit;
 /// <remarks>
 /// <para>
 /// A failure outside of applying an event, such as one of reading the checkpoint, of beginning a
-/// transaction, or of committing one, has nothing to add, and comes unchanged.
+/// transaction, or of committing one, has nothing to add, so it comes unchanged, or as the inner
+/// exception of an <see cref="OperationCanceledException"/> once catching up is canceled.
 /// </para>
 /// <para>
 /// It belongs to no category of its own, since it only wraps the failure, which tells whether

@@ -284,10 +284,11 @@ public sealed class Store
     /// <remarks>
     /// Every event is verified before it is applied. A failure of applying an event comes as a
     /// <see cref="ProjectionFailedException"/> that names the event, with the failure as its inner
-    /// exception, which keeps its category. Once catching up is canceled, it comes as an
+    /// exception, which keeps its category. A failure of reading or saving the checkpoint comes
+    /// unchanged. Once catching up is canceled, either comes as an
     /// <see cref="OperationCanceledException"/> instead, with the
-    /// <see cref="ProjectionFailedException"/> as its inner exception, whatever the projection made
-    /// of the cancellation. A failure of reading or saving the checkpoint comes unchanged.
+    /// <see cref="ProjectionFailedException"/> or the failure of the checkpoint as its inner
+    /// exception, whatever the projection made of the cancellation.
     /// </remarks>
     /// <param name="subjects">The subjects whose events to apply.</param>
     /// <param name="projection">The projection.</param>
@@ -319,11 +320,11 @@ public sealed class Store
     /// off, an event fails its verification, the projection fails to apply an event, or catching
     /// up is canceled. A failure of applying an event, or of rolling back, comes as a
     /// <see cref="ProjectionFailedException"/>, with the failure as its inner exception, which
-    /// keeps its category. Once catching up is canceled, it comes as an
+    /// keeps its category. A failure of reading the checkpoint, of beginning a transaction, or of
+    /// committing one comes unchanged. Once catching up is canceled, any of them comes as an
     /// <see cref="OperationCanceledException"/> instead, with the
-    /// <see cref="ProjectionFailedException"/> as its inner exception, whatever the projection made
-    /// of the cancellation, unless rolling back failed as well. A failure of reading the checkpoint,
-    /// of beginning a transaction, or of committing one comes unchanged.
+    /// <see cref="ProjectionFailedException"/> or the failure itself as its inner exception,
+    /// whatever the projection made of the cancellation, unless rolling back failed as well.
     /// </remarks>
     /// <param name="subjects">The subjects whose events to apply.</param>
     /// <param name="projection">The projection.</param>
@@ -863,7 +864,11 @@ public sealed class Store
     // following the events goes on from there.
     private async Task<string?> CatchUpCoreAsync(Subjects subjects, IProjectionWriter writer, int batchSize, ProjectionRun? run, CancellationToken cancellationToken)
     {
-        var checkpoint = await writer.GetCheckpointAsync(cancellationToken).ConfigureAwait(false);
+        string? checkpoint = null;
+        await Projecting.StepAsync(
+            async () => checkpoint = await writer.GetCheckpointAsync(cancellationToken).ConfigureAwait(false),
+            Reading(subjects),
+            cancellationToken).ConfigureAwait(false);
         if (checkpoint is not null)
         {
             // The checkpoint comes from the storage of the projection rather than from a caller, so

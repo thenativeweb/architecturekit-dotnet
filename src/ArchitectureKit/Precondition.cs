@@ -37,8 +37,10 @@ public sealed record Precondition
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
 
-        // The JSON is shown in messages, rather than embedded in HTML, so it is escaped no more
-        // than JSON requires, to keep it readable.
+        // The JSON is shown in messages, rather than embedded in HTML, so it is written with the
+        // relaxed encoder, which leaves letters and the characters of HTML as they are, to keep it
+        // readable. It still escapes characters outside the Basic Multilingual Plane, such as
+        // emoji, and invisible ones.
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 

@@ -368,9 +368,9 @@ public class ExecuteTests(DatabaseFixture database)
 
     // A class that derives from an event and names itself declares an event type of its own, so it
     // is written and read with that one rather than with the one of its base class, which the state
-    // has a rule for as well. Since such a class implements IEvent<TSelf> for both, it also keeps a
-    // member with a default implementation from being added to IEvent<TSelf> later, which it would
-    // inherit twice.
+    // has a rule for as well. Since such a class implements IEvent<TSelf> for both, it also keeps
+    // IEvent<TSelf> from implementing a member of IEvent by default later, which such a class would
+    // inherit twice, so that it would no longer compile (CS8705).
     [Fact]
     public async Task WritesAndReadsADerivedEventThatNamesItselfWithItsOwnEventType()
     {

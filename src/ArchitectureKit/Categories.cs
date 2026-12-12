@@ -16,8 +16,9 @@ internal static class Categories
 
     // Finds a failure of the category in the failure or in its inner exceptions, up to a failure
     // whose category is decided. The run follows only the inner exceptions, which for an aggregate
-    // is its first one, rather than every member of an aggregate, as an answer does, since a member
-    // that may pass next to one that will not would have the run try again forever.
+    // is its first one, rather than every member of an aggregate, as an answer does, so that a
+    // member that may pass makes the run try again only if it comes first, rather than wherever it
+    // is.
     public static TCategory? Find<TCategory>(Exception failure) where TCategory : Exception
     {
         for (Exception? current = failure; current is not null; current = current.InnerException)

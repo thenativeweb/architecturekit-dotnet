@@ -88,8 +88,9 @@ public class ViewExtensionsTests
         Assert.Equal("""The item at index 0 is {"id":"1","title":"Dune"}, but {"id":"2","title":"Solaris"} was expected.""", exception.Message);
     }
 
-    // The items are shown in a message, rather than embedded in HTML, so they are escaped no more
-    // than JSON requires, as the JSON of a precondition is, to keep a title like this one readable.
+    // The items are shown in a message, rather than embedded in HTML, so neither letters nor the
+    // characters of HTML are escaped, as in the JSON of a precondition, to keep a title like this
+    // one readable.
     [Fact]
     public async Task ShowsTheItemsAsReadableJson()
     {

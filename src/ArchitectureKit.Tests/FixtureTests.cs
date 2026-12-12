@@ -462,6 +462,18 @@ public class FixtureTests
         Assert.Equal("""The event at index 0 has the data {"owner":"golo"}, but {"owner":"someone-else"} was expected.""", exception.Message);
     }
 
+    // The data is shown in a message, rather than embedded in HTML, so it is escaped no more than
+    // JSON requires, as the JSON of a precondition is, to keep a name like this one readable.
+    [Fact]
+    public async Task ShowsTheDataOfThenEventsAsReadableJson()
+    {
+        var decision = await Given(Account.Decider).WhenAsync(new Open("M\u00fcller's <Books> & More"), TestContext.Current.CancellationToken);
+
+        var exception = Assert.Throws<ExpectationFailedException>(() => decision.ThenEvents(new Opened("M\u00fcller's <Books> \u2013 More")));
+
+        Assert.Equal("The event at index 0 has the data {\"owner\":\"M\u00fcller's <Books> & More\"}, but {\"owner\":\"M\u00fcller's <Books> \u2013 More\"} was expected.", exception.Message);
+    }
+
     // Like the store, ThenEvents compares the type of an event and its data as the store writes it,
     // not the class of the event, so another class that is written the same way is the same event.
     [Fact]

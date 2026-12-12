@@ -88,6 +88,18 @@ public class ViewExtensionsTests
         Assert.Equal("""The item at index 0 is {"id":"1","title":"Dune"}, but {"id":"2","title":"Solaris"} was expected.""", exception.Message);
     }
 
+    // The items are shown in a message, rather than embedded in HTML, so they are escaped no more
+    // than JSON requires, as the JSON of a precondition is, to keep a title like this one readable.
+    [Fact]
+    public async Task ShowsTheItemsAsReadableJson()
+    {
+        var view = BookView(new Book("1", "G\u00f6del, Escher, Bach & O'Reilly"));
+
+        var exception = await Assert.ThrowsAsync<ExpectationFailedException>(() => view.ExpectItemsAsync(new Book("1", "G\u00f6del <Escher> \u2013 Bach")));
+
+        Assert.Equal("The item at index 0 is {\"id\":\"1\",\"title\":\"G\u00f6del, Escher, Bach & O'Reilly\"}, but {\"id\":\"1\",\"title\":\"G\u00f6del <Escher> \u2013 Bach\"} was expected.", exception.Message);
+    }
+
     // A record compares a list or a dictionary it holds by reference, so the items are compared by
     // what they hold instead.
     [Fact]

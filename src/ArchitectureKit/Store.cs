@@ -942,7 +942,7 @@ public sealed class Store
                 return null;
             }
 
-            if (DatabaseFailures.Find<TransientException>(failure) is null)
+            if (Categories.Find<TransientException>(failure) is null)
             {
                 return failure;
             }

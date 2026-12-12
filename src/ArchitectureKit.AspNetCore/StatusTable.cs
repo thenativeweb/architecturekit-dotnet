@@ -42,15 +42,14 @@ internal static class StatusTable
     // cancellation means that the caller went away only if it did: anything else that gave up on
     // its behalf, such as a timeout of the application, is a failure of the server.
     //
-    // The search ends at a permanent failure that the kit made around a failure of code that is
-    // not its own, since the kit has decided what that failure means (see
-    // PermanentException.HasForeignCause). Only the status is decided like this, while Find, which
-    // looks for what an exception carries, still searches everything.
+    // The search ends at a failure whose category the kit has decided, as the run of a projection
+    // ends it (see Categories). Only the status is decided like this, while Find, which looks for
+    // what an exception carries, still searches everything.
     public static (int Status, Exception Deciding) Decide(Exception exception, bool hasCallerGoneAway)
     {
         foreach (var row in Rows)
         {
-            if (Search(exception, row.Matches, isLeaf: candidate => candidate is PermanentException { HasForeignCause: true }) is { } deciding)
+            if (Search(exception, row.Matches, isLeaf: Categories.IsDecided) is { } deciding)
             {
                 var isFailureOfTheServer = row.Status == StatusCodes.Status499ClientClosedRequest && !hasCallerGoneAway;
 

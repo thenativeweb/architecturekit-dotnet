@@ -351,6 +351,28 @@ public class ReconnectTests
         Assert.Empty(reconnects.All);
     }
 
+    // The kit makes a failing upcaster a permanent failure, as reading the same event does, so
+    // what the upcaster failed with no longer tells whether trying again may help. The run stops
+    // after the first reconnect, if there is one, so that the test fails quickly otherwise.
+    [Fact]
+    public async Task EndsOnAPermanentFailureOfTheKitThatHoldsATransientOne()
+    {
+        using var cancellation = Cancellation();
+        var time = new SteppedTime();
+        var library = new Library(time, count: 1);
+        var reconnects = new Reconnects(cancellation, stopAfter: 1);
+        var projection = new TypedProjection()
+            .UpcastWith(new Upcasters().Upcast(Library.EventType, _ => throw new TransientException("The lookup service is unavailable.")));
+
+        var run = StoreFor(library.CreateClient(), time, reconnects).StartProjection(Books, projection, cancellationToken: cancellation.Token);
+
+        var exception = await Assert.ThrowsAsync<ProjectionFailedException>(() => run.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken));
+        var upcasting = Assert.IsType<PermanentException>(exception.InnerException);
+        Assert.Equal("The lookup service is unavailable.", Assert.IsType<TransientException>(upcasting.InnerException).Message);
+        Assert.Empty(reconnects.All);
+        Assert.Equal(Phase.Stopped, run.Status.Phase);
+    }
+
     // A projection whose target is unavailable for a moment, such as one that publishes the
     // events, fails with a TransientException, which is tried again until it succeeds, and no
     // event is skipped or applied twice on the way.
@@ -581,7 +603,7 @@ public class ReconnectTests
     // EndsObservations tells it to end every one as if it were done.
     private sealed class Library
     {
-        private const string EventType = "io.architecturekit.test.reconnect.book-borrowed";
+        public const string EventType = "io.architecturekit.test.reconnect.book-borrowed";
 
         private readonly SteppedTime _time;
 

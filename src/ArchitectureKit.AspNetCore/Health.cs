@@ -78,7 +78,8 @@ internal static class Health
             position => new InvalidOperationException($"The projection {position} that is registered with the container has no name, give it one with ProjectionOptions.Name."),
             name => new InvalidOperationException($"Two projections that are registered with the container are named {Quoted.Of(name)}."));
 
-        // Without any projection that is registered, the container has no runs at all.
+        // Without the store and without any projection that is registered, the container has no
+        // runs at all.
         IReadOnlyList<ProjectionRun> runs = services.GetService<ProjectionRuns>() ?? [];
 
         return httpContext =>

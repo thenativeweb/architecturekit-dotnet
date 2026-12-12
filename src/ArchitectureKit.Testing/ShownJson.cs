@@ -1,3 +1,4 @@
+using System;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -23,8 +24,22 @@ internal static class ShownJson
     // by a text that may look the same for two items that differ.
     public static JsonSerializerOptions ItemOptions { get; } = CreateItemOptions();
 
-    // Writes the data of an event again, which unescapes what the store escaped.
-    public static string Of(JsonElement element) => JsonSerializer.Serialize(element, _elementOptions);
+    // Writes the data of an event again, which unescapes what the store escaped. Data that cannot be
+    // written again is shown as the store wrote it, so that the message never fails in place of the
+    // failure it describes. Every failure is caught, since writing fails in more ways than one: an
+    // escape of a lone surrogate that a converter wrote raw throws a JsonException, and a runtime
+    // that turns off reflection for System.Text.Json throws an InvalidOperationException.
+    public static string Of(JsonElement element)
+    {
+        try
+        {
+            return JsonSerializer.Serialize(element, _elementOptions);
+        }
+        catch (Exception)
+        {
+            return element.GetRawText();
+        }
+    }
 
     private static JsonSerializerOptions CreateItemOptions()
     {

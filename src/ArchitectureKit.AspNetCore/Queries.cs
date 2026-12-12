@@ -16,6 +16,10 @@ internal static class Queries
     // answer refuses when the result is one at runtime, such as behind a declared type of object.
     public const string TaskResultText = "The result must not be a task, which would not be awaited; await it before answering with it.";
 
+    // The text for a result that is an asynchronous sequence, which is refused in the same places
+    // as a task.
+    public const string AsynchronousSequenceResultText = "The result must not be an asynchronous sequence, which cannot be encoded; collect it before answering with it, for example with ToListAsync.";
+
     // The text for a result that is an IResult, which is refused in the same places as a task.
     public const string HttpResultText = "The result must not be an IResult, which would be encoded rather than executed; for another status code, throw the exception that stands for it, such as a NotFoundException.";
 
@@ -177,6 +181,13 @@ internal static class Queries
     // Answers with a result, and with the revision that it shows and its tag, if there are any.
     public static async Task RespondResultAsync<TResult>(HttpContext httpContext, TResult result, string? revision = null, string? tag = null)
     {
+        if (result is not null && AsynchronousSequenceType.Is(result.GetType()))
+        {
+            await Failures.AnswerInternalAsync(httpContext, new InvalidOperationException(AsynchronousSequenceResultText)).ConfigureAwait(false);
+
+            return;
+        }
+
         if (result is not null && TaskType.Is(result.GetType()))
         {
             await Failures.AnswerInternalAsync(httpContext, new InvalidOperationException(TaskResultText)).ConfigureAwait(false);

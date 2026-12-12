@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ArchitectureKit.AspNetCore;
@@ -256,6 +257,18 @@ public class AnswerTests
         Assert.Equal("no-store", exchange.CacheControl);
         Assert.False(exchange.HttpContext.Response.Headers.ContainsKey("Revision"));
         Assert.False(exchange.HttpContext.Response.Headers.ContainsKey("ETag"));
+    }
+
+    // An asynchronous sequence is refused as the result, as RespondResultAsync refuses it.
+    [Fact]
+    public async Task AnswersAnAsynchronousSequenceWithAnInternalFailure()
+    {
+        var exchange = Asking();
+
+        await HttpApi.AnswerAsync(exchange.HttpContext, Query, (FindBooks _, CancellationToken _) => Task.FromResult(AsyncEnumerable.Range(1, 3)));
+
+        Assert.Equal(500, exchange.Status);
+        Assert.Equal("The result must not be an asynchronous sequence, which cannot be encoded; collect it before answering with it, for example with ToListAsync.", Assert.Single(exchange.Logs).Exception?.Message);
     }
 
     // The null-forgiving operator passes what a caller without nullable reference types can pass.

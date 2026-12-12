@@ -116,7 +116,6 @@ public class RespondResultTests
     [InlineData("a configured value task")]
     [InlineData("a configured value task without a result")]
     [InlineData("a yield")]
-    [InlineData("a configured asynchronous sequence")]
     [InlineData("a configured task behind object")]
     public async Task AnswersWithAnInternalFailureForATask(string result)
     {
@@ -136,7 +135,6 @@ public class RespondResultTests
             "a configured value task" => HttpApi.RespondResultAsync(exchange.HttpContext, new ValueTask<int>(1).ConfigureAwait(true)),
             "a configured value task without a result" => HttpApi.RespondResultAsync(exchange.HttpContext, ValueTask.CompletedTask.ConfigureAwait(true)),
             "a yield" => HttpApi.RespondResultAsync(exchange.HttpContext, Task.Yield()),
-            "a configured asynchronous sequence" => HttpApi.RespondResultAsync(exchange.HttpContext, AsyncEnumerable.Empty<int>().ConfigureAwait(true)),
             _ => HttpApi.RespondResultAsync<object>(exchange.HttpContext, Task.FromResult(1).ConfigureAwait(true)),
         });
 
@@ -147,6 +145,34 @@ public class RespondResultTests
         Assert.Equal(100, log.Id.Id);
         Assert.IsType<InvalidOperationException>(log.Exception);
         Assert.Equal("The result must not be a task, which would not be awaited; await it before answering with it.", log.Exception.Message);
+        Assert.Null(log.Exception.InnerException);
+    }
+
+    // An asynchronous sequence cannot be encoded in full before anything is written, and one that
+    // is configured would be encoded as an empty object, so it is refused as a result that cannot be
+    // encoded, with a text that says to collect it first.
+    [Theory]
+    [InlineData("an asynchronous sequence")]
+    [InlineData("a configured asynchronous sequence")]
+    [InlineData("an asynchronous sequence behind object")]
+    public async Task AnswersWithAnInternalFailureForAnAsynchronousSequence(string result)
+    {
+        var exchange = new Exchange("QUERY", "/books");
+
+        await (result switch
+        {
+            "an asynchronous sequence" => HttpApi.RespondResultAsync(exchange.HttpContext, AsyncEnumerable.Empty<int>()),
+            "a configured asynchronous sequence" => HttpApi.RespondResultAsync(exchange.HttpContext, AsyncEnumerable.Empty<int>().ConfigureAwait(true)),
+            _ => HttpApi.RespondResultAsync<object>(exchange.HttpContext, AsyncEnumerable.Range(1, 3)),
+        });
+
+        Assert.Equal(500, exchange.Status);
+        Assert.Equal("An internal server error occurred.", exchange.Message);
+
+        var log = Assert.Single(exchange.Logs);
+        Assert.Equal(100, log.Id.Id);
+        Assert.IsType<InvalidOperationException>(log.Exception);
+        Assert.Equal("The result must not be an asynchronous sequence, which cannot be encoded; collect it before answering with it, for example with ToListAsync.", log.Exception.Message);
         Assert.Null(log.Exception.InnerException);
     }
 

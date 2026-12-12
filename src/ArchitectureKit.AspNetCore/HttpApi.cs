@@ -342,8 +342,9 @@ public static class HttpApi
     /// <para>
     /// The result is encoded in full before anything is written. A result that cannot be encoded,
     /// such as one that holds a number that JSON does not know, is a mistake of the application,
-    /// which is answered with 500 and logged. So is a task, which would not be awaited, and an
-    /// <see cref="IResult"/>, which would be encoded rather than executed.
+    /// which is answered with 500 and logged. So is a task, which would not be awaited, an
+    /// asynchronous sequence, which would have to be collected first, and an <see cref="IResult"/>,
+    /// which would be encoded rather than executed.
     /// </para>
     /// </remarks>
     /// <typeparam name="TResult">The type of the result.</typeparam>

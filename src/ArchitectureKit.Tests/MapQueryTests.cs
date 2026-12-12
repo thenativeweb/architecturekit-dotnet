@@ -17,6 +17,10 @@ namespace ArchitectureKit.Tests;
 
 public class MapQueryTests
 {
+    private const string TaskResultText = "The result must not be a task, which would not be awaited; await it before answering with it.";
+
+    private const string AsynchronousSequenceText = "The result must not be an asynchronous sequence, which cannot be encoded; collect it before answering with it, for example with ToListAsync.";
+
     private const string HttpResultText = "The result must not be an IResult, which would be encoded rather than executed; for another status code, throw the exception that stands for it, such as a NotFoundException.";
 
     private static readonly Func<FindBooks, CancellationToken, Task<IReadOnlyList<string>>> FindingBooks =
@@ -193,9 +197,8 @@ public class MapQueryTests
     }
 
     // A task that is configured, as CA2007 asks for, or the one of Task.Yield, is a task as well,
-    // written another way, and so is an asynchronous sequence that is configured, which would be
-    // encoded as an empty object, while a plain one cannot be encoded at all. The tests configure
-    // with true, which gives the same types as false, since xUnit1030 refuses false in a test.
+    // written another way. The tests configure with true, which gives the same types as false,
+    // since xUnit1030 refuses false in a test.
     [Theory]
     [InlineData("a task without a result")]
     [InlineData("a value task")]
@@ -205,7 +208,6 @@ public class MapQueryTests
     [InlineData("a configured value task")]
     [InlineData("a configured value task without a result")]
     [InlineData("a yield")]
-    [InlineData("a configured asynchronous sequence")]
     public async Task RefusesEveryKindOfTaskAsTheResult(string result)
     {
         await using var application = await StartAsync(_ => { });
@@ -219,11 +221,11 @@ public class MapQueryTests
             "a configured task without a result" => Refuse(Task.CompletedTask.ConfigureAwait(true)),
             "a configured value task" => Refuse(new ValueTask<int>(1).ConfigureAwait(true)),
             "a configured value task without a result" => Refuse(ValueTask.CompletedTask.ConfigureAwait(true)),
-            "a yield" => Refuse(Task.Yield()),
-            _ => Refuse(AsyncEnumerable.Empty<int>().ConfigureAwait(true)),
+            _ => Refuse(Task.Yield()),
         };
 
         Assert.Equal("answer", exception.ParamName);
+        Assert.Equal($"{TaskResultText} (Parameter 'answer')", exception.Message);
 
         ArgumentException Refuse<TResult>(TResult value) =>
             Assert.Throws<ArgumentException>(() =>
@@ -248,6 +250,53 @@ public class MapQueryTests
         var entry = Assert.Single(Logs(application));
         Assert.Equal(100, entry.Id.Id);
         Assert.Equal("The result must not be a task, which would not be awaited; await it before answering with it.", entry.Exception?.Message);
+    }
+
+    // An asynchronous sequence cannot be encoded, since the result is encoded in full before
+    // anything is written, and one that is configured would be encoded as an empty object, so it
+    // fails when it is mapped, as a task does, whether its type is the interface, configured, or a
+    // type that is one.
+    [Theory]
+    [InlineData("an asynchronous sequence")]
+    [InlineData("a configured asynchronous sequence")]
+    [InlineData("a type that is an asynchronous sequence")]
+    public async Task RefusesAnAsynchronousSequenceAsTheResult(string result)
+    {
+        await using var application = await StartAsync(_ => { });
+
+        var exception = result switch
+        {
+            "an asynchronous sequence" => Refuse(AsyncEnumerable.Empty<string>()),
+            "a configured asynchronous sequence" => Refuse(AsyncEnumerable.Empty<string>().ConfigureAwait(true)),
+            _ => Refuse(new Shelf()),
+        };
+
+        Assert.Equal("answer", exception.ParamName);
+        Assert.Equal($"{AsynchronousSequenceText} (Parameter 'answer')", exception.Message);
+
+        ArgumentException Refuse<TResult>(TResult value) =>
+            Assert.Throws<ArgumentException>(() =>
+                application.MapQuery("/books", (HttpContext _, FindBooksRequest request, NoUser _) => new FindBooks(request.Title, "anyone"), (FindBooks _, CancellationToken _) => Task.FromResult(value)));
+    }
+
+    // An asynchronous sequence behind a declared type of object is only seen when the query is
+    // answered, which it is then with 500, as a result that cannot be encoded.
+    [Fact]
+    public async Task AnswersAnAsynchronousSequenceBehindObjectAsTheResultWith500()
+    {
+        await using var application = await StartAsync(endpoints =>
+            endpoints.MapQuery(
+                "/books",
+                (HttpContext _, FindBooksRequest request, NoUser _) => new FindBooks(request.Title, "anyone"),
+                (FindBooks _, CancellationToken _) => Task.FromResult<object>(AsyncEnumerable.Range(1, 3))));
+
+        using var response = await SendAsync(application, "QUERY", "/books", """{"title":"Dune"}""");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+
+        var entry = Assert.Single(Logs(application));
+        Assert.Equal(100, entry.Id.Id);
+        Assert.Equal(AsynchronousSequenceText, entry.Exception?.Message);
     }
 
     // An IResult of ASP.NET Core, such as the one of Results.NotFound, would be encoded as JSON
@@ -346,5 +395,11 @@ public class MapQueryTests
 
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class Shelf : IAsyncEnumerable<string>
+    {
+        public IAsyncEnumerator<string> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+            AsyncEnumerable.Empty<string>().GetAsyncEnumerator(cancellationToken);
     }
 }

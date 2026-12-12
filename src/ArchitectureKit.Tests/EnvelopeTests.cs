@@ -107,7 +107,7 @@ public class EnvelopeTests(DatabaseFixture database)
         Assert.Equal("", Assert.IsType<NotARevisionException>(exception.InnerException).Revision);
     }
 
-    // An envelope is an open record, so that a test can build one, also for a later part of a split
+    // An envelope is a public record, so that a test can build one, also for a later part of a split
     // event, and compare it.
     [Fact]
     public void CanBeBuiltAndComparedAsARecord()

@@ -19,6 +19,9 @@ public static class Decider
     /// The types of the command and the state come from the arguments, so that none of them has to
     /// be given, as in
     /// <c>Decider.For(bookState, (BorrowBook command, Book book) => [new BookBorrowed(command.ReaderId)])</c>.
+    /// A method passed by its name, such as <c>Decide</c>, gives C# nothing to infer the type of the
+    /// command from, so the call fails with CS0411. Since C# takes either all type arguments of a
+    /// call or none, give both, as in <c>Decider.For&lt;AcquireBook, Book&gt;(bookState, Decide)</c>.
     /// </remarks>
     /// <typeparam name="TCommand">The type of the command.</typeparam>
     /// <typeparam name="TState">The type of the state.</typeparam>

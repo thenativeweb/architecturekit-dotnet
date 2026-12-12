@@ -171,6 +171,69 @@ public class ProjectingTests
         Assert.Equal(["begin", "rollback", "dispose"], target.Log);
         Assert.Equal(cancellation.Token, exception.CancellationToken);
         Assert.Equal("Reading the subject '/books' was canceled.", exception.Message);
+
+        var failure = Assert.IsType<ProjectionFailedException>(exception.InnerException);
+        Assert.Equal("0", failure.EventId);
+        Assert.IsType<OperationCanceledException>(failure.InnerException);
+    }
+
+    // A projection may report the cancellation wrapped in an exception of its own, or in words of
+    // its own, as a database does, which is a cancellation all the same once the caller has
+    // canceled. The failure still names the event.
+    [Theory]
+    [InlineData("wrapped")]
+    [InlineData("in words of its own")]
+    public async Task TakesAnyFailureWithinApplyAfterCancelingForACancellation(string reported)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var thrown = reported == "wrapped"
+            ? new InvalidOperationException("Applying the event failed.", new OperationCanceledException(cancellation.Token))
+            : new InvalidOperationException("The statement was canceled on request of the user.");
+        var target = new TransactionalRecorder
+        {
+            OnApply = _ =>
+            {
+                cancellation.Cancel();
+
+                throw thrown;
+            },
+        };
+
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Projecting.DriveAsync(new TransactionalWriter(target), Events("0"), _unverified, 10, Doing, run: null, cancellation.Token));
+
+        Assert.Equal(["begin", "rollback", "dispose"], target.Log);
+        Assert.Equal(cancellation.Token, exception.CancellationToken);
+        Assert.Equal("Reading the subject '/books' was canceled.", exception.Message);
+
+        var failure = Assert.IsType<ProjectionFailedException>(exception.InnerException);
+        Assert.Equal("0", failure.EventId);
+        Assert.Null(failure.RollbackFailure);
+        Assert.Same(thrown, failure.InnerException);
+    }
+
+    // A failure of the rollback is never taken for a cancellation, so that it is not hidden.
+    [Fact]
+    public async Task ReportsAFailingRollbackAfterCancelingAsAFailure()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var rollbackFailure = new InvalidOperationException("Rolling back did not work either.");
+        var target = new TransactionalRecorder
+        {
+            OnApply = token =>
+            {
+                cancellation.Cancel();
+                token.ThrowIfCancellationRequested();
+            },
+            RollbackFailure = rollbackFailure,
+        };
+
+        var exception = await Assert.ThrowsAsync<ProjectionFailedException>(() =>
+            Projecting.DriveAsync(new TransactionalWriter(target), Events("0"), _unverified, 10, Doing, run: null, cancellation.Token));
+
+        Assert.Equal("0", exception.EventId);
+        Assert.Same(rollbackFailure, exception.RollbackFailure);
+        Assert.IsType<OperationCanceledException>(exception.InnerException);
     }
 
     [Fact]

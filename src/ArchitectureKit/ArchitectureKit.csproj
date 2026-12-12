@@ -65,4 +65,6 @@
         <InternalsVisibleTo Include="ArchitectureKit.AspNetCore" />
     </ItemGroup>
 
+    <Import Project="..\ValidateThePackages.props" />
+
 </Project>

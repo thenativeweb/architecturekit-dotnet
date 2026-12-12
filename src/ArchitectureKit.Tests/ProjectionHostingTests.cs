@@ -464,24 +464,40 @@ public class ProjectionHostingTests(DatabaseFixture database)
     }
 
     // A projection that is transactional as well, but registered as another kind, would apply its
-    // events outside of its transactions, so it fails the start of the application.
+    // events outside of its transactions, so it fails the start of the application. It is refused
+    // wherever its type becomes known: by the type it is registered with, by the projection that a
+    // function creates, and by the projection that the container holds, which may be of a type
+    // derived from the one it is registered with. The message names the way to register it, since
+    // the application does not start it itself, and it names no parameter, since there is none.
     [Fact]
     public async Task FailsToStartAProjectionThatIsTransactionalAsWellButRegisteredAsAnotherKind()
     {
-        const string Message = "The projection is transactional as well, and starting it like this would apply its events outside of its transactions, so use StartTransactionalProjection instead.";
+        const string Message = "The projection is transactional as well, and registering it like this would apply its events outside of its transactions, so use AddTransactionalProjection instead.";
 
-        var asPlain = Builder();
-        asPlain.Services.AddProjection(Subjects.Exact("/books"), _ => new TransactionalAsWell.Plain());
-        var asResumable = Builder();
-        asResumable.Services.AddResumableProjection<TransactionalAsWell.Resumable>(Subjects.Exact("/books"));
+        Action<IServiceCollection>[] registrations =
+        [
+            services => services.AddProjection<TransactionalAsWell.Plain>(Subjects.Exact("/books")),
+            services => services.AddResumableProjection<TransactionalAsWell.Resumable>(Subjects.Exact("/books")),
+            services => services.AddProjection(Subjects.Exact("/books"), _ => new TransactionalAsWell.Plain()),
+            services => services.AddResumableProjection(Subjects.Exact("/books"), _ => new TransactionalAsWell.Resumable()),
+            services => services
+                .AddSingleton<PlainProjection>(new TransactionalPlainProjection())
+                .AddProjection<PlainProjection>(Subjects.Exact("/books")),
+            services => services
+                .AddSingleton<ResumableProjection>(new TransactionalResumableProjection())
+                .AddResumableProjection<ResumableProjection>(Subjects.Exact("/books")),
+        ];
 
-        foreach (var builder in new[] { asPlain, asResumable })
+        foreach (var register in registrations)
         {
+            var builder = Builder();
+            register(builder.Services);
             using var host = builder.Build();
 
             var refusal = await Assert.ThrowsAsync<ArgumentException>(() => host.StartAsync(TestContext.Current.CancellationToken));
 
-            Assert.StartsWith(Message, refusal.Message, StringComparison.Ordinal);
+            Assert.Equal(Message, refusal.Message);
+            Assert.Null(refusal.ParamName);
         }
     }
 
@@ -857,6 +873,34 @@ public class ProjectionHostingTests(DatabaseFixture database)
 
     // Tells when it is created, so that a test can tell whether every one that was created was
     // disposed of as well.
+    // A plain and a resumable projection whose types are not transactional, but that the container
+    // may hold as an instance of a derived type that is.
+    private class PlainProjection : IProjection
+    {
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class TransactionalPlainProjection : PlainProjection, ITransactionalProjection
+    {
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+        public Task<ITransaction> BeginAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private class ResumableProjection : IResumableProjection
+    {
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+        public Task SaveCheckpointAsync(string eventId, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class TransactionalResumableProjection : ResumableProjection, ITransactionalProjection
+    {
+        public Task<ITransaction> BeginAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
     private sealed class DisposableTransactionalAsWell : IResumableProjection, ITransactionalProjection, IDisposable
     {
         private readonly Disposals _disposals;

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
@@ -81,37 +80,53 @@ internal sealed class ProjectionHostedService(
     // holds, unless a run failed on .NET 11, whose failure says why the application stopped. Only
     // the watching that has ended is asked for it, since the rest ends once the application has
     // given up waiting, and its failure is lost then, as that of a BackgroundService is.
-    public async Task StopAsync(CancellationToken cancellationToken)
+    //
+    // A failure is handed back as a task that is faulted, rather than thrown from an asynchronous
+    // method, since a failure that is an OperationCanceledException, such as the timeout of an
+    // HttpClient, would cancel the task instead. A host that stops its services concurrently takes
+    // a canceled task for a cancellation of its own, and loses the failure, while awaiting a faulted
+    // task throws the failure as it is.
+    public Task StopAsync(CancellationToken cancellationToken) => StopRunsAsync(cancellationToken).Unwrap();
+
+    private async Task<Task> StopRunsAsync(CancellationToken cancellationToken)
     {
         await _stopping.CancelAsync().ConfigureAwait(false);
 
         await Task.WhenAll(_watching).WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
 #if NET11_0_OR_GREATER
-        ThrowFailures();
+        if (FailureOfRuns() is { } failure)
+        {
+            return Task.FromException(failure);
+        }
 #endif
 
-        await Task.WhenAll(_watching.Where(watching => watching.IsCompleted)).ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(_watching.Where(watching => watching.IsCompleted)).ConfigureAwait(false);
+        }
+        catch (Exception disposeFailure)
+        {
+            return Task.FromException(disposeFailure);
+        }
+
+        return Task.CompletedTask;
     }
 
 #if NET11_0_OR_GREATER
-    // A single failure is thrown as it is, as the host throws the failure of a single
-    // BackgroundService, while several are thrown together, in the order the projections were
+    // A single failure is handed back as it is, as the host throws the failure of a single
+    // BackgroundService, while several come together, in the order the projections were
     // registered.
-    private void ThrowFailures()
+    private Exception? FailureOfRuns()
     {
         Exception[] failures = [.. _started.Select(FailureOf).OfType<Exception>()];
 
-        switch (failures.Length)
+        return failures.Length switch
         {
-            case 0:
-                return;
-            case 1:
-                ExceptionDispatchInfo.Throw(failures[0]);
-                break;
-            default:
-                throw new AggregateException("Several projections failed, so the application stopped.", failures);
-        }
+            0 => null,
+            1 => failures[0],
+            _ => new AggregateException("Several projections failed, so the application stopped.", failures),
+        };
     }
 #endif
 

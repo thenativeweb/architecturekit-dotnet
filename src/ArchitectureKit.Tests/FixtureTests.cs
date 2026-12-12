@@ -18,6 +18,8 @@ public class FixtureTests
 {
     private const string AsynchronousStateCheckText = "ThenState does not wait for an asynchronous check; keep the state in a variable, and check it once ThenState returns.";
 
+    private const string ReturnedValueText = "ThenState does not check what the function returns; inspect the state with the assertions of a test framework instead.";
+
     private static readonly Func<IEvent, bool> _always = _ => true;
 
     private static readonly Func<IEvent, bool> _never = _ => false;
@@ -288,6 +290,32 @@ public class FixtureTests
 
         Assert.Equal("inspect", exception.ParamName);
         Assert.Equal($"{AsynchronousStateCheckText} (Parameter 'inspect')", exception.Message);
+    }
+
+    // A lambda that returns a bool, such as one that compares the state, or one that calls a
+    // method of it that returns a bool, would bind to the action and drop what it returns, so that
+    // the test would pass whatever the state is. It binds to an overload that is obsolete as an
+    // error instead, so that it fails while compiling. That overload cannot be called from code, so
+    // it is checked by reflection, which shows that it refuses the check all the same.
+    [Fact]
+    public async Task RefusesAStateCheckThatReturnsABoolWhileCompiling()
+    {
+        var decision = await Given(Account.Decider, new Opened("golo")).WhenAsync(new Open("jane"), TestContext.Current.CancellationToken);
+        var overload = typeof(Decision<Open, Account>).GetMethod("ThenState", [typeof(Func<Account, bool>)]);
+
+        Assert.NotNull(overload);
+
+        var obsolete = overload.GetCustomAttribute<ObsoleteAttribute>();
+        Assert.NotNull(obsolete);
+        Assert.True(obsolete.IsError);
+        Assert.Equal(ReturnedValueText, obsolete.Message);
+        Assert.Equal(EditorBrowsableState.Never, overload.GetCustomAttribute<EditorBrowsableAttribute>()?.State);
+
+        Func<Account, bool> inspect = state => state.IsOpen;
+        var exception = Assert.Throws<ArgumentException>(() => overload.Invoke(decision, BindingFlags.DoNotWrapExceptions, binder: null, [inspect], culture: null));
+
+        Assert.Equal("inspect", exception.ParamName);
+        Assert.Equal($"{ReturnedValueText} (Parameter 'inspect')", exception.Message);
     }
 
     [Fact]

@@ -115,9 +115,13 @@ internal static class Projecting
         return lastEventId;
     }
 
-    // Applies an event, and rolls the batch back if that fails. A projection that is stopped while
-    // it applies an event may throw because of it, which is a cancellation rather than a failure
-    // of the projection, so it is reported as such. Any other failure names the event.
+    // Applies an event, and rolls the batch back if that fails. A failure names the event. Once the
+    // caller has canceled, any failure of the projection is taken for a cancellation, as reading
+    // and waiting take it, since a projection that is stopped while it applies an event may report
+    // the cancellation wrapped in an exception of its own, or in words of its own, as a database
+    // does. The failure that names the event comes as the inner exception of the cancellation, so
+    // that the event is not lost. A failure of the rollback keeps it a failure, so that the
+    // rollback failure is not hidden behind a cancellation.
     private static async Task ApplyAsync(IProjectionWriter writer, Event @event, string doing, CancellationToken cancellationToken)
     {
         try
@@ -127,13 +131,14 @@ internal static class Projecting
         catch (Exception failure)
         {
             var rollbackFailure = await TryRollbackAsync(writer).ConfigureAwait(false);
+            var projectionFailure = ProjectionFailedException.AtEvent(@event.Id, failure, rollbackFailure);
 
-            if (failure is OperationCanceledException && cancellationToken.IsCancellationRequested && rollbackFailure is null)
+            if (cancellationToken.IsCancellationRequested && rollbackFailure is null)
             {
-                throw DatabaseFailures.Canceled(doing, cancellationToken, failure);
+                throw DatabaseFailures.Canceled(doing, cancellationToken, projectionFailure);
             }
 
-            throw ProjectionFailedException.AtEvent(@event.Id, failure, rollbackFailure);
+            throw projectionFailure;
         }
     }
 

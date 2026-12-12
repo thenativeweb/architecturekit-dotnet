@@ -249,7 +249,10 @@ public sealed class Store
     /// <remarks>
     /// Every event is verified before it is applied. A failure of applying an event comes as a
     /// <see cref="ProjectionFailedException"/> that names the event, with the failure as its inner
-    /// exception, which keeps its category.
+    /// exception, which keeps its category. Once catching up is canceled, it comes as an
+    /// <see cref="OperationCanceledException"/> instead, with the
+    /// <see cref="ProjectionFailedException"/> as its inner exception, whatever the projection made
+    /// of the cancellation.
     /// </remarks>
     /// <param name="subjects">The subjects whose events to apply.</param>
     /// <param name="projection">The projection.</param>
@@ -281,8 +284,10 @@ public sealed class Store
     /// <remarks>
     /// Every event is verified before it is applied. A failure of applying an event comes as a
     /// <see cref="ProjectionFailedException"/> that names the event, with the failure as its inner
-    /// exception, which keeps its category. A failure of reading or saving the checkpoint comes
-    /// unchanged.
+    /// exception, which keeps its category. Once catching up is canceled, it comes as an
+    /// <see cref="OperationCanceledException"/> instead, with the
+    /// <see cref="ProjectionFailedException"/> as its inner exception, whatever the projection made
+    /// of the cancellation. A failure of reading or saving the checkpoint comes unchanged.
     /// </remarks>
     /// <param name="subjects">The subjects whose events to apply.</param>
     /// <param name="projection">The projection.</param>
@@ -314,7 +319,10 @@ public sealed class Store
     /// off, an event fails its verification, the projection fails to apply an event, or catching
     /// up is canceled. A failure of applying an event, or of rolling back, comes as a
     /// <see cref="ProjectionFailedException"/>, with the failure as its inner exception, which
-    /// keeps its category. A failure of reading the checkpoint, of beginning a transaction, or of
+    /// keeps its category. Once catching up is canceled, it comes as an
+    /// <see cref="OperationCanceledException"/> instead, with the
+    /// <see cref="ProjectionFailedException"/> as its inner exception, whatever the projection made
+    /// of the cancellation. A failure of reading the checkpoint, of beginning a transaction, or of
     /// committing one comes unchanged.
     /// </remarks>
     /// <param name="subjects">The subjects whose events to apply.</param>

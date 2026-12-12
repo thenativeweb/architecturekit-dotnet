@@ -2,20 +2,25 @@
 
     <!--
         Package validation compares each package, as it is packed, with its version on NuGet that is
-        named here, the baseline, and fails the pack on a change that breaks an application built
-        against the baseline, such as a removed member, a new optional parameter, or a tightened
-        constraint on a type parameter. The baseline is 1.0.0, the first version of the current major
-        version, and moves only with a new major version, since every version of a major version has
-        to keep what its first one offers. A member added after the baseline is therefore not checked
-        until the baseline moves.
+        given as the baseline, and fails the pack on a change that breaks an application built against
+        the baseline, such as a removed member, a new optional parameter, or a tightened constraint on
+        a type parameter. The baseline is the newest release before the commit being packed, which the
+        Makefile reads from the tags and passes in, so that it moves with every release by itself.
 
         A parameter name counts as well, which the validation leaves out by default, since a caller in
         C# may name an argument, and a renamed parameter breaks that call.
     -->
     <PropertyGroup>
         <EnablePackageValidation>true</EnablePackageValidation>
-        <PackageValidationBaselineVersion>1.0.0</PackageValidationBaselineVersion>
         <ApiCompatEnableRuleCannotChangeParameterName>true</ApiCompatEnableRuleCannotChangeParameterName>
     </PropertyGroup>
+
+    <!--
+        Without a baseline, the validation checks a package only against itself and lets every change
+        pass, so a pack that is not given one, such as one that bypasses the Makefile, fails instead.
+    -->
+    <Target Name="RequireABaseline" BeforeTargets="Pack" Condition="'$(PackageValidationBaselineVersion)' == ''">
+        <Error Text="The package has no baseline to be validated against. Pack it with make build, which passes its newest release as the baseline." />
+    </Target>
 
 </Project>

@@ -39,14 +39,27 @@ build: clean
 	$(eval VERSION_RAW=$(shell git tag --points-at HEAD))
 	$(eval VERSION=$(shell echo $(VERSION_RAW) | sed 's/^v//'))
 
-# A commit without a tag, such as that of a pull request, is packed as the baseline the packages are
-# validated against, since the validation refuses an assembly version below that of the baseline.
-# It is read from the project, so that it is named in one place only.
-	$(eval VERSION=$(or $(VERSION), $(shell dotnet msbuild $(LIBRARY) -getProperty:PackageValidationBaselineVersion)))
+# The packages are validated against their newest release before this commit, the baseline (see
+# src/ValidateThePackages.props), which is the newest tag that the commit contains, other than its
+# own, since a release tags its commit before packing it. Every release is thus validated against the
+# one before it, so by that chain it stays compatible with all of them back to 1.0.0, and a member
+# added after 1.0.0 is guarded from the next release on, which a fixed baseline would not do.
+	$(eval BASELINE=$(shell git tag --list 'v*' --merged HEAD --no-contains HEAD --sort=-v:refname | head -1 | sed 's/^v//'))
 
-	@dotnet pack $(LIBRARY) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/
-	@dotnet pack $(TESTING) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/
-	@dotnet pack $(ASPNETCORE) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -o ./build/
+# A clone without the history or the tags, such as a shallow one, has no baseline, and the pack would
+# fail later on an empty version with a message that does not say why, so it stops here instead.
+	@if [ -z "$(BASELINE)" ]; then \
+		echo "No release precedes this commit, so the packages have no baseline to be validated against. Pack them in a clone that has the history and the tags."; \
+		exit 1; \
+	fi
+
+# A commit without a tag, such as that of a pull request, is packed as the baseline, since the
+# validation refuses an assembly version below that of the baseline.
+	$(eval VERSION=$(or $(VERSION),$(BASELINE)))
+
+	@dotnet pack $(LIBRARY) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -p:PackageValidationBaselineVersion=${BASELINE} -o ./build/
+	@dotnet pack $(TESTING) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -p:PackageValidationBaselineVersion=${BASELINE} -o ./build/
+	@dotnet pack $(ASPNETCORE) -c Release -p:Company="the native web GmbH" -p:Version=${VERSION} -p:PackageValidationBaselineVersion=${BASELINE} -o ./build/
 
 # The testing and the HTTP package use internals of the core, so they depend on exactly the
 # version of the core they were packed with. Their projects write that with a target that hooks

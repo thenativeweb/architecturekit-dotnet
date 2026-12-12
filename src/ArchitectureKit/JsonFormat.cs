@@ -37,13 +37,29 @@ internal static class JsonFormat
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
 
             NumberHandling = JsonNumberHandling.Strict,
-            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver
+            {
+                Modifiers = { RefuseWritingUnwrittenData },
+            },
         };
 
         options.Converters.Add(new EnumConverterFactory());
         options.MakeReadOnly();
 
         return options;
+    }
+
+    // A type whose data would not be written is refused once a value of it is written, wherever
+    // it is within the data of an event, while it is still read (see UnwrittenData). The serializer
+    // creates the contract of a type once, so the type is checked once, and refusing it changes
+    // neither what is written nor the schema of anything else.
+    private static void RefuseWritingUnwrittenData(JsonTypeInfo typeInfo)
+    {
+        if (UnwrittenData.Of(typeInfo) is { } unwritten)
+        {
+            var text = unwritten.WritingText(typeInfo.Type);
+            typeInfo.OnSerializing = _ => throw new InvalidOperationException(text);
+        }
     }
 
     // An enum is written as the camelCase text of its name, since a number says nothing once the

@@ -180,6 +180,11 @@ internal sealed class SchemaDeriver
             throw new SchemaRefusal(type, path, "is abstract", "Use a concrete type instead.");
         }
 
+        if (UnwrittenData.Of(typeInfo) is { } unwritten)
+        {
+            throw new SchemaRefusal(type, path, unwritten.Predicate, unwritten.SchemaHint);
+        }
+
         // Extension data is written as properties of any name next to the declared ones, so the
         // properties of the object cannot be listed.
         if (typeInfo.Properties.Any(property => property.IsExtensionData))

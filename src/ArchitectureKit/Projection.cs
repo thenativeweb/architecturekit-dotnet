@@ -102,14 +102,9 @@ public static class Projection
     // its checkpoint could drift apart. The way a projection is driven follows from the method it is
     // handed to, but one class can be of several kinds, so the compiler cannot tell this apart. The
     // parameter is named projection wherever this is called, which is why the exception names it.
-    internal static void RefuseTransactional(IProjection projection, string driving, string instead) =>
-        RefuseTransactional(projection.GetType(), driving, instead);
-
-    // Refuses the type of a projection as the instance of it is refused, with the same exception,
-    // for a projection that is checked before it is created.
-    internal static void RefuseTransactional(Type projection, string driving, string instead)
+    internal static void RefuseTransactional(IProjection projection, string driving, string instead)
     {
-        if (typeof(ITransactionalProjection).IsAssignableFrom(projection))
+        if (projection is ITransactionalProjection)
         {
             throw new ArgumentException(TransactionalAsWell(driving, instead), nameof(projection));
         }

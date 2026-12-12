@@ -104,7 +104,8 @@ public static class ServiceCollectionExtensions
     /// The projection is created once the application starts, from the root of the container,
     /// since it runs as long as the application does. It needs a scope of its own to use services
     /// that live for a scope only. A projection that is transactional as well fails the start of
-    /// the application, since <see cref="Store.StartProjection"/> refuses it. If the container
+    /// the application, since it has to be registered with
+    /// <see cref="AddTransactionalProjection{TProjection}"/>. If the container
     /// holds none, the projection that is created for it is disposed of once its run has ended, if
     /// it is disposable, while one that the container holds is disposed of by the container.
     /// </para>
@@ -130,9 +131,14 @@ public static class ServiceCollectionExtensions
 
         return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
         {
-            Store.RefuseStartingTransactional(typeof(TProjection));
+            RefuseTransactional(typeof(TProjection));
 
-            return StartHeldOrCreated<TProjection>(serviceProvider, projection => store.StartProjection(subjects, projection, options, cancellationToken));
+            return StartHeldOrCreated<TProjection>(serviceProvider, projection =>
+            {
+                RefuseTransactional(projection);
+
+                return store.StartProjection(subjects, projection, options, cancellationToken);
+            });
         });
     }
 
@@ -159,7 +165,12 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(create);
 
         return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
-            new StartedProjection(store.StartProjection(subjects, create(serviceProvider), options, cancellationToken), Created: null));
+        {
+            var projection = create(serviceProvider);
+            RefuseTransactional(projection);
+
+            return new StartedProjection(store.StartProjection(subjects, projection, options, cancellationToken), Created: null);
+        });
     }
 
     /// <summary>
@@ -182,9 +193,14 @@ public static class ServiceCollectionExtensions
 
         return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
         {
-            Store.RefuseStartingTransactional(typeof(TProjection));
+            RefuseTransactional(typeof(TProjection));
 
-            return StartHeldOrCreated<TProjection>(serviceProvider, projection => store.StartResumableProjection(subjects, projection, options, cancellationToken));
+            return StartHeldOrCreated<TProjection>(serviceProvider, projection =>
+            {
+                RefuseTransactional(projection);
+
+                return store.StartResumableProjection(subjects, projection, options, cancellationToken);
+            });
         });
     }
 
@@ -211,7 +227,12 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(create);
 
         return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
-            new StartedProjection(store.StartResumableProjection(subjects, create(serviceProvider), options, cancellationToken), Created: null));
+        {
+            var projection = create(serviceProvider);
+            RefuseTransactional(projection);
+
+            return new StartedProjection(store.StartResumableProjection(subjects, projection, options, cancellationToken), Created: null);
+        });
     }
 
     /// <summary>
@@ -260,6 +281,30 @@ public static class ServiceCollectionExtensions
 
         return services.AddProjectionRun(options, (serviceProvider, store, cancellationToken) =>
             new StartedProjection(store.StartTransactionalProjection(subjects, create(serviceProvider), options, cancellationToken), Created: null));
+    }
+
+    // A projection that is transactional as well is refused with a message of its own here, rather
+    // than with the one of StartProjection, since the application registers it rather than starting
+    // it, and with no parameter, since nothing that the application hands over holds it. Its type
+    // is checked as soon as it is known: the type it is registered with before the kit creates one,
+    // so that the kit never creates a projection that it cannot start, which nothing would dispose
+    // of, and the type of the projection that a function creates or that the container holds,
+    // which may be derived from the type it is registered with.
+    private static void RefuseTransactional(Type projection)
+    {
+        if (typeof(ITransactionalProjection).IsAssignableFrom(projection))
+        {
+            throw new ArgumentException(Projection.TransactionalAsWell("registering it like this", "use AddTransactionalProjection instead"));
+        }
+    }
+
+    // A projection that is null is left to the store, which refuses it as it refuses any other.
+    private static void RefuseTransactional(object projection)
+    {
+        if (projection is not null)
+        {
+            RefuseTransactional(projection.GetType());
+        }
     }
 
     // The projection that the container holds, which the container disposes of, or one that is

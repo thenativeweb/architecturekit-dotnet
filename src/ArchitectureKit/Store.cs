@@ -322,8 +322,8 @@ public sealed class Store
     /// keeps its category. Once catching up is canceled, it comes as an
     /// <see cref="OperationCanceledException"/> instead, with the
     /// <see cref="ProjectionFailedException"/> as its inner exception, whatever the projection made
-    /// of the cancellation. A failure of reading the checkpoint, of beginning a transaction, or of
-    /// committing one comes unchanged.
+    /// of the cancellation, unless rolling back failed as well. A failure of reading the checkpoint,
+    /// of beginning a transaction, or of committing one comes unchanged.
     /// </remarks>
     /// <param name="subjects">The subjects whose events to apply.</param>
     /// <param name="projection">The projection.</param>

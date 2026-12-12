@@ -343,6 +343,31 @@ public class ProjectionHostingTests(DatabaseFixture database)
         Assert.Same(failure, await Assert.ThrowsAnyAsync<Exception>(() => host.StopAsync(TestContext.Current.CancellationToken)));
     }
 
+    // A failure to dispose of a projection may be a cancellation, which stopping hands back as a
+    // failure rather than as a cancellation, since a host that stops its services concurrently
+    // takes a task that is canceled for a cancellation of its own, and loses the failure.
+    [Fact]
+    public async Task HandsBackAFailureToDisposeOfAProjectionThatIsACancellationAsAFailure()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var failure = new OperationCanceledException("Closing the connection was canceled.");
+        var builder = Builder();
+        builder.Services.AddSingleton(failure);
+        builder.Services.AddProjection<CanceledWhileDisposedProjection>(Subjects.Exact(subject));
+        using var host = builder.Build();
+
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        await ProjectionRun.WaitCaughtUpAsync(host.Services.GetRequiredService<ProjectionRuns>(), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+        var stopping = Assert.Single(host.Services.GetServices<IHostedService>()).StopAsync(TestContext.Current.CancellationToken);
+        await stopping.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+
+        Assert.True(stopping.IsFaulted);
+        Assert.Same(failure, stopping.Exception?.InnerException);
+        Assert.Same(failure, await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.StopAsync(TestContext.Current.CancellationToken)));
+    }
+
     // The projections share one hosted service, which starts each of them once.
     [Fact]
     public async Task HandsOutTheRunsInTheOrderTheProjectionsWereRegistered()
@@ -601,6 +626,29 @@ public class ProjectionHostingTests(DatabaseFixture database)
 #if NET11_0_OR_GREATER
         var exception = await Assert.ThrowsAsync<ProjectionFailedException>(() => running);
         Assert.Same(failure, exception.InnerException);
+#else
+        await running;
+#endif
+    }
+
+    // A run may fail with a cancellation that is no stopping, such as the timeout of an HttpClient,
+    // which the run of the application ends with as well, also when the host stops its services
+    // concurrently, which takes a task that is canceled for a cancellation of its own.
+    [Fact]
+    public async Task EndsTheRunOfTheApplicationWithAFailureThatIsACancellationAlsoWhenTheServicesStopConcurrently()
+    {
+        var subject = UniqueNames.Subject("projection-hosting");
+        await WriteAsync(subject, new BookAcquired("2001"));
+        var failure = new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing.", new TimeoutException());
+        var builder = Builder();
+        builder.Services.Configure<HostOptions>(options => options.ServicesStopConcurrently = true);
+        builder.Services.AddResumableProjection(Subjects.Exact(subject), _ => new FailingToGetTheCheckpointProjection(failure));
+        using var host = builder.Build();
+
+        var running = host.RunAsync(TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
+
+#if NET11_0_OR_GREATER
+        Assert.Same(failure, await Assert.ThrowsAsync<TaskCanceledException>(() => running));
 #else
         await running;
 #endif
@@ -923,6 +971,22 @@ public class ProjectionHostingTests(DatabaseFixture database)
     }
 
     // Fails asynchronously, since a Dispose that throws is what the analyzers forbid.
+    private sealed class FailingToGetTheCheckpointProjection(Exception failure) : IResumableProjection
+    {
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<string?> GetCheckpointAsync(CancellationToken cancellationToken) => Task.FromException<string?>(failure);
+
+        public Task SaveCheckpointAsync(string eventId, CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class CanceledWhileDisposedProjection(OperationCanceledException failure) : IProjection, IAsyncDisposable
+    {
+        public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.FromException(failure);
+    }
+
     private sealed class FailingToDisposeProjection(InvalidOperationException failure) : IProjection, IAsyncDisposable
     {
         public Task ApplyAsync(Event @event, CancellationToken cancellationToken) => Task.CompletedTask;

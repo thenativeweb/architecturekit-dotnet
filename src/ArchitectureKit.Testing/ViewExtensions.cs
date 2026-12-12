@@ -124,7 +124,7 @@ public static class ViewExtensions
 
         try
         {
-            return JsonSerializer.Serialize(item, item.GetType(), JsonFormat.Options);
+            return JsonSerializer.Serialize(item, item.GetType(), ShownJson.ItemOptions);
         }
         catch (Exception)
         {

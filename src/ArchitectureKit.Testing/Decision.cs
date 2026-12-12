@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace ArchitectureKit.Testing;
@@ -91,20 +92,19 @@ public sealed class Decision<TCommand, TState>
                     $"The event at index {index} has the type {Quoted.Of(actual.Type)}, but the type {Quoted.Of(expectedType)} was expected.");
             }
 
-            string expectedData;
+            JsonElement expectedData;
             try
             {
-                expectedData = DecidedEvents.DataOf(expectedEvents[index]).GetRawText();
+                expectedData = DecidedEvents.DataOf(expectedEvents[index]);
             }
             catch (Exception exception)
             {
                 throw new ExpectationFailedException($"The expected event at index {index} cannot be written as JSON: {exception.Message}", exception);
             }
 
-            var actualData = actual.Data.GetRawText();
-            if (actualData != expectedData)
+            if (actual.Data.GetRawText() != expectedData.GetRawText())
             {
-                throw new ExpectationFailedException($"The event at index {index} has the data {actualData}, but {expectedData} was expected.");
+                throw new ExpectationFailedException($"The event at index {index} has the data {ShownJson.Of(actual.Data)}, but {ShownJson.Of(expectedData)} was expected.");
             }
         }
 
